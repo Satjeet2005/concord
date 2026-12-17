@@ -11,6 +11,9 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  // Set explicitly in every scope: the workers.dev URL stays on, preview URLs stay off.
+  "workers_dev": true,
+  "preview_urls": false,
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BatchAgent"] }],
 
   // Local development
@@ -37,6 +40,8 @@
   "env": {
     "staging": {
       "name": "concord-api-staging",
+      "workers_dev": true,
+      "preview_urls": false,
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BatchAgent"] }],
       "d1_databases": [
         {
@@ -64,6 +69,8 @@
     },
     "production": {
       "name": "concord-api-production",
+      "workers_dev": true,
+      "preview_urls": false,
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BatchAgent"] }],
       "d1_databases": [
         {

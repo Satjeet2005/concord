@@ -10,7 +10,7 @@ Copy this block to the top of the list below.
 ```markdown
 ### YYYY-MM-DD · T-NN · short title
 
-- status: confirmed
+- status: draft
 - ticket: T-NN
 - what the code did: (the wrong behaviour, in one or two sentences)
 - how it was caught: (test, type check, review, eval; name it)
