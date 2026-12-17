@@ -274,7 +274,7 @@ datagen/out/{split}/
 }
 ```
 
-**Policy and contracts (RAG corpus).** `ap_policy.md` covers tolerances (unit price ±2%, zero units over received, tax rounding ₹1), the approval matrix (clerk up to ₹1,00,000; manager up to ₹10,00,000; CFO above), which is the single source of truth: `users.approval_limit_paise` is derived from it at seed time, the 30-day duplicate window, the bank-change rule (always manager plus a call-back), and holds for missing receipts (up to 15 days). Each vendor contract holds a rate card with contract prices and validity dates, so a price variance can cite the clause it breaks.
+**Policy and contracts (RAG corpus).** `ap_policy.md` covers tolerances (unit price ±2%, zero units over received, tax rounding ₹1), the approval matrix (clerk up to ₹1,00,000; manager up to ₹10,00,000; CFO above), which is the single source of truth: `users.approval_limit_paise` is derived from it at seed time, the 30-day duplicate window, the bank-change rule (always manager plus a call-back), and holds for missing receipts (up to 15 days). Each vendor contract holds a rate card with contract prices and validity dates, so a price variance can cite the clause it breaks. Policy clauses are `AP-N.M` (one `###` heading each) and contract clauses `CT-N.M`; the rate card is `CT-3.1` to `CT-3.6`, one clause per category, and a `price_variance` label carries the `contractClause` it breaks (decision 0013).
 
 ## Ingestion and PDF parsing
 

@@ -110,6 +110,7 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 - `uv run pytest -m full`: render all 200 cases and check every PDF's text layer with `unpdf` (needs `pnpm install`; about 4 minutes; skipped by default)
 - `node scripts/check-text-layer.mjs datagen/out/dev`: the text-layer check on its own
 - `uv run python -m datagen.gstin_fixture --write`: regenerate the cross-language GSTIN fixture
+- `uv run python -m datagen.policy --write`: regenerate `apps/api/config/policy/` (policy markdown and JSON)
 - `uv run evals --split dev --base-url <url>`: run evals (flags `--rpm`, `--max-requests`, `--slice` parse; runner planned for T-09)
 - `pnpm export-corrections`: turn reviewer corrections into dev-split cases (planned)
 
@@ -140,3 +141,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0010 | 2026-12-17 | T-05 case generation: clean cases first, per-vendor look, partial delivery, tax split, text-layer check | `docs/decisions/0010-t05-case-generation-choices.md`        |
 | 0011 | 2026-12-17 | Gemini reference prices in micro-USD with effective dates (3.8 Flash doubles 2027-01-01); standard tier | `docs/decisions/0011-gemini-reference-prices.md`             |
 | 0012 | 2026-12-17 | T-06 injections: pairing schedule, label rules, and the PRD gaps the labels assume | `docs/decisions/0012-t06-injections-and-labels.md`          |
+| 0013 | 2026-12-17 | T-07 policy markdown and JSON from one source, AP-N.M clause ids, per-vendor contracts with dated rate cards | `docs/decisions/0013-t07-policy-and-contracts.md`            |

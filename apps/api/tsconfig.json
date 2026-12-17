@@ -5,6 +5,6 @@
     "outDir": "dist",
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["src", "test", "config/*.json"],
+  "include": ["src", "test", "config/*.json", "config/policy/*.json"],
   "references": [{ "path": "../../packages/contracts" }]
 }

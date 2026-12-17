@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
 
+from .contracts import contract_clause_for
 from .gstin import STATE_CODES, check_gstin, make_gstin
 from .money import line_tax, line_taxable
 from .plan import (
@@ -344,7 +345,17 @@ def _price_variance(c: _Ctx) -> bool:
     ln["unit_price_paise"] = (ln["unit_price_paise"] * (10000 + bp) + 5000) // 10000
     c.used.add(ln["po_line_no"])
     c.expect(c.inv, "PRICE_VARIANCE", f"line:{ln['line_no']}")
-    c.record("price_variance", {"lineNo": ln["line_no"], "pct": bp / 100})
+    sku = c.po_line(ln["po_line_no"])["sku"]  # the invoice may not print a SKU
+    category = next(x["category"] for x in c.catalogue if x["sku"] == sku)
+    c.record(
+        "price_variance",
+        {
+            "lineNo": ln["line_no"],
+            "pct": bp / 100,
+            # The vendor-contract clause whose rate card lists this item's price.
+            "contractClause": contract_clause_for(c.catalogue, category),
+        },
+    )
     return True
 
 

@@ -84,3 +84,19 @@ def test_all_200_cases_render_with_a_text_layer(tmp_path):
         + sum(len(json.loads(b)["invoices"]) for b in labels.values())
     )
     assert total == expected
+
+
+def test_each_split_gets_the_policy_and_one_contract_per_vendor(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    generate(42, a, render_pdfs=False)
+    generate(42, b, render_pdfs=False)
+    for split in ("dev", "test"):
+        base = a / split
+        assert (base / "policy" / "ap_policy.md").is_file()
+        assert (base / "policy" / "ap_policy.json").is_file()
+        vendors = json.loads((base / "masters" / "vendors.json").read_text())
+        files = sorted(p.stem for p in (base / "contracts").glob("*.md"))
+        assert files == sorted(v["id"] for v in vendors) and len(files) == 40
+        assert json.loads((base / "manifest.json").read_text())["counts"]["contracts"] == 40
+        for rel in ("policy/ap_policy.md", f"contracts/{files[0]}.md", f"contracts/{files[-1]}.md"):
+            assert (base / rel).read_bytes() == (b / split / rel).read_bytes()

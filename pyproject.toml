@@ -24,5 +24,10 @@ markers = ["full: slow end-to-end checks (200 cases with real PDFs); run with `u
 line-length = 100
 extend-exclude = ["datagen/out", "evals/reports"]
 
+[tool.ruff.lint.per-file-ignores]
+# Prose documents written as Python strings; wrapping them only makes them harder to read.
+"datagen/src/datagen/policy.py" = ["E501"]
+"datagen/src/datagen/contracts.py" = ["E501"]
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

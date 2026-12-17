@@ -19,6 +19,14 @@ Copy this block to the top of the list below.
 
 ## Entries
 
+### 2026-12-17 · T-07 · price_variance looked up the clause by an invoice SKU that may be blank
+
+- status: draft
+- ticket: T-07
+- what the code did: to name the contract clause a price variance breaks, `_price_variance` looked up the category by the invoice line's SKU. Some layouts do not print a SKU, so the lookup raised `StopIteration` while building the dataset.
+- how it was caught: the new contracts and injection tests failed at import (`RuntimeError: generator raised StopIteration`).
+- test added: `datagen/tests/test_contracts.py::test_a_price_variance_label_names_the_contract_clause_it_breaks`. The lookup now uses the PO line's SKU, which is always present.
+
 ### 2026-12-17 · T-06 · invoice-number reformat broke the PRD normalisation
 
 - status: draft
