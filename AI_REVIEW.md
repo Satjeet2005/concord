@@ -130,3 +130,11 @@ Copy this block to the top of the list below.
 - what the code did: my first runner and metrics tests asserted that an everything-`ready` stub scores a false approval rate equal to the share of problem invoices (problems ÷ all invoices). The Goals table defines the rate as problems routed `ready` ÷ invoices with a problem, which is 1.0 for that stub. The ticket text and the Goals definition disagree.
 - how it was caught: the new tests failed (`1.0 == 0.5`) when run.
 - test added: the metrics tests now pin the Goals definition (1.0) and a separate `false_approvals_per_invoice` that equals the problem share; the PRD conflict is raised with the user.
+
+### 2026-12-17 · T-08 · determinism tests could not see a change in what the generator writes
+
+- status: draft
+- ticket: T-08 (found while checking a 687 vs 700 GRN-line discrepancy)
+- what the code did: the generator's GRN lines went from 700 (T-05) to 687 (T-06, when injections started removing and trimming receipts). That change was intended, but nothing pinned the output, so it passed unnoticed and the T-06 note "no generated case changed" was read as covering the whole dataset. The same-seed tests compare two runs of the same code, and the import script took its line counts from the files it was sending, so a stale split agreed with itself.
+- how it was caught: the user compared the staging import (700 lines) with the T-08 report (687). Every current generation gives 687 on any `PYTHONHASHSEED`, so the 700 came from an older split on the user's side.
+- test added: `datagen/tests/test_golden.py` pins SHA-256 digests of masters, labels, policy, contracts and manifests for seed 42 (`datagen/tests/golden_seed42.json`, re-pin with `uv run python -m datagen.golden --write`). The manifest now records `po_lines` and `grn_lines` (generator 0.3.1) and `scripts/import-masters.ts` checks against those.

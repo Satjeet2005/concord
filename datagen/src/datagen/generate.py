@@ -17,7 +17,7 @@ from .policy import policy_json_text, policy_markdown
 from .render import grn_html, invoice_html, po_html, render_pdf
 from .vendors import generate_vendors
 
-GENERATOR_VERSION = "0.3.0"
+GENERATOR_VERSION = "0.3.1"
 
 
 def _dump(path: Path, data: Any) -> None:
@@ -64,7 +64,9 @@ def generate(seed: int, out: Path, *, render_pdfs: bool = True, limit: int | Non
                 "counts": {
                     "vendors": len(masters["vendors"]),
                     "purchase_orders": len(masters["purchase_orders"]),
+                    "po_lines": sum(len(r["lines"]) for r in masters["purchase_orders"]),
                     "grns": len(masters["grns"]),
+                    "grn_lines": sum(len(r["lines"]) for r in masters["grns"]),
                     "invoices": sum(len(p.invoices) for p in split_plans),
                     "contracts": len(vendors),
                 },
