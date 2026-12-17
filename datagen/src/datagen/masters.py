@@ -15,7 +15,9 @@ def build_masters(plans: list[CasePlan], vendors: list[dict[str, Any]]) -> dict[
         for ln in p.po.lines:
             taxable = line_taxable(ln["qty_milli"], ln["unit_price_paise"])
             total += taxable + line_tax(taxable, ln["gst_rate_bp"])
-            lines.append({k: v for k, v in ln.items() if k != "synonyms"})
+            lines.append(
+                {k: v for k, v in ln.items() if k not in ("synonyms", "piece_price_paise")}
+            )
         pos.append(
             {
                 "id": p.po.po_id,

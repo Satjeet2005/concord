@@ -106,7 +106,7 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 - `uv run ruff check .` and `uv run ruff format --check .`: Python lint and format
 - `pnpm --filter @concord/api dev`: run the Worker locally with Wrangler (`wrangler dev --local`; the bindings need setup, see `docs/setup-cloudflare.md`)
 - `pnpm e2e`: end-to-end smoke test against a running API (planned)
-- `uv run datagen --seed 42`: write vendors, catalogue and 200 clean cases (masters, PDFs, labels, manifest) to `datagen/out/{dev,test}` (about 4 minutes; add `--no-pdf` or `--limit N` for a quick run; injections planned for T-06)
+- `uv run datagen --seed 42`: write vendors, catalogue and 200 cases, 120 of them with injections (masters, PDFs, labels, manifest) to `datagen/out/{dev,test}` (about 6 minutes; add `--no-pdf` or `--limit N` for a quick run)
 - `uv run pytest -m full`: render all 200 cases and check every PDF's text layer with `unpdf` (needs `pnpm install`; about 4 minutes; skipped by default)
 - `node scripts/check-text-layer.mjs datagen/out/dev`: the text-layer check on its own
 - `uv run python -m datagen.gstin_fixture --write`: regenerate the cross-language GSTIN fixture
@@ -139,3 +139,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0009 | 2026-12-17 | T-04 master data: 38 GST state codes, shared GSTIN fixture, vendor and catalogue shape    | `docs/decisions/0009-t04-master-data-choices.md`            |
 | 0010 | 2026-12-17 | T-05 case generation: clean cases first, per-vendor look, partial delivery, tax split, text-layer check | `docs/decisions/0010-t05-case-generation-choices.md`        |
 | 0011 | 2026-12-17 | Gemini reference prices in micro-USD with effective dates (3.8 Flash doubles 2027-01-01); standard tier | `docs/decisions/0011-gemini-reference-prices.md`             |
+| 0012 | 2026-12-17 | T-06 injections: pairing schedule, label rules, and the PRD gaps the labels assume | `docs/decisions/0012-t06-injections-and-labels.md`          |

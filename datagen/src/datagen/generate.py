@@ -8,13 +8,14 @@ from pathlib import Path
 from typing import Any
 
 from .catalogue import generate_catalogue
+from .inject import build_dataset
 from .labels import label_text
 from .masters import build_masters
-from .plan import CasePlan, plan_all
+from .plan import CasePlan
 from .render import grn_html, invoice_html, po_html, render_pdf
 from .vendors import generate_vendors
 
-GENERATOR_VERSION = "0.1.0"
+GENERATOR_VERSION = "0.2.0"
 
 
 def _dump(path: Path, data: Any) -> None:
@@ -35,7 +36,7 @@ def _render_case(plan: CasePlan, docs: Path) -> None:
 def generate(seed: int, out: Path, *, render_pdfs: bool = True, limit: int | None = None) -> None:
     vendors = generate_vendors(seed)
     catalogue = generate_catalogue(seed)
-    plans = plan_all(seed, vendors, catalogue)
+    plans = build_dataset(seed, vendors, catalogue)
     for split in ("dev", "test"):
         split_plans = [p for p in plans if p.split == split]
         base = out / split
@@ -63,6 +64,7 @@ def generate(seed: int, out: Path, *, render_pdfs: bool = True, limit: int | Non
                         "layout": p.layout,
                         "grns": len(p.grns),
                         "invoices": len(p.invoices),
+                        "injections": [i["type"] for i in p.injections],
                     }
                     for p in split_plans
                 ],

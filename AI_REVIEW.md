@@ -19,6 +19,30 @@ Copy this block to the top of the list below.
 
 ## Entries
 
+### 2026-12-17 · T-06 · invoice-number reformat broke the PRD normalisation
+
+- status: draft
+- ticket: T-06
+- what the code did: `reformat_invoice_number` dropped leading zeros inside each part (`0042` became `42`) to disguise a duplicate. The PRD normaliser strips separators first, so `26-27/0042` joins into one digit run and the result no longer matched the original.
+- how it was caught: the assertion inside the function fired the first time `build_dataset` ran.
+- test added: `datagen/tests/test_inject.py::test_duplicate_is_a_second_invoice_with_a_reformatted_number_that_normalises_equal`. The function now changes only separators, case and a leading `#`.
+
+### 2026-12-17 · T-06 · a test edited a shared plan in place
+
+- status: draft
+- ticket: T-06
+- what the code did: `test_the_oracle_is_not_a_rubber_stamp` bumped a line price on a plan shared by the whole test module, so later tests saw a different dataset.
+- how it was caught: the byte-identical-labels test failed (`unitPricePaise` 38600 vs 40916) when it compared against a rebuild.
+- test added: the same test now works on a deep copy. `test_labels_validate_and_are_byte_identical_for_the_same_seed` is what exposes this kind of leak.
+
+### 2026-12-17 · T-06 · quota test asked for the wrong unit
+
+- status: draft
+- ticket: T-06
+- what the code did: a test required 6 test-split cases for every injection type. The PRD quota is per exception code, and `QTY_OVER_RECEIVED` is shared by `over_billing` and `split_over_billing` (4 each).
+- how it was caught: running the new test; `over_billing` had 4.
+- test added: `test_every_injection_type_is_in_the_test_split_and_no_case_has_more_than_two` (4 for the two shared types) next to `test_test_split_has_six_cases_per_code_and_thirty_clean_cases`, which checks the real per-code rule.
+
 ### 2026-12-17 · T-05 · "partial delivery" counted rejected goods
 
 - status: draft

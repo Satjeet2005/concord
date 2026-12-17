@@ -8,6 +8,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from .inject import route_of
 from .plan import CasePlan
 
 
@@ -26,7 +27,7 @@ class LabelLine(_Strict):
     taxablePaise: int
     gstRateBp: int
     taxPaise: int
-    poLineNo: int
+    poLineNo: int | None  # None when the invoice names no PO or the line is not on it
 
 
 class ExpectedException(_Strict):
@@ -72,13 +73,16 @@ def build_label(plan: CasePlan) -> dict[str, Any]:
             }
             for ln in inv.lines
         ]
+        fields: dict[str, Any] = dict(inv.header)
+        if not fields["po_number"]:
+            fields["po_number"] = None  # a blank PO number is an absent value, not an empty string
         invoices.append(
             {
                 "docFile": inv.doc_file,
-                "fields": dict(inv.header),
+                "fields": fields,
                 "lines": lines,
-                "expectedExceptions": [],
-                "expectedRoute": "ready",
+                "expectedExceptions": list(inv.expected),
+                "expectedRoute": route_of(inv.expected),
             }
         )
     label = {
@@ -88,7 +92,7 @@ def build_label(plan: CasePlan) -> dict[str, Any]:
         "seed": plan.seed,
         "poNumber": plan.po.po_number,
         "vendorId": plan.po.vendor["id"],
-        "injections": [],
+        "injections": plan.injections,
         "invoices": invoices,
     }
     return Label.model_validate(label).model_dump()
