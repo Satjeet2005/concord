@@ -5,7 +5,7 @@ from collections import Counter
 
 import pytest
 from datagen.catalogue import generate_catalogue
-from datagen.gstin import STATE_CODES, check_gstin
+from datagen.gstin import STATE_CODES, check_gstin, make_gstin
 from datagen.inject import (
     CODE_OF,
     INJECTION_TYPES,
@@ -99,7 +99,7 @@ def test_every_label_matches_the_oracle_for_all_200_cases():
     assert len(PLANS) == N_CASES
     for p in PLANS:
         label = build_label(p)
-        oracle = expected_exceptions(p)
+        oracle = expected_exceptions(p, VENDOR_GSTINS)
         for inv in label["invoices"]:
             got = sorted((e["code"], e["subject"]) for e in inv["expectedExceptions"])
             want = oracle[inv["docFile"]]
@@ -126,7 +126,7 @@ def test_the_oracle_is_not_a_rubber_stamp():
     label = build_label(clean)
     ln = clean.invoices[-1].lines[0]
     ln["unit_price_paise"] = ln["unit_price_paise"] * 106 // 100
-    seen = expected_exceptions(clean)[clean.invoices[-1].doc_file]["exceptions"]
+    seen = expected_exceptions(clean, VENDOR_GSTINS)[clean.invoices[-1].doc_file]["exceptions"]
     assert any(code == "PRICE_VARIANCE" for code, _ in seen)
     assert label["invoices"][-1]["expectedExceptions"] == []
 
@@ -311,7 +311,7 @@ def test_unit_mismatch_alone_is_a_clean_ready_case():
         for inv in label["invoices"]
     )
     for inv in p.invoices:
-        assert expected_exceptions(p)[inv.doc_file]["exceptions"] == []
+        assert expected_exceptions(p, VENDOR_GSTINS)[inv.doc_file]["exceptions"] == []
 
 
 def test_unknown_vendor_has_a_valid_gstin_that_is_not_in_the_master():
@@ -392,3 +392,100 @@ def test_the_printed_supplier_follows_the_invoice_not_the_vendor_master():
     assert p.po.vendor["gstin"] not in html
     bad = with_injection("bad_gstin")[0]
     assert bad.invoices[-1].header["supplier_gstin"] in invoice_html(bad, bad.invoices[-1])
+
+
+# --- rules confirmed in decision 0012 (injection-free: built by hand from a clean plan) -----------
+
+
+def _clean_copy():
+    return copy.deepcopy(next(p for p in PLANS if not p.injections and len(p.invoices) == 1))
+
+
+def _other_vendor(plan):
+    """Another vendor in the same state, so only the vendor identity changes, not the tax regime."""
+    return next(
+        v
+        for v in VENDORS
+        if v["gstin"] != plan.po.vendor["gstin"] and v["state_code"] == plan.po.vendor["state_code"]
+    )
+
+
+def _codes(plan, gstins=VENDOR_GSTINS):
+    inv = plan.invoices[-1]
+    return {c for c, _ in expected_exceptions(plan, gstins)[inv.doc_file]["exceptions"]}
+
+
+def test_no_po_still_flags_a_supplier_that_is_not_in_the_vendor_master():
+    p = _clean_copy()
+    inv = p.invoices[-1]
+    inv.header["po_number"] = ""
+    for ln in inv.lines:
+        ln["po_line_no"] = None
+    assert _codes(p) == {"NO_PO"}  # known vendor: the PO-vendor half is skipped, nothing else fires
+    other = _other_vendor(p)
+    inv.header["supplier_gstin"] = other["gstin"]
+    assert _codes(p) == {
+        "NO_PO"
+    }  # in the master but not the PO's vendor: still skipped without a PO
+    inv.header["supplier_gstin"] = make_gstin(p.po.vendor["state_code"], "ZZZCZ9999Z")
+    assert inv.header["supplier_gstin"] not in VENDOR_GSTINS
+    assert _codes(p) == {
+        "NO_PO",
+        "VENDOR_MISMATCH",
+    }  # not in the master: the master half still runs
+
+
+def test_with_a_po_a_vendor_that_differs_from_the_po_vendor_is_a_mismatch():
+    p = _clean_copy()
+    other = _other_vendor(p)
+    p.invoices[-1].header["supplier_gstin"] = other["gstin"]
+    assert _codes(p) == {"VENDOR_MISMATCH"}
+
+
+def test_gst_rate_check_runs_without_a_po_but_skips_the_po_rate_comparison():
+    p = _clean_copy()
+    inv = p.invoices[-1]
+    inv.header["po_number"] = ""
+    for ln in inv.lines:
+        ln["po_line_no"] = None
+    assert "GST_RATE_INVALID" not in _codes(p)  # valid slabs, no PO rate to compare with
+    inv.lines[0]["gst_rate_bp"] = 1200
+    assert "GST_RATE_INVALID" in _codes(p)  # slab check still runs
+
+
+def test_all_zero_rate_invoice_never_fires_tax_type_mismatch():
+    p = _clean_copy()
+    inv = p.invoices[-1]
+    for ln in inv.lines:
+        ln["gst_rate_bp"] = 0
+        ln["tax_paise"] = ln["cgst_paise"] = ln["sgst_paise"] = ln["igst_paise"] = 0
+    h = inv.header
+    h["cgst_paise"] = h["sgst_paise"] = h["igst_paise"] = 0
+    h["total_paise"] = h["taxable_paise"]
+    codes = _codes(p)
+    assert "TAX_TYPE_MISMATCH" not in codes
+    # Zero tax on the PO's own rate is a rate change: only the PO-rate comparison can fire.
+    assert codes <= {"GST_RATE_INVALID"}
+
+
+def test_nothing_received_and_billed_above_ordered_fires_no_receipt_and_over_ordered():
+    """NO_RECEIPT suppresses QTY_OVER_RECEIVED only; QTY_OVER_ORDERED still runs."""
+    from datagen.inject import route_of
+
+    p = _clean_copy()
+    inv = p.invoices[-1]
+    ln = inv.lines[0]
+    n = ln["po_line_no"]
+    for g in p.grns:
+        g.lines = [gl for gl in g.lines if gl["po_line_no"] != n]
+    ordered = po_line(p, n)["qty_milli"]
+    ln["qty_milli"] = ordered + 1000
+    result = expected_exceptions(p, VENDOR_GSTINS)[inv.doc_file]
+    codes = {c for c, s in result["exceptions"] if s == f"line:{ln['line_no']}"}
+    assert codes >= {"NO_RECEIPT", "QTY_OVER_ORDERED"}
+    assert "QTY_OVER_RECEIVED" not in codes
+    assert result["route"] == "exception"
+    assert (
+        route_of([{"code": c, "subject": "line:1"} for c in ("NO_RECEIPT", "QTY_OVER_ORDERED")])
+        == "exception"
+    )

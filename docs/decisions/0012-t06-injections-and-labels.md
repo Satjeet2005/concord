@@ -1,6 +1,6 @@
 # 0012. T-06 injections and labels
 
-Date: 2026-12-17 · Status: accepted (the "Open for T-11 and T-13" rules need your confirmation)
+Date: 2026-12-17 · Status: accepted; the four rules below confirmed 2026-12-17
 
 ## Context
 
@@ -40,15 +40,18 @@ with at most 2 injections per case. Amendment 4 added `VENDOR_MISMATCH`, `NO_PO`
 - The renderer prints the invoice header's supplier name, GSTIN and PAN, not the vendor master's, so the
   injected values appear on the PDF.
 
-## Open for T-11 and T-13 (the PRD does not say; the labels assume these)
+## Rules the PRD did not state (confirmed 2026-12-17, now in the PRD catalogue and suppression rules)
 
-1. **`NO_PO` skips matching.** With no PO there are no PO lines, so the PRD's rule would flag every line
-   `UNMATCHED_LINE`. The labels expect only `NO_PO` plus the checks that need no PO (slab check, arithmetic,
-   GSTIN, bank). I think `NO_PO` should say so in the PRD.
-2. **`NO_RECEIPT` short-circuits** that line's `QTY_OVER_RECEIVED` and `QTY_OVER_ORDERED`. Read literally,
-   billed > accepted (0) would also fire `QTY_OVER_RECEIVED`.
-3. **`TAX_TYPE_MISMATCH` needs tax above zero.** An all-0% invoice has `CGST = SGST = 0` and would otherwise fire.
-4. **`GST_RATE_INVALID` still fires with no PO**, from the slab set alone.
+1. **`NO_PO` skips matching.** No price, quantity, receipt or unmatched-line checks and no PO-rate comparison.
+   The slab, arithmetic, GSTIN, bank, tax-type and vendor-master checks still run. With no PO, `VENDOR_MISMATCH`
+   keeps only the "supplier not in the vendor master" half and skips "differs from the PO's vendor".
+2. **`NO_RECEIPT` suppresses `QTY_OVER_RECEIVED`** on that line, but `QTY_OVER_ORDERED` still runs. If it fires,
+   the route is `exception`, not `on_hold`. No generated case changed; the oracle and an injection-free test
+   (nothing received, billed above ordered) cover it.
+3. **`TAX_TYPE_MISMATCH` needs tax above zero.**
+4. **`GST_RATE_INVALID` runs the slab check without a PO** and skips only the PO-rate comparison.
+
+T-11 and T-13 carry firing and non-firing tests for each (see their "Done when" lines in the PRD).
 
 ## Consequences
 
