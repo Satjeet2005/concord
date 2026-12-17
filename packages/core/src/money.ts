@@ -14,3 +14,20 @@ export function divRoundHalfUp(n: number, d: number): number {
   const q = (n - r) / d;
   return r >= d - r ? q + 1 : q;
 }
+
+/**
+ * round-half-up(a * b / d) for non-negative safe integers, exact even when a * b passes 2^53.
+ * Line taxable is mulDivRoundHalfUp(qtyMilli, unitPricePaise, 1000); tax is
+ * mulDivRoundHalfUp(taxable, rateBp, 10000). Throws if the result is not a safe integer.
+ */
+export function mulDivRoundHalfUp(a: number, b: number, d: number): number {
+  if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b) || !Number.isSafeInteger(d)) {
+    throw new RangeError('mulDivRoundHalfUp needs safe integers');
+  }
+  if (a < 0 || b < 0 || d <= 0) {
+    throw new RangeError('mulDivRoundHalfUp needs a >= 0, b >= 0 and d > 0');
+  }
+  const q = (2n * BigInt(a) * BigInt(b) + BigInt(d)) / (2n * BigInt(d));
+  if (q > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError('mulDivRoundHalfUp overflows');
+  return Number(q);
+}

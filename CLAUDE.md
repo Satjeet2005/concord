@@ -118,6 +118,7 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 - `uv run datagen --seed 42`: write vendors, catalogue and 200 cases, 120 of them with injections (masters, PDFs, labels, manifest) to `datagen/out/{dev,test}` (about 6 minutes; add `--no-pdf` or `--limit N` for a quick run)
 - `uv run pytest -m full`: render all 200 cases and check every PDF's text layer with `unpdf` (needs `pnpm install`; about 4 minutes; skipped by default)
 - `node scripts/check-text-layer.mjs datagen/out/dev`: the text-layer check on its own
+- `uv run python -m datagen.rules_fixture --write`: regenerate the dev-invoice fixture that the GST rule tests read
 - `uv run python -m datagen.gstin_fixture --write`: regenerate the cross-language GSTIN fixture
 - `uv run python -m datagen.policy --write`: regenerate `apps/api/config/policy/` (policy markdown and JSON)
 - `uv run evals --split dev --stub`: score the built-in everything-`ready` stub and write `evals/reports/` (T-09)
@@ -156,3 +157,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0015 | 2026-12-17 | T-08 schema: 21 tables, usage counters and embedding cache in D1, micro-USD costs, deterministic ids, masters import | `docs/decisions/0015-t08-d1-schema.md`                       |
 | 0016 | 2026-12-17 | T-09 eval runner: polling not WebSocket, per-invoice keys, in-process stub, false-approval definition open | `docs/decisions/0016-t09-eval-runner-choices.md`            |
 | 0017 | 2026-12-17 | T-10 normalisers: uppercase UOM, invoice-number rule keeps `-` between adjacent digit runs, staging cleanup rule | `docs/decisions/0017-t10-normaliser-rules.md`               |
+| 0018 | 2026-12-17 | T-11 GST rules: exact BigInt mul-div, amount at risk for TAX_MATH_ERROR and slab-only GST_RATE_INVALID, rule inputs, dev fixture | `docs/decisions/0018-t11-gst-rules.md`                      |
