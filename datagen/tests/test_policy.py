@@ -55,11 +55,11 @@ def test_every_json_rule_source_is_a_clause_in_the_markdown():
     ids = {c[0] for c in clauses(MD)}
     assert _sources(POLICY) == {
         "AP-4.2",
-        "AP-7.1",
-        "AP-7.3",
+        "AP-4.3",
         "AP-5.1",
         "AP-6.1",
         "AP-7.1",
+        "AP-7.3",
         "AP-7.4",
         "AP-8.2",
     }
