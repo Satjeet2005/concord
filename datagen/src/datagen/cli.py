@@ -1,8 +1,18 @@
-"""Entry point for `uv run datagen --seed 42`. The generator itself starts at T-04."""
+"""Entry point for `uv run datagen --seed 42`.
+
+T-04 generates the vendor master and the SKU catalogue.
+Cases, PDFs and labels arrive in T-05 and T-06.
+"""
 
 import argparse
+import json
+from pathlib import Path
+
+from .catalogue import generate_catalogue
+from .vendors import generate_vendors
 
 DEFAULT_SEED = 42
+DEFAULT_OUT = Path(__file__).resolve().parents[3] / "datagen" / "out"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -12,10 +22,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--seed", type=int, default=DEFAULT_SEED, help="Deterministic seed (default 42)."
     )
+    p.add_argument(
+        "--out", type=Path, default=DEFAULT_OUT, help="Output folder (default datagen/out)."
+    )
     return p
+
+
+def _write(path: Path, data: object) -> None:
+    path.write_text(json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    print(f"datagen: nothing to generate yet (seed={args.seed}); the generator arrives in T-04.")
+    args.out.mkdir(parents=True, exist_ok=True)
+    vendors = generate_vendors(args.seed)
+    catalogue = generate_catalogue(args.seed)
+    _write(args.out / "vendors.json", vendors)
+    _write(args.out / "catalogue.json", catalogue)
+    print(f"datagen seed={args.seed}: {len(vendors)} vendors, {len(catalogue)} SKUs -> {args.out}")
     return 0
