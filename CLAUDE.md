@@ -106,7 +106,9 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 - `uv run ruff check .` and `uv run ruff format --check .`: Python lint and format
 - `pnpm --filter @concord/api dev`: run the Worker locally with Wrangler (`wrangler dev --local`; the bindings need setup, see `docs/setup-cloudflare.md`)
 - `pnpm e2e`: end-to-end smoke test against a running API (planned)
-- `uv run datagen --seed 42`: write the vendor master and SKU catalogue to `datagen/out/` (cases, PDFs and labels planned for T-05 and T-06)
+- `uv run datagen --seed 42`: write vendors, catalogue and 200 clean cases (masters, PDFs, labels, manifest) to `datagen/out/{dev,test}` (about 4 minutes; add `--no-pdf` or `--limit N` for a quick run; injections planned for T-06)
+- `uv run pytest -m full`: render all 200 cases and check every PDF's text layer with `unpdf` (needs `pnpm install`; about 4 minutes; skipped by default)
+- `node scripts/check-text-layer.mjs datagen/out/dev`: the text-layer check on its own
 - `uv run python -m datagen.gstin_fixture --write`: regenerate the cross-language GSTIN fixture
 - `uv run evals --split dev --base-url <url>`: run evals (flags `--rpm`, `--max-requests`, `--slice` parse; runner planned for T-09)
 - `pnpm export-corrections`: turn reviewer corrections into dev-split cases (planned)
@@ -135,3 +137,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0007 | 2026-12-17 | PRD amendments 1 to 16                                                                    | `docs/decisions/0007-prd-amendments.md`                     |
 | 0008 | 2026-12-17 | Files stored as BLOBs in D1 behind `BlobStore` (R2 needs a card); max upload 1.9 MB                       | `docs/decisions/0008-files-in-d1-not-r2.md`                 |
 | 0009 | 2026-12-17 | T-04 master data: 38 GST state codes, shared GSTIN fixture, vendor and catalogue shape    | `docs/decisions/0009-t04-master-data-choices.md`            |
+| 0010 | 2026-12-17 | T-05 case generation: clean cases first, per-vendor look, partial delivery, tax split, text-layer check | `docs/decisions/0010-t05-case-generation-choices.md`        |

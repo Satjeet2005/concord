@@ -10,7 +10,7 @@ Copy this block to the top of the list below.
 ```markdown
 ### YYYY-MM-DD · T-NN · short title
 
-- status: draft
+- status: confirmed
 - ticket: T-NN
 - what the code did: (the wrong behaviour, in one or two sentences)
 - how it was caught: (test, type check, review, eval; name it)
@@ -18,6 +18,14 @@ Copy this block to the top of the list below.
 ```
 
 ## Entries
+
+### 2026-12-17 · T-05 · "partial delivery" counted rejected goods
+
+- status: draft
+- ticket: T-05
+- what the code did: the case planner set `partial_delivery` when accepted quantity (received minus rejected) was below ordered, so 109 of 200 cases (54%) were "partial" instead of the PRD's 30%.
+- how it was caught: `test_mix_of_cases_matches_the_prd_proportions` failed (109 > 80).
+- test added: that test (`datagen/tests/test_plan.py`); the flag now compares received to ordered.
 
 ### 2026-12-17 · T-04 · catalogue synonym identical to the PO description
 
