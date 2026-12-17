@@ -34,10 +34,10 @@ export const ModelsConfig = z
       ask: z.array(z.string()).min(1),
     }),
     embed: z.string().min(1),
+    /** Daily usage is one row per model per Pacific date in this D1 table (decision 0015). */
     usage: z.object({
-      store: z.literal('kv'),
-      /** Daily usage counter key; the date is the Pacific-time date. */
-      keyPattern: z.string().includes('{model}').includes('{pacificDate}'),
+      store: z.literal('d1'),
+      table: z.literal('model_usage'),
       resetTimeZone: z.literal('America/Los_Angeles'),
     }),
   })

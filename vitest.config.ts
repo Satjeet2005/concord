@@ -7,5 +7,8 @@ export default defineConfig({
     include: ['apps/*/test/**/*.test.ts', 'packages/*/test/**/*.test.ts'],
     exclude: ['**/node_modules/**', '**/dist/**'],
     environment: 'node',
+    // Tests that open a local D1 (wrangler getPlatformProxy) need a few seconds to start.
+    hookTimeout: 90_000,
+    testTimeout: 30_000,
   },
 });

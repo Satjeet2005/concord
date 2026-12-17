@@ -137,7 +137,7 @@ concord/
 
 ## Data model (D1)
 
-Nineteen tables in D1. Raw PDFs and parsed text spans live in the `blobs` table as BLOBs (keys `pdf/{docId}` and `spans/{docId}`), behind a `BlobStore` interface; only the boxes a field actually cites are copied into the field tables. One D1 row, so one blob, holds at most 2,000,000 bytes; we cap blobs at 1,900,000 (decision 0008). Write the schema in Drizzle; the SQL below is the contract it must generate.
+Twenty-one tables in D1: the nineteen below plus `model_usage` and `embedding_cache` (decision 0015). Raw PDFs and parsed text spans live in the `blobs` table as BLOBs (keys `pdf/{docId}` and `spans/{docId}`), behind a `BlobStore` interface; only the boxes a field actually cites are copied into the field tables. One D1 row, so one blob, holds at most 2,000,000 bytes; we cap blobs at 1,900,000 (decision 0008). Write the schema in Drizzle; the SQL below is the contract it must generate.
 
 ```sql
 -- Batches and documents
@@ -199,12 +199,19 @@ CREATE TABLE corrections (id TEXT PRIMARY KEY, invoice_id TEXT, line_no INTEGER,
 
 -- Observability and evals
 CREATE TABLE llm_calls (id TEXT PRIMARY KEY, batch_id TEXT, invoice_id TEXT, purpose TEXT, model TEXT, prompt_version TEXT,
-  provider TEXT, input_tokens INTEGER, output_tokens INTEGER, cost_micro_inr INTEGER /* billed; 0 on free tiers */,
-  paid_equiv_micro_inr INTEGER /* reference price, null until set */, latency_ms INTEGER, cache_hit INTEGER, created_at INTEGER);
+  provider TEXT, input_tokens INTEGER, output_tokens INTEGER, cost_micro_usd INTEGER /* billed; 0 on free tiers */,
+  paid_equiv_micro_usd INTEGER /* reference price at the call date (decision 0011), null if none covers it */, latency_ms INTEGER, cache_hit INTEGER, created_at INTEGER);
 CREATE TABLE eval_runs (id TEXT PRIMARY KEY, git_sha TEXT, split TEXT, prompt_version TEXT, models TEXT, metrics TEXT,
   gates_passed INTEGER, created_at INTEGER);
 CREATE TABLE eval_case_results (run_id TEXT, case_id TEXT, invoice_id TEXT, expected TEXT, actual TEXT, passed INTEGER,
   PRIMARY KEY (run_id, case_id));
+
+-- Added after the PRD (decision 0015)
+CREATE TABLE model_usage (model TEXT NOT NULL, pacific_date TEXT NOT NULL /* YYYY-MM-DD, America/Los_Angeles */,
+  requests INTEGER NOT NULL DEFAULT 0, input_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL, PRIMARY KEY (model, pacific_date));
+CREATE TABLE embedding_cache (text_hash TEXT NOT NULL, model TEXT NOT NULL, dims INTEGER NOT NULL,
+  vector BLOB NOT NULL /* float32, little-endian */, created_at INTEGER NOT NULL, PRIMARY KEY (text_hash, model));
 ```
 
 **Invoice status values:** `received`, `extracted`, `validated`, `matched`, `ready`, `exception`, `on_hold`, `approved`, `rejected`, `failed`. The lifecycle section draws how they connect.
@@ -449,7 +456,7 @@ For each invoice, score every (invoice line, PO line) pair on its PO, solve the 
 | Part | Definition |
 | --- | --- |
 | s\_code | 1 if normalised SKUs are equal; 0.6 if SKU is missing and the first 4 HSN digits match; else 0 |
-| s\_desc | max(token Jaccard, rescaled cosine) where rescaled cosine = max(0, (cos − 0.5) / 0.5), using `@cf/baai/bge-base-en-v1.5` embeddings cached in KV by text hash |
+| s\_desc | max(token Jaccard, rescaled cosine) where rescaled cosine = max(0, (cos − 0.5) / 0.5), using `@cf/baai/bge-base-en-v1.5` embeddings cached in the `embedding_cache` table by text hash |
 | s\_price | 1 − min(1, \|invoice price − PO price\| / (0.2 × PO price)); 1 when equal, 0 at 20% apart |
 | s\_qty | 1 if qty ≤ open qty (ordered − billed-to-date); else max(0, 1 − excess / ordered) |
 
@@ -652,7 +659,8 @@ This is the boundary the UI phase builds against: versioned under `/v1`, defined
 | PATCH | `/v1/invoices/:id/fields/:name` | Fix a field (`{ lineNo?, value }`); re-runs validate, match, route | `InvoiceDetail` |
 | POST | `/v1/invoices/:id/decision` | `{ action, reason?, reviewMs, expectedStatus }` | 200 `{ status }`, 403, 409 |
 | POST | `/v1/invoices/:id/reprocess` | Re-extract with `{ promptVersion? }` | 202 |
-| POST | `/v1/masters/import` | Load vendors, POs, GRNs (the ERP seed) | Counts |
+| POST | `/v1/masters/import` | Load vendors, POs, GRNs (the ERP seed). Needs the CI token. Any subset of the three lists; parents before children; at most 40 database statements per request, so `scripts/import-masters.ts` sends POs in small groups (decision 0015) | Counts of rows written |
+| GET | `/v1/masters/counts` | Rows now in the master tables. Needs the CI token | Counts |
 | POST | `/v1/grns` | Add a GRN; re-matches `on_hold` invoices on that PO | 201 |
 | PUT | `/v1/config/policy` and `/v1/config/models` | Replace policy or model config (validated) | 200 |
 | POST | `/v1/policy/reindex` | Re-embed policy and contracts into Vectorize | 202 |
@@ -692,7 +700,7 @@ type InvoiceDetail = {
 
 **Cross-cutting**
 
-- Auth: `Authorization: Bearer <token>`; KV maps tokens to seeded users (clerk, manager, CFO). `/v1/eval-runs` POST needs the CI token.
+- Auth: `Authorization: Bearer <token>`; KV maps tokens to seeded users (clerk, manager, CFO). `/v1/eval-runs` POST and `/v1/masters/*` need the CI token.
 - Errors: RFC 9457 `application/problem+json` with a stable `code` (`VALIDATION_FAILED`, `UNAUTHORIZED`, `FORBIDDEN_ROLE`, `NOT_FOUND`, `INVALID_STATE`, `PAYLOAD_TOO_LARGE`, `RATE_LIMITED`).
 - Pagination: opaque cursor encoding `(sort value, id)`; default `limit` 25, max 100.
 - Rate limits: the Workers rate-limiting binding on `/v1/batches/sample` and `/v1/ask`, 10 per minute per IP.
@@ -721,7 +729,7 @@ The security model assumes every invoice is hostile: no text inside a document c
 
 **Observability**
 
-- Every LLM call writes an `llm_calls` row: purpose, model, prompt version, tokens, cost in micro-rupees, latency, cache hit. Billed cost and paid-equivalent cost come from a price table in KV, never hard-coded; the provider that served the call is logged.
+- Every LLM call writes an `llm_calls` row: purpose, model, prompt version, tokens, cost in micro-USD, latency, cache hit. Billed cost and paid-equivalent cost come from a price table in KV, never hard-coded; the provider that served the call is logged.
 - All provider calls go through AI Gateway for caching, retries and logs, tagged with batch id, invoice id and purpose so logs filter per invoice.
 - Workers Logs are on, with one structured JSON line per step: `{ event, batchId, invoiceId, step, ms, outcome }`.
 - `/v1/health` checks the D1, KV and Vectorize bindings.
@@ -738,12 +746,12 @@ The security model assumes every invoice is hostile: no text inside a document c
 
 | Key | Contents |
 | --- | --- |
-| `config:models` | Model entries with their free-tier limits (RPM, TPM, RPD, throttle %), a fallback chain per purpose (`classify`, `extract`, `agent`, `ask`), the embedding model and the daily-usage key pattern. Defaults: Flash-Lite for classify, extract, agent; Flash for ask; Workers AI `gpt-oss-20b` last. Seed file `apps/api/config/models.default.json`; schema in `packages/contracts` (decisions 0001, 0006) |
+| `config:models` | Model entries with their free-tier limits (RPM, TPM, RPD, throttle %), a fallback chain per purpose (`classify`, `extract`, `agent`, `ask`), the embedding model and the daily-usage table (`model_usage`). Defaults: Flash-Lite for classify, extract, agent; Flash for ask; Workers AI `gpt-oss-20b` last. Seed file `apps/api/config/models.default.json`; schema in `packages/contracts` (decisions 0001, 0006) |
 | `config:policy` | The policy JSON from the Routing section |
 | `config:prices` | Billed price per model (0 on free tiers), dated paid-equivalent reference prices in micro-USD (pick by call date), and the INR exchange rate (decision 0011) |
 | `config:prompts` | Active version per prompt name |
 | `prompt:{name}@{version}` | Prompt text |
-| `auth:token:{sha256}` | User id |
+| `auth:token:{sha256}` | `{ userId, role }` (the SHA-256 of a seeded bearer token; the token itself is never stored) |
 
 **Bindings (`wrangler.jsonc`):** `DB` (D1, which also holds the file blobs), `CONFIG` (KV), `POLICY_INDEX` (Vectorize), `AI` (Workers AI), `RECONCILE` (Workflow), `BATCH_AGENT` (Durable Object, SQLite class), `RATE_LIMITER`; var `AI_GATEWAY_ID`. Run Vectorize and Workers AI against remote resources during local development. Use separate `staging` and `production` environments, each with its own D1 database.
 
@@ -814,7 +822,7 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
   Done when the JSON passes the API’s zod schema in an integration test and every JSON rule’s `source` exists as a clause in the markdown.
 - [ ] T-08 D1 schema, migrations and masters import
 
-  Done when `POST /v1/masters/import` loads a split and the counts match `manifest.json`.
+  Done when `POST /v1/masters/import` loads a split and the counts match `manifest.json`. The schema includes the NOT NULL fixes, deterministic ids for pipeline rows, the `blobs` table behind `BlobStore`, `model_usage` and `embedding_cache`; migrations are generated by drizzle-kit and committed.
 - [ ] T-09 Eval runner against a stub
 
   Done when the runner scores a stub API that marks everything `ready`, and the report’s false approval rate equals the split’s share of problem invoices. This proves the metrics work before the pipeline exists.

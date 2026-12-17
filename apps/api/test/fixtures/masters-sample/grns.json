@@ -1,0 +1,236 @@
+[
+  {
+    "case_id": "c_0001",
+    "doc_file": "c_0001/grn_1.pdf",
+    "grn_number": "GRN-0001-1",
+    "id": "grn_77Y3BMQ806DAV3XS3M1G8BZB51",
+    "lines": [
+      {
+        "id": "grnl_63W9D4J7J7WGAVHM1J5RWMBFEZ",
+        "po_line_id": "pol_6FKJB5WFKDNAC7GKKEWPY4CTD5",
+        "qty_received_milli": 27000,
+        "qty_rejected_milli": 0
+      },
+      {
+        "id": "grnl_37N535MSDW70R3SMYM5NAH7353",
+        "po_line_id": "pol_3HQQPTS5CNJ1RPP1MZ6M5AC9S7",
+        "qty_received_milli": 32000,
+        "qty_rejected_milli": 0
+      }
+    ],
+    "po_id": "po_35MDR9T7D1P31DDZXZDFAZG36E",
+    "received_date": "2026-08-31"
+  },
+  {
+    "case_id": "c_0003",
+    "doc_file": "c_0003/grn_1.pdf",
+    "grn_number": "GRN-0003-1",
+    "id": "grn_6227GZ01SSV4DJE2N3XVC301KJ",
+    "lines": [
+      {
+        "id": "grnl_5FZC44YM22KJ4QZMAKQE2PVTZ0",
+        "po_line_id": "pol_5B9HHQXWQEAN4AF9A87NDD551B",
+        "qty_received_milli": 19000,
+        "qty_rejected_milli": 0
+      }
+    ],
+    "po_id": "po_1XCCSF6GWM6TN5762ZN90K6P6Z",
+    "received_date": "2026-09-23"
+  },
+  {
+    "case_id": "c_0004",
+    "doc_file": "c_0004/grn_1.pdf",
+    "grn_number": "GRN-0004-1",
+    "id": "grn_0VZQB3F9KRNH7GN3CEG5J4FAN6",
+    "lines": [
+      {
+        "id": "grnl_2AP5EWFZ5ZW26ZFQA4035PVP9W",
+        "po_line_id": "pol_21SPNCYE3CJBC61KA222N3YYE1",
+        "qty_received_milli": 12000,
+        "qty_rejected_milli": 0
+      },
+      {
+        "id": "grnl_1MQ3PPZCW1EDW8RVE21NKY7KVM",
+        "po_line_id": "pol_5RYA0W03T4KE3BKH3PZ4FD2SC8",
+        "qty_received_milli": 40000,
+        "qty_rejected_milli": 0
+      },
+      {
+        "id": "grnl_1SHYWW6TFG59WF1XJ5CFM5XCQG",
+        "po_line_id": "pol_0ZNRM4DKR18QDS17EXE4TXYWY6",
+        "qty_received_milli": 32000,
+        "qty_rejected_milli": 0
+      },
+      {
+        "id": "grnl_4XDMDC3JNQK77PFN9M4RRC5P1J",
+        "po_line_id": "pol_3H75Q5AC68FYTKN2F33RT0FHES",
+        "qty_received_milli": 23000,
+        "qty_rejected_milli": 0
+      },
+      {
+        "id": "grnl_6K5JEWY4CJCPBPTWCSKQGKD8YJ",
+        "po_line_id": "pol_75QPW4AF2JNWVTAQX0PTKN9024",
+        "qty_received_milli": 11000,
+        "qty_rejected_milli": 0
+      },
+      {
+        "id": "grnl_6S434JVH8N4Z71PEC1EYRQ896E",
+        "po_line_id": "pol_20EP7J8RWR3DXZ4E32FF40SW0X",
+        "qty_received_milli": 43000,
+        "qty_rejected_milli": 2000
+      }
+    ],
+    "po_id": "po_2YP4GNC7EMWZWK93S11H83RVQJ",
+    "received_date": "2026-08-28"
+  },
+  {
+    "case_id": "c_0006",
+    "doc_file": "c_0006/grn_1.pdf",
+    "grn_number": "GRN-0006-1",
+    "id": "grn_26E0KKPAMKMM2H67PPXMC3F8N9",
+    "lines": [
+      {
+        "id": "grnl_39T0EJ7M93N6ZPMRT253KK8B26",
+        "po_line_id": "pol_4X63B3JY7WY4XR4W1VQGR6ZM7C",
+        "qty_received_milli": 2000,
+        "qty_rejected_milli": 0
+      },
+      {
+        "id": "grnl_6PT1Z04CHAB8TPGGWE5VSZRDTY",
+        "po_line_id": "pol_2DDG2YKNJ8STVFCRZSW3R91BR8",
+        "qty_received_milli": 12000,
+        "qty_rejected_milli": 0
+      },
+      {
+        "id": "grnl_1NX0YDEDZQBFM4TR1EN32Q28Z0",
+        "po_line_id": "pol_7NGZJ6TY8W4YW7A56K8NVT0B3D",
+        "qty_received_milli": 14000,
+        "qty_rejected_milli": 0
+      }
+    ],
+    "po_id": "po_4CQX7N9DF2346J5DMV3S75GWQA",
+    "received_date": "2026-08-28"
+  },
+  {
+    "case_id": "c_0010",
+    "doc_file": "c_0010/grn_1.pdf",
+    "grn_number": "GRN-0010-1",
+    "id": "grn_0PPGASTYVTTH1TKRQZ53XVSQBY",
+    "lines": [
+      {
+        "id": "grnl_1N9G4ZKNGYRBB42C6ZB8J426HF",
+        "po_line_id": "pol_1V8WCSVCQVDQ906AWS178APDZJ",
+        "qty_received_milli": 38000,
+        "qty_rejected_milli": 5000
+      },
+      {
+        "id": "grnl_34E8T1N2XACMCNT90JFY20TWXX",
+        "po_line_id": "pol_6AF2BBZGXQKPT5DCRXVV6K259M",
+        "qty_received_milli": 8000,
+        "qty_rejected_milli": 0
+      },
+      {
+        "id": "grnl_66X9SX3CH62B4RM2EPBS2C0N7E",
+        "po_line_id": "pol_31R3KCMYBH505ARVPQ2EZTWSA0",
+        "qty_received_milli": 29000,
+        "qty_rejected_milli": 3000
+      }
+    ],
+    "po_id": "po_7RRY1YATQP0Z1NWYPVGA7N1HD8",
+    "received_date": "2026-09-19"
+  },
+  {
+    "case_id": "c_0011",
+    "doc_file": "c_0011/grn_1.pdf",
+    "grn_number": "GRN-0011-1",
+    "id": "grn_1DH5KAZSPWY4GPDSMR5TXWTZ1G",
+    "lines": [
+      {
+        "id": "grnl_03RAM4JMSCFV7QCX4GZ6GTA90E",
+        "po_line_id": "pol_6R5KGB1T4AK7Q83X5PS1J9Z1FC",
+        "qty_received_milli": 12000,
+        "qty_rejected_milli": 0
+      }
+    ],
+    "po_id": "po_48S087HW4TR0PKYB41E1FPG028",
+    "received_date": "2026-09-06"
+  },
+  {
+    "case_id": "c_0011",
+    "doc_file": "c_0011/grn_2.pdf",
+    "grn_number": "GRN-0011-2",
+    "id": "grn_1RH55XM70D4VX4Z4A3FXNZ0WZR",
+    "lines": [
+      {
+        "id": "grnl_0HDBGYHK0M5401YYY6NDCECE5Q",
+        "po_line_id": "pol_6R5KGB1T4AK7Q83X5PS1J9Z1FC",
+        "qty_received_milli": 13000,
+        "qty_rejected_milli": 0
+      }
+    ],
+    "po_id": "po_48S087HW4TR0PKYB41E1FPG028",
+    "received_date": "2026-09-12"
+  },
+  {
+    "case_id": "c_0012",
+    "doc_file": "c_0012/grn_1.pdf",
+    "grn_number": "GRN-0012-1",
+    "id": "grn_7BAG84JNCR9DC0QHSZJF1RM3WW",
+    "lines": [
+      {
+        "id": "grnl_2KDFS0TFGNV28972475FQR769G",
+        "po_line_id": "pol_0HX3R00DGV8B6VQHY5YTK1GZMG",
+        "qty_received_milli": 34000,
+        "qty_rejected_milli": 0
+      },
+      {
+        "id": "grnl_1ZFG1Z1VNBBFDWMM2AKCTB7358",
+        "po_line_id": "pol_2DBANFXQESE5R01FY0HV6E6V6V",
+        "qty_received_milli": 7000,
+        "qty_rejected_milli": 0
+      },
+      {
+        "id": "grnl_6DQKSD7CCWPZWEXNZFJDFB414Y",
+        "po_line_id": "pol_1D74RF9QS0ZE6HAM97P2PHTZ6Q",
+        "qty_received_milli": 52000,
+        "qty_rejected_milli": 0
+      },
+      {
+        "id": "grnl_2RRP7C7ARQ0DX8E003FK75CGMQ",
+        "po_line_id": "pol_56PNJ9XNHHHK7H282M108MX03S",
+        "qty_received_milli": 30000,
+        "qty_rejected_milli": 0
+      }
+    ],
+    "po_id": "po_37E1T7R9V20FQ8C2QECCQPR7JY",
+    "received_date": "2026-09-03"
+  },
+  {
+    "case_id": "c_0013",
+    "doc_file": "c_0013/grn_1.pdf",
+    "grn_number": "GRN-0013-1",
+    "id": "grn_5HHQ26781NKNN0W3K1M6X0WGCN",
+    "lines": [
+      {
+        "id": "grnl_56ADFZY4BEQJ2HE8GVDQ0ZMQSM",
+        "po_line_id": "pol_3DJRZX6C5WCWH91198VTB9WX4P",
+        "qty_received_milli": 29000,
+        "qty_rejected_milli": 0
+      },
+      {
+        "id": "grnl_64HRVQGFFNFXT8E64YTBV5JTB5",
+        "po_line_id": "pol_0C63Q9M3ZD7R6484G7XC18BS93",
+        "qty_received_milli": 17000,
+        "qty_rejected_milli": 0
+      },
+      {
+        "id": "grnl_07Y7434HSEZ9HHH8HGZBMQAJRB",
+        "po_line_id": "pol_3G6V7KHMPAGW9RQ9Y323F0DM4N",
+        "qty_received_milli": 20000,
+        "qty_rejected_milli": 0
+      }
+    ],
+    "po_id": "po_1T8DS3KHNAWYX7HZ4BCFWMNT2T",
+    "received_date": "2026-09-07"
+  }
+]
