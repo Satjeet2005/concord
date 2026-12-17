@@ -1,0 +1,44 @@
+{
+  "version": "2026-12-01",
+  "priceTolerancePct": {
+    "value": 2,
+    "source": "AP-4.2"
+  },
+  "qtyOverReceivedMilli": {
+    "value": 0,
+    "source": "AP-4.3"
+  },
+  "taxRoundingPaise": {
+    "value": 100,
+    "source": "AP-5.1"
+  },
+  "duplicateWindowDays": {
+    "value": 30,
+    "source": "AP-6.1"
+  },
+  "approvalMatrix": {
+    "source": "AP-7.1",
+    "tiers": [
+      {
+        "role": "clerk",
+        "maxPaise": 10000000
+      },
+      {
+        "role": "manager",
+        "maxPaise": 100000000
+      },
+      {
+        "role": "cfo",
+        "maxPaise": null
+      }
+    ]
+  },
+  "bankChangeMinRole": {
+    "value": "manager",
+    "source": "AP-8.2"
+  },
+  "autoApproveBelowPaise": {
+    "value": 0,
+    "source": "AP-7.4"
+  }
+}

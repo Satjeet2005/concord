@@ -8,14 +8,16 @@ from pathlib import Path
 from typing import Any
 
 from .catalogue import generate_catalogue
+from .contracts import contract_markdown
 from .inject import build_dataset
 from .labels import label_text
 from .masters import build_masters
 from .plan import CasePlan
+from .policy import policy_json_text, policy_markdown
 from .render import grn_html, invoice_html, po_html, render_pdf
 from .vendors import generate_vendors
 
-GENERATOR_VERSION = "0.2.0"
+GENERATOR_VERSION = "0.3.0"
 
 
 def _dump(path: Path, data: Any) -> None:
@@ -46,6 +48,13 @@ def generate(seed: int, out: Path, *, render_pdfs: bool = True, limit: int | Non
         for p in split_plans:
             (base / "labels").mkdir(parents=True, exist_ok=True)
             (base / "labels" / f"{p.case_id}.json").write_text(label_text(p))
+        # RAG corpus: the same policy for both splits, and one contract per vendor.
+        (base / "policy").mkdir(parents=True, exist_ok=True)
+        (base / "policy" / "ap_policy.md").write_text(policy_markdown())
+        (base / "policy" / "ap_policy.json").write_text(policy_json_text())
+        (base / "contracts").mkdir(parents=True, exist_ok=True)
+        for v in vendors:
+            (base / "contracts" / f"{v['id']}.md").write_text(contract_markdown(seed, v, catalogue))
         _dump(
             base / "manifest.json",
             {
@@ -57,6 +66,7 @@ def generate(seed: int, out: Path, *, render_pdfs: bool = True, limit: int | Non
                     "purchase_orders": len(masters["purchase_orders"]),
                     "grns": len(masters["grns"]),
                     "invoices": sum(len(p.invoices) for p in split_plans),
+                    "contracts": len(vendors),
                 },
                 "cases": [
                     {
