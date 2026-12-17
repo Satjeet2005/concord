@@ -1,5 +1,17 @@
 export type { GstinResult } from './gstin';
 export { checkGstin, GSTIN_STATE_CODES, gstinCheckChar } from './gstin';
+export { assign } from './matching/hungarian';
+export type {
+  InvLine,
+  LineMatch,
+  MatchOptions,
+  PoLine,
+  ScoreParts,
+  Similarity,
+} from './matching/match';
+export { MATCH_FLOOR_PPM, matchLines, pairScore } from './matching/match';
+export type { Converted, PoUnit, UnitQty } from './matching/units';
+export { convertToPoUnits } from './matching/units';
 export { divRoundHalfUp, mulDivRoundHalfUp } from './money';
 export type { Normalised, Quantity, Reason } from './normalise';
 export {

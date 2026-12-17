@@ -462,7 +462,9 @@ For each invoice, score every (invoice line, PO line) pair on its PO, solve the 
 | s\_price | 1 − min(1, \|invoice price − PO price\| / (0.2 × PO price)); 1 when equal, 0 at 20% apart |
 | s\_qty | 1 if qty ≤ open qty (ordered − billed-to-date); else max(0, 1 − excess / ordered) |
 
-**3. Assign.** Sort both line lists by `line_no`, build cost = 1 − score, pad to square with cost 1, and run Kuhn–Munkres (O(n³), n ≤ 50). Break ties toward the lower `line_no` so results never depend on input order. Accept a pair at score ≥ 0.55 (the match floor, tuned on dev); anything lower is `UNMATCHED_LINE`. A second pass lets an unmatched invoice line join a PO line already taken when SKUs are equal (one PO line billed as two invoice lines).
+**Integer form (decision 0019).** Each part is an integer in 0..10000, the weighted score is in parts per million (35·code + 30·desc + 20·price + 15·qty, so 1,000,000 is perfect) and the floor is 550,000. `s_desc` takes an injected cosine function (`@cf/baai/bge-base-en-v1.5` in production, a token-overlap fake in tests); `packages/core` never calls an embedding model. Conversion moves the price as well as the quantity (24 pieces at ₹100 are 2 boxes of 12 at ₹1,200), with `mulDivRoundHalfUp`. The caller supplies each PO line's open quantity (ordered minus billed-to-date); running totals are T-13.
+
+**3. Assign.** Sort both line lists by `line_no`, build cost = 1 − score, pad to square with cost 1, and run Kuhn–Munkres (O(n³), n ≤ 50). Break ties toward the lower `line_no`: among all optimal assignments the first invoice line takes the lowest PO line it can, then the second, and so on (exact, via an integer perturbation), so results never depend on input order. Accept a pair at score ≥ 0.55 (the match floor, tuned on dev); anything lower is `UNMATCHED_LINE`. A second pass lets an unmatched invoice line join a PO line already taken when SKUs are equal (one PO line billed as two invoice lines).
 
 **4. Check each matched pair, in this order**
 
@@ -845,13 +847,13 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
   Done when every row of the normalisation table has positive and negative tests and the idempotence property passes.
 - [ ] T-11 GSTIN, tax type, rate validity and tax math rules
 
-  Done when each of those catalogue codes has firing and non-firing tests, including invoices dated either side of 22 Sep 2025. Include the confirmed rules (decision 0012): `GST_RATE_INVALID` runs the slab check with no PO and skips the PO-rate comparison; `TAX_TYPE_MISMATCH` does not fire on an all-0% invoice; `VENDOR_MISMATCH` with no PO fires only for a supplier missing from the master.
+  Done when each of those catalogue codes has firing and non-firing tests, including invoices dated either side of 22 Sep 2025. Include the confirmed rules (decision 0012): `GST_RATE_INVALID` runs the slab check with no PO and skips the PO-rate comparison; `TAX_TYPE_MISMATCH` does not fire on an all-0% invoice. (`VENDOR_MISMATCH` tests moved to T-13, decision 0018.)
 - [ ] T-12 Hungarian assignment, scoring and unit conversion
 
   Done when every property test in Line matching passes, including brute-force equality up to 6×6.
 - [ ] T-13 Receipts, running totals, duplicates, bank change and suppression
 
-  Done when the 20 golden invoices produce exactly their expected exceptions. Include firing and non-firing tests for the confirmed rules (decision 0012): `NO_PO` skips matching; `NO_RECEIPT` suppresses `QTY_OVER_RECEIVED` but not `QTY_OVER_ORDERED` (nothing received, billed above ordered gives `exception`, not `on_hold`).
+  Done when the 20 golden invoices produce exactly their expected exceptions. Include firing and non-firing tests for the confirmed rules (decision 0012): `VENDOR_MISMATCH` with no PO fires only for a supplier missing from the master, and `GSTIN_INVALID` suppresses it for the same GSTIN; `NO_PO` skips matching; `NO_RECEIPT` suppresses `QTY_OVER_RECEIVED` but not `QTY_OVER_ORDERED` (nothing received, billed above ordered gives `exception`, not `on_hold`).
 - [ ] T-14 Routing and required role
 
   Done when table-driven tests cover every status and every role outcome, including bank change and waived blocks.
