@@ -489,3 +489,43 @@ def test_nothing_received_and_billed_above_ordered_fires_no_receipt_and_over_ord
         route_of([{"code": c, "subject": "line:1"} for c in ("NO_RECEIPT", "QTY_OVER_ORDERED")])
         == "exception"
     )
+
+
+# --- invoice-number rule (decision 0017) --------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("raw", "want"),
+    [
+        ("INV/0042", "INV42"),
+        ("inv-42", "INV42"),
+        ("#INV 42", "INV42"),
+        ("12/007", "12-7"),
+        ("1/27", "1-27"),
+        ("INV/26-27/0042", "INV26-27-42"),
+        ("00077/2026", "77-2026"),
+        ("INV-000", "INV0"),
+    ],
+)
+def test_invoice_number_rule_matches_the_pinned_examples(raw, want):
+    assert normalise_invoice_number(raw) == want
+
+
+def test_every_vendors_invoice_numbers_collide_only_when_they_are_duplicates():
+    seen: dict[tuple[str, str], str] = {}
+    for p in PLANS:
+        for inv in p.invoices:
+            key = (p.po.vendor["id"], normalise_invoice_number(inv.header["invoice_number"]))
+            is_dup = any(e["code"] == "DUPLICATE_INVOICE" for e in inv.expected)
+            if key in seen:
+                assert is_dup or seen[key] == p.case_id, f"{key} collides without being a duplicate"
+            seen[key] = p.case_id
+
+
+def test_generator_and_oracle_normalise_every_invoice_number_the_same_way():
+    from oracle import _norm_number
+
+    for p in PLANS:
+        for inv in p.invoices:
+            raw = inv.header["invoice_number"]
+            assert _norm_number(raw) == normalise_invoice_number(raw), raw

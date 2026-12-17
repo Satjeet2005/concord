@@ -90,6 +90,7 @@ At my request, you may run these git commands **without asking**:
 - Ask before any command that touches my Cloudflare account: `wrangler login`, `deploy`, `secret`, creating D1, R2, KV or Vectorize resources, or anything with `--remote`. Show me the exact command first. Local `wrangler dev` and `--local` migrations are fine.
 - Remote migrations: show me the SQL and wait for my OK *before* applying it. An additive-only migration (only `CREATE TABLE` / `CREATE INDEX`, nothing that drops, alters or rewrites data) against `concord-staging-db` is pre-approved once I have seen the SQL. Anything destructive, or any other database, needs my explicit OK. After a staging migration, report the result.
 - Staging deploys: standing approval to run `wrangler deploy --env staging` after a ticket is merged and green. Never deploy to production without asking. Report the deployed version id each time, check `/v1/health` is 200, and check that a protected route returns 401 without a token.
+- Destructive staging SQL (`DELETE`, `DROP`, `ALTER`, `UPDATE` without an additive purpose) always needs the exact SQL shown and my explicit OK, per statement batch. Approval of one batch does not cover the next.
 - Importing masters into staging needs my `CI_TOKEN`; I run those commands myself. Never open `.env` or `.dev.vars`.
 
 ## AI_REVIEW.md
@@ -154,3 +155,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0014 | 2026-12-17 | `receiptHoldDays` in the policy JSON; chunker budget 400 tokens at 3 chars per token, split by row groups | `docs/decisions/0014-receipt-hold-and-chunk-budget.md`       |
 | 0015 | 2026-12-17 | T-08 schema: 21 tables, usage counters and embedding cache in D1, micro-USD costs, deterministic ids, masters import | `docs/decisions/0015-t08-d1-schema.md`                       |
 | 0016 | 2026-12-17 | T-09 eval runner: polling not WebSocket, per-invoice keys, in-process stub, false-approval definition open | `docs/decisions/0016-t09-eval-runner-choices.md`            |
+| 0017 | 2026-12-17 | T-10 normalisers: uppercase UOM, invoice-number rule keeps `-` between adjacent digit runs, staging cleanup rule | `docs/decisions/0017-t10-normaliser-rules.md`               |

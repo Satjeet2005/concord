@@ -153,10 +153,14 @@ describe('normaliseInvoiceNumber', () => {
     ['INV/0042', 'INV42'],
     ['inv-42', 'INV42'],
     ['#INV 42', 'INV42'],
-    ['00077/2026', '772026'], // leading zeros go per digit run, then separators go
+    ['12/007', '12-7'], // two digit runs stay apart
+    ['1/27', '1-27'],
+    ['INV/26-27/0042', 'INV26-27-42'],
+    ['00077/2026', '77-2026'], // leading zeros go per digit run
     ['INV-000', 'INV0'], // an all-zero run keeps one zero
-    ['AB/12-C', 'AB12C'],
+    ['AB/12-C', 'AB12C'], // separators next to letters go
     ['  inv / 007  ', 'INV7'],
+    ['12 007', '12-7'],
   ];
   for (const [input, want] of positive) {
     it(`reads ${JSON.stringify(input)} as ${want}`, () => {
@@ -329,6 +333,26 @@ describe('idempotence: normalise(normalise(x)) = normalise(x)', () => {
           expect(okValue(messyForm)).toBe(okValue(plain));
         },
       ),
+    );
+  });
+  it('invoice number: inputs whose digit-run sequences differ never normalise to the same value', async () => {
+    const piece = fc.oneof(
+      fc.stringMatching(/^[A-Za-z]{1,3}$/),
+      fc.stringMatching(/^[0-9]{1,4}$/),
+      fc.constantFrom('/', '-', ' ', '#', '0'),
+    );
+    const input = fc.array(piece, { minLength: 1, maxLength: 7 }).map((p) => p.join(''));
+    const runs = (s: string) => (s.match(/\d+/g) ?? []).map((r) => r.replace(/^0+(?=\d)/, ''));
+    await fc.assert(
+      fc.property(input, input, (a, b) => {
+        const na = normaliseInvoiceNumber(a);
+        const nb = normaliseInvoiceNumber(b);
+        if (!na.ok || !nb.ok) return;
+        const same = JSON.stringify(runs(a)) === JSON.stringify(runs(b));
+        // a distinct digit-run sequence must give a distinct value; the letters matter too
+        if (!same) expect(na.value).not.toBe(nb.value);
+      }),
+      { numRuns: 2000 },
     );
   });
 });

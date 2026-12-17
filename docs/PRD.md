@@ -367,10 +367,10 @@ const { output, usage } = await generateText({
 | Kind | Accepts | Canonical form |
 | --- | --- | --- |
 | Amount | ₹ 6,57,500.00 · Rs.657500 · INR 6,57,500/- | Integer paise: 65750000; reject more than 2 decimals |
-| Quantity | 10 · 10.000 · 2.5 kg | Milli-units plus UOM: 10000, 2500 kg |
+| Quantity | 10 · 10.000 · 2.5 kg | Milli-units plus an uppercase UOM: 10000, 2500 KG (decision 0017) |
 | Date | 03/11/2026 · 03-Nov-26 · 3rd Nov 2026 · 2026-11-03 | `2026-11-03`; slashes are always DD/MM; reject impossible dates |
 | GSTIN | 29 AABCN 4821K 1ZA | Uppercase, no spaces or hyphens, 15 characters |
-| Invoice number | INV/0042 · inv-42 · #INV 42 | Uppercase, strip `/ - # space`, drop leading zeros in digit runs: INV42 (raw kept for display) |
+| Invoice number | INV/0042 · inv-42 · #INV 42 · 12/007 · INV/26-27/0042 | Uppercase; drop leading zeros within each digit run; drop separators between letters and digits; keep one `-` between two adjacent digit runs: INV42, INV42, INV42, 12-7, INV26-27-42 (raw kept for display; decision 0017) |
 | GST rate | 18% · 18.00 % · IGST @18 | Basis points: 1800 |
 | Place of supply | Maharashtra · 27-Maharashtra · MH | State code: 27 |
 

@@ -17,7 +17,7 @@ from .policy import policy_json_text, policy_markdown
 from .render import grn_html, invoice_html, po_html, render_pdf
 from .vendors import generate_vendors
 
-GENERATOR_VERSION = "0.3.1"
+GENERATOR_VERSION = "0.3.2"
 
 
 def _dump(path: Path, data: Any) -> None:
