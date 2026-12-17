@@ -14,6 +14,8 @@ interface Scope {
   vars?: Record<string, unknown>;
   migrations?: Migration[];
   r2_buckets?: unknown;
+  workers_dev?: boolean;
+  preview_urls?: boolean;
 }
 interface Config extends Scope {
   env: { staging: Scope; production: Scope };
@@ -80,6 +82,11 @@ describe('wrangler.jsonc', () => {
     const m = s.migrations ?? [];
     expect(m.flatMap((x) => x.new_sqlite_classes ?? [])).toContain('BatchAgent');
     expect(m.flatMap((x) => x.new_classes ?? [])).toEqual([]);
+  });
+
+  it.each(scopes)('%s sets workers_dev true and preview_urls false explicitly', (_n, s) => {
+    expect(s.workers_dev).toBe(true);
+    expect(s.preview_urls).toBe(false);
   });
 
   it('staging and production never share a D1 database', () => {
