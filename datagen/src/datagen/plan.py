@@ -1,7 +1,7 @@
 """Plans the 200 cases: one PO, one or two GRNs and one or two invoices each, all clean.
 
-Plans hold only data (no PDFs, no labels). T-06 will apply injections to a plan before rendering.
-Everything is deterministic from the seed.
+Plans hold only data (no PDFs, no labels). `inject.py` applies injections to a plan before
+rendering. Everything is deterministic from the seed.
 """
 
 import hashlib
@@ -55,6 +55,10 @@ class InvoicePlan:
     doc_file: str
     header: dict[str, Any]
     lines: list[dict[str, Any]]
+    # Set by injections (T-06). `expected` is the ground truth: [{"code", "subject"}].
+    expected: list[dict[str, str]] = field(default_factory=list)
+    hidden_text: str | None = None
+    address: str | None = None  # printed supplier address when it differs from the vendor's
 
 
 @dataclass
@@ -69,6 +73,7 @@ class CasePlan:
     invoices: list[InvoicePlan]
     partial_delivery: bool = False
     extras: dict[str, Any] = field(default_factory=dict)
+    injections: list[dict[str, Any]] = field(default_factory=list)  # [{"type", "params"}]
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -132,15 +137,28 @@ def _unit(uom: str) -> int:
     return 500 if uom in ("KG", "L") else 1000
 
 
+def split_of(seed: int, i: int) -> str:
+    test_ids = set(random.Random(f"{seed}:split").sample(range(1, N_CASES + 1), N_TEST))
+    return "test" if i in test_ids else "dev"
+
+
 def plan_all(
     seed: int, vendors: list[dict[str, Any]], catalogue: list[dict[str, Any]]
 ) -> list[CasePlan]:
-    test_ids = set(random.Random(f"{seed}:split").sample(range(1, N_CASES + 1), N_TEST))
-    next_no: dict[str, int] = {}
-    plans: list[CasePlan] = []
-    for i in range(1, N_CASES + 1):
-        plans.append(_plan_case(seed, i, i in test_ids, vendors, catalogue, next_no))
-    return plans
+    """All 200 cases, clean."""
+    return [plan_case(seed, i, vendors, catalogue) for i in range(1, N_CASES + 1)]
+
+
+def plan_case(
+    seed: int,
+    i: int,
+    vendors: list[dict[str, Any]],
+    catalogue: list[dict[str, Any]],
+    *,
+    unit_mismatch: bool = False,
+) -> CasePlan:
+    """One case. With `unit_mismatch`, the first pack-sized PO line is ordered in BOX."""
+    return _plan_case(seed, i, split_of(seed, i) == "test", vendors, catalogue, unit_mismatch)
 
 
 def _plan_case(
@@ -149,7 +167,7 @@ def _plan_case(
     is_test: bool,
     vendors: list[dict[str, Any]],
     catalogue: list[dict[str, Any]],
-    next_no: dict[str, int],
+    unit_mismatch: bool,
 ) -> CasePlan:
     r = random.Random(f"{seed}:case:{i}")
     case_id = f"c_{i:04d}"
@@ -183,6 +201,9 @@ def _plan_case(
                 "gst_rate_bp": sku["gst_rate_bp"],
             }
         )
+    um_line_no: int | None = None
+    if unit_mismatch:
+        um_line_no = _to_boxes(lines)
     po = PoPlan(po_id, f"PO/26-27/{i:04d}", _iso(po_date), vendor, ship_state, lines)
 
     # --- goods receipts
@@ -252,22 +273,22 @@ def _plan_case(
         for ln in lines:
             unit = _unit(ln["uom"])
             qty = accepted[ln["line_no"]]
-            half = (qty // unit // 2) * unit
-            if half:
-                b1[ln["line_no"]] = half
-            b2[ln["line_no"]] = qty - half
-        if b1 and b2:
+            first = max(1, qty // unit // 3) * unit if qty >= 2 * unit else 0
+            if first:
+                b1[ln["line_no"]] = first
+            if qty - first:
+                b2[ln["line_no"]] = qty - first
+        # Two clean invoices must not look like a duplicate pair (totals within 1%, lines alike).
+        if b1 and b2 and not _similar_totals(po, b1, b2):
             bills = [b1, b2]
     inv_date = last_grn + timedelta(days=r.randint(1, 7))
     invoices: list[InvoicePlan] = []
     for k, bill in enumerate(bills):
         if k:
             inv_date += timedelta(days=r.randint(3, 12))
-        next_no[vendor["id"]] = next_no.get(vendor["id"], style["number_start"]) + r.randint(1, 15)
+        number = style["number_start"] + 3 * i + k  # unique per vendor, independent of other cases
         invoices.append(
-            _build_invoice(
-                r, k + 1, vendor, style, po, bill, _iso(inv_date), ship_state, next_no[vendor["id"]]
-            )
+            _build_invoice(r, k + 1, vendor, style, po, bill, _iso(inv_date), ship_state, number)
         )
 
     return CasePlan(
@@ -280,7 +301,38 @@ def _plan_case(
         grns=grns,
         invoices=invoices,
         partial_delivery=partial_delivery,
+        extras={"um_line_no": um_line_no} if um_line_no else {},
     )
+
+
+def _to_boxes(lines: list[dict[str, Any]]) -> int | None:
+    """Order the first pack-sized line in boxes; the invoice will bill it in pieces.
+
+    Box price = piece price x pack, so box and piece maths agree to the paisa.
+    Returns the PO line number, or None when no line has a pack size.
+    """
+    for ln in lines:
+        pack = (ln["pack_size_milli"] or 0) // 1000
+        if pack >= 2 and ln["uom"] == "PCS":
+            boxes = max(1, ln["qty_milli"] // 1000 // pack)
+            ln["piece_price_paise"] = ln["unit_price_paise"]
+            ln["qty_milli"] = boxes * 1000
+            ln["unit_price_paise"] = ln["piece_price_paise"] * pack
+            ln["uom"] = "BOX"
+            return int(ln["line_no"])
+    return None
+
+
+def _similar_totals(po: PoPlan, b1: dict[int, int], b2: dict[int, int]) -> bool:
+    def total(b: dict[int, int]) -> int:
+        return sum(
+            line_taxable(q, ln["unit_price_paise"])
+            for ln in po.lines
+            if (q := b.get(ln["line_no"], 0)) > 0
+        )
+
+    t1, t2 = total(b1), total(b2)
+    return abs(t1 - t2) * 100 <= 2 * max(t1, t2)
 
 
 def _build_invoice(
@@ -300,7 +352,12 @@ def _build_invoice(
         qty = bill.get(ln["line_no"], 0)
         if qty <= 0:
             continue
-        taxable = line_taxable(qty, ln["unit_price_paise"])
+        # A box-ordered line is invoiced in pieces at the piece price (unit_mismatch).
+        pack = (ln["pack_size_milli"] or 0) // 1000
+        piece = "piece_price_paise" in ln
+        inv_qty = qty * pack if piece else qty
+        inv_price = ln["piece_price_paise"] if piece else ln["unit_price_paise"]
+        taxable = line_taxable(inv_qty, inv_price)
         tax = line_tax(taxable, ln["gst_rate_bp"])
         same_hsn = [x for x in po.lines if x["hsn"][:4] == ln["hsn"][:4]]
         print_sku = not (len(same_hsn) == 1 and r.random() < 0.15)
@@ -312,9 +369,9 @@ def _build_invoice(
                 "sku": ln["sku"] if print_sku else None,
                 "hsn": ln["hsn"],
                 "description": text,
-                "uom": ln["uom"],
-                "qty_milli": qty,
-                "unit_price_paise": ln["unit_price_paise"],
+                "uom": "PCS" if piece else ln["uom"],
+                "qty_milli": inv_qty,
+                "unit_price_paise": inv_price,
                 "taxable_paise": taxable,
                 "gst_rate_bp": ln["gst_rate_bp"],
                 "tax_paise": tax,

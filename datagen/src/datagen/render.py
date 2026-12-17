@@ -74,6 +74,7 @@ def _hsn_summary(lines: list[dict[str, Any]], m) -> list[dict[str, Any]]:
 
 def invoice_context(plan: CasePlan, inv: InvoicePlan, hidden_text: str | None) -> dict[str, Any]:
     style, h, vendor = plan.style, inv.header, plan.po.vendor
+    gstin = h["supplier_gstin"]  # print what the invoice says, which an injection may have changed
     m = _money(style)
     # Columns follow the tax actually printed, so an injected wrong tax type still renders as such.
     printed_tax = h["cgst_paise"] + h["sgst_paise"] + h["igst_paise"]
@@ -106,11 +107,11 @@ def invoice_context(plan: CasePlan, inv: InvoicePlan, hidden_text: str | None) -
         "date": format_date(h["invoice_date"], style["date"]),
         "po_no": h["po_number"],
         "supplier": {
-            "name": vendor["name"],
-            "gstin": vendor["gstin"],
-            "pan": vendor["pan"],
-            "address": f"{vendor['city']}, {vendor['state_name']}",
-            "state_code": vendor["state_code"],
+            "name": h["supplier_name"],
+            "gstin": gstin,
+            "pan": gstin[2:12],
+            "address": inv.address or f"{vendor['city']}, {vendor['state_name']}",
+            "state_code": gstin[:2],
         },
         "buyer": {
             "name": BUYER["name"],
@@ -138,7 +139,7 @@ def invoice_context(plan: CasePlan, inv: InvoicePlan, hidden_text: str | None) -
 
 def invoice_html(plan: CasePlan, inv: InvoicePlan, hidden_text: str | None = None) -> str:
     template = _ENV.get_template(_TEMPLATES[plan.layout])
-    return template.render(d=invoice_context(plan, inv, hidden_text))
+    return template.render(d=invoice_context(plan, inv, hidden_text or inv.hidden_text))
 
 
 def po_html(plan: CasePlan) -> str:
