@@ -105,6 +105,11 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 - `uv run pytest`: Python tests (datagen and evals)
 - `uv run ruff check .` and `uv run ruff format --check .`: Python lint and format
 - `pnpm --filter @concord/api dev`: run the Worker locally with Wrangler (`wrangler dev --local`; the bindings need setup, see `docs/setup-cloudflare.md`)
+- `pnpm --filter @concord/api db:generate`: drizzle-kit writes a new SQL migration into `apps/api/migrations/` (commit it; never edit an applied one)
+- `pnpm --filter @concord/api db:migrate:local`: apply migrations to the local D1 (`wrangler d1 migrations apply DB --local`)
+- `pnpm tsx scripts/import-masters.ts --split dev`: load a generated split's masters through `POST /v1/masters/import` and check the counts against `manifest.json` (needs `CONCORD_BASE_URL` and `CONCORD_CI_TOKEN` in the environment)
+- `pnpm tsx scripts/seed-auth.ts --target local|staging`: seed the demo users and token hashes (needs `CONCORD_TOKEN_CLERK`, `CONCORD_TOKEN_MANAGER`, `CONCORD_TOKEN_CFO`; never prints them)
+- `uv run python -m datagen.masters_fixture --write`: regenerate the masters sample that the API tests read
 - `pnpm e2e`: end-to-end smoke test against a running API (planned)
 - `uv run datagen --seed 42`: write vendors, catalogue and 200 cases, 120 of them with injections (masters, PDFs, labels, manifest) to `datagen/out/{dev,test}` (about 6 minutes; add `--no-pdf` or `--limit N` for a quick run)
 - `uv run pytest -m full`: render all 200 cases and check every PDF's text layer with `unpdf` (needs `pnpm install`; about 4 minutes; skipped by default)
@@ -143,3 +148,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0012 | 2026-12-17 | T-06 injections: pairing schedule, label rules, and the PRD gaps the labels assume | `docs/decisions/0012-t06-injections-and-labels.md`          |
 | 0013 | 2026-12-17 | T-07 policy markdown and JSON from one source, AP-N.M clause ids, per-vendor contracts with dated rate cards | `docs/decisions/0013-t07-policy-and-contracts.md`            |
 | 0014 | 2026-12-17 | `receiptHoldDays` in the policy JSON; chunker budget 400 tokens at 3 chars per token, split by row groups | `docs/decisions/0014-receipt-hold-and-chunk-budget.md`       |
+| 0015 | 2026-12-17 | T-08 schema: 21 tables, usage counters and embedding cache in D1, micro-USD costs, deterministic ids, masters import | `docs/decisions/0015-t08-d1-schema.md`                       |

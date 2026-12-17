@@ -24,13 +24,21 @@ const base = {
   purposes: { classify: ['lite'], extract: ['lite'], agent: ['lite'], ask: ['flash', 'lite'] },
   embed: '@cf/baai/bge-base-en-v1.5',
   usage: {
-    store: 'kv',
-    keyPattern: 'usage:{model}:{pacificDate}',
+    store: 'd1',
+    table: 'model_usage',
     resetTimeZone: 'America/Los_Angeles',
   },
 };
 
 describe('ModelsConfig', () => {
+  it('counts daily usage in the D1 model_usage table, not KV (decision 0015)', () => {
+    expect(ModelsConfig.safeParse(base).success).toBe(true);
+    const kv = { ...base, usage: { ...base.usage, store: 'kv' } };
+    expect(ModelsConfig.safeParse(kv).success).toBe(false);
+    const wrongTable = { ...base, usage: { ...base.usage, table: 'usage' } };
+    expect(ModelsConfig.safeParse(wrongTable).success).toBe(false);
+  });
+
   it('accepts a valid config', () => {
     expect(ModelsConfig.safeParse(base).success).toBe(true);
   });

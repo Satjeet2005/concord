@@ -12,7 +12,7 @@
       "!pnpm-lock.yaml",
       "!uv.lock",
       "!**/*.md",
-      "!**/fixtures/*.json",
+      "!**/fixtures",
       "!datagen/src/datagen/templates"
     ]
   },

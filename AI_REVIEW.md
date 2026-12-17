@@ -19,6 +19,22 @@ Copy this block to the top of the list below.
 
 ## Entries
 
+### 2026-12-17 · T-08 · a token-leak test used a value that appears in the error text
+
+- status: draft
+- ticket: T-08
+- what the code did: the test that checks error messages never echo a token used the token value `short`, which is a substring of the message "shorter than 16 characters", so a correct message failed the test.
+- how it was caught: running `seed-auth.test.ts`.
+- test added: the same test with a value that cannot appear in prose (`x1y2`). The check itself, that no message contains any token value, is unchanged.
+
+### 2026-12-17 · T-08 · test code assumed `Response.json()` returns a typed value
+
+- status: draft
+- ticket: T-08
+- what the code did: `masters.test.ts` read `.json()` results as if typed (`counts().vendors`); the Workers types return `unknown`, and a type predicate in `schema.test.ts` was not assignable to its parameter.
+- how it was caught: `tsc -b` in `pnpm check` (TS2571 and TS2677), while Vitest alone passed.
+- test added: none new; the helper now returns `Promise<MastersCounts>`. This is why `pnpm check` runs `tsc` as well as Vitest.
+
 ### 2026-12-17 · T-07 · a line-number `sed` edit broke a test and was merged
 
 - status: draft

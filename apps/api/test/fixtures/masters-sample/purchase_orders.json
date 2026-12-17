@@ -1,0 +1,398 @@
+[
+  {
+    "buyer_gstin": "27AAFCV9134M1ZQ",
+    "case_id": "c_0001",
+    "doc_file": "c_0001/po.pdf",
+    "id": "po_35MDR9T7D1P31DDZXZDFAZG36E",
+    "lines": [
+      {
+        "description": "Nitrile Gloves Box",
+        "gst_rate_bp": 1800,
+        "hsn": "4015",
+        "id": "pol_6FKJB5WFKDNAC7GKKEWPY4CTD5",
+        "line_no": 1,
+        "pack_size_milli": 10000,
+        "qty_milli": 27000,
+        "sku": "GLV-NIT",
+        "unit_price_paise": 48400,
+        "uom": "PCS"
+      },
+      {
+        "description": "Hand Wash 500ml",
+        "gst_rate_bp": 1800,
+        "hsn": "3401",
+        "id": "pol_3HQQPTS5CNJ1RPP1MZ6M5AC9S7",
+        "line_no": 2,
+        "pack_size_milli": 12000,
+        "qty_milli": 32000,
+        "sku": "SOP-HND",
+        "unit_price_paise": 13500,
+        "uom": "PCS"
+      }
+    ],
+    "po_date": "2026-08-24",
+    "po_number": "PO/26-27/0001",
+    "total_paise": 2051784,
+    "vendor_id": "ven_3683R8MZQVYWK6J8RSVY2DYFB8"
+  },
+  {
+    "buyer_gstin": "27AAFCV9134M1ZQ",
+    "case_id": "c_0003",
+    "doc_file": "c_0003/po.pdf",
+    "id": "po_1XCCSF6GWM6TN5762ZN90K6P6Z",
+    "lines": [
+      {
+        "description": "Extension Board 4 Socket",
+        "gst_rate_bp": 1800,
+        "hsn": "8536",
+        "id": "pol_5B9HHQXWQEAN4AF9A87NDD551B",
+        "line_no": 1,
+        "pack_size_milli": 6000,
+        "qty_milli": 19000,
+        "sku": "EXT-4S",
+        "unit_price_paise": 26400,
+        "uom": "PCS"
+      }
+    ],
+    "po_date": "2026-09-09",
+    "po_number": "PO/26-27/0003",
+    "total_paise": 591888,
+    "vendor_id": "ven_6Y83WA8HY9ZHESAFM71HYYCZR4"
+  },
+  {
+    "buyer_gstin": "29AAFCV9134M1ZM",
+    "case_id": "c_0004",
+    "doc_file": "c_0004/po.pdf",
+    "id": "po_2YP4GNC7EMWZWK93S11H83RVQJ",
+    "lines": [
+      {
+        "description": "LED Torch",
+        "gst_rate_bp": 1800,
+        "hsn": "8513",
+        "id": "pol_21SPNCYE3CJBC61KA222N3YYE1",
+        "line_no": 1,
+        "pack_size_milli": 6000,
+        "qty_milli": 12000,
+        "sku": "TRC-LED",
+        "unit_price_paise": 26300,
+        "uom": "PCS"
+      },
+      {
+        "description": "Milk 1L Packet",
+        "gst_rate_bp": 0,
+        "hsn": "0401",
+        "id": "pol_5RYA0W03T4KE3BKH3PZ4FD2SC8",
+        "line_no": 2,
+        "pack_size_milli": 12000,
+        "qty_milli": 39000,
+        "sku": "MLK-1L",
+        "unit_price_paise": 6500,
+        "uom": "PCS"
+      },
+      {
+        "description": "Nitrile Gloves Box",
+        "gst_rate_bp": 1800,
+        "hsn": "4015",
+        "id": "pol_0ZNRM4DKR18QDS17EXE4TXYWY6",
+        "line_no": 3,
+        "pack_size_milli": 10000,
+        "qty_milli": 32000,
+        "sku": "GLV-NIT",
+        "unit_price_paise": 55600,
+        "uom": "PCS"
+      },
+      {
+        "description": "HDMI Cable 2m",
+        "gst_rate_bp": 1800,
+        "hsn": "8544",
+        "id": "pol_3H75Q5AC68FYTKN2F33RT0FHES",
+        "line_no": 4,
+        "pack_size_milli": 10000,
+        "qty_milli": 23000,
+        "sku": "CBL-HDMI",
+        "unit_price_paise": 39300,
+        "uom": "PCS"
+      },
+      {
+        "description": "Cello Tape Clear",
+        "gst_rate_bp": 1800,
+        "hsn": "3919",
+        "id": "pol_75QPW4AF2JNWVTAQX0PTKN9024",
+        "line_no": 5,
+        "pack_size_milli": 6000,
+        "qty_milli": 11000,
+        "sku": "TPE-CLR",
+        "unit_price_paise": 3900,
+        "uom": "PCS"
+      },
+      {
+        "description": "Ball Pen Black",
+        "gst_rate_bp": 1800,
+        "hsn": "9608",
+        "id": "pol_20EP7J8RWR3DXZ4E32FF40SW0X",
+        "line_no": 6,
+        "pack_size_milli": 10000,
+        "qty_milli": 43000,
+        "sku": "PEN-BLK",
+        "unit_price_paise": 1300,
+        "uom": "PCS"
+      }
+    ],
+    "po_date": "2026-08-24",
+    "po_number": "PO/26-27/0004",
+    "total_paise": 3908550,
+    "vendor_id": "ven_3YT34XN4TWFTB2D60HCXG70TEW"
+  },
+  {
+    "buyer_gstin": "29AAFCV9134M1ZM",
+    "case_id": "c_0006",
+    "doc_file": "c_0006/po.pdf",
+    "id": "po_4CQX7N9DF2346J5DMV3S75GWQA",
+    "lines": [
+      {
+        "description": "Laptop L7440",
+        "gst_rate_bp": 1800,
+        "hsn": "8471",
+        "id": "pol_4X63B3JY7WY4XR4W1VQGR6ZM7C",
+        "line_no": 1,
+        "pack_size_milli": null,
+        "qty_milli": 3000,
+        "sku": "LAP-7440",
+        "unit_price_paise": 9545900,
+        "uom": "PCS"
+      },
+      {
+        "description": "AAA Battery",
+        "gst_rate_bp": 1800,
+        "hsn": "8506",
+        "id": "pol_2DDG2YKNJ8STVFCRZSW3R91BR8",
+        "line_no": 2,
+        "pack_size_milli": 10000,
+        "qty_milli": 29000,
+        "sku": "BAT-AAA",
+        "unit_price_paise": 2100,
+        "uom": "PCS"
+      },
+      {
+        "description": "Bubble Wrap Roll 50m",
+        "gst_rate_bp": 1800,
+        "hsn": "3920",
+        "id": "pol_7NGZJ6TY8W4YW7A56K8NVT0B3D",
+        "line_no": 3,
+        "pack_size_milli": 4000,
+        "qty_milli": 25000,
+        "sku": "BUB-WRP",
+        "unit_price_paise": 88100,
+        "uom": "PCS"
+      }
+    ],
+    "po_date": "2026-08-13",
+    "po_number": "PO/26-27/0006",
+    "total_paise": 36463298,
+    "vendor_id": "ven_6ERNSHZADNDR4QZ23KQY5HRVGD"
+  },
+  {
+    "buyer_gstin": "29AAFCV9134M1ZM",
+    "case_id": "c_0010",
+    "doc_file": "c_0010/po.pdf",
+    "id": "po_7RRY1YATQP0Z1NWYPVGA7N1HD8",
+    "lines": [
+      {
+        "description": "Paper Cups 150ml",
+        "gst_rate_bp": 1800,
+        "hsn": "4823",
+        "id": "pol_1V8WCSVCQVDQ906AWS178APDZJ",
+        "line_no": 1,
+        "pack_size_milli": 50000,
+        "qty_milli": 38000,
+        "sku": "CUP-PPR",
+        "unit_price_paise": 7600,
+        "uom": "PCS"
+      },
+      {
+        "description": "Nitrile Gloves Box",
+        "gst_rate_bp": 1800,
+        "hsn": "4015",
+        "id": "pol_56J2RWN8W16MG8252TN1KW1J1A",
+        "line_no": 2,
+        "pack_size_milli": 10000,
+        "qty_milli": 57000,
+        "sku": "GLV-NIT",
+        "unit_price_paise": 55600,
+        "uom": "PCS"
+      },
+      {
+        "description": "Lamp Holder B22",
+        "gst_rate_bp": 1800,
+        "hsn": "8536",
+        "id": "pol_6AF2BBZGXQKPT5DCRXVV6K259M",
+        "line_no": 3,
+        "pack_size_milli": 20000,
+        "qty_milli": 8000,
+        "sku": "HLD-B22",
+        "unit_price_paise": 2600,
+        "uom": "PCS"
+      },
+      {
+        "description": "Carton 5 Ply 18x12x10",
+        "gst_rate_bp": 1800,
+        "hsn": "4819",
+        "id": "pol_31R3KCMYBH505ARVPQ2EZTWSA0",
+        "line_no": 4,
+        "pack_size_milli": 25000,
+        "qty_milli": 29000,
+        "sku": "CTN-5P",
+        "unit_price_paise": 6500,
+        "uom": "PCS"
+      }
+    ],
+    "po_date": "2026-09-08",
+    "po_number": "PO/26-27/0010",
+    "total_paise": 4327414,
+    "vendor_id": "ven_3YT34XN4TWFTB2D60HCXG70TEW"
+  },
+  {
+    "buyer_gstin": "27AAFCV9134M1ZQ",
+    "case_id": "c_0011",
+    "doc_file": "c_0011/po.pdf",
+    "id": "po_48S087HW4TR0PKYB41E1FPG028",
+    "lines": [
+      {
+        "description": "Insulation Tape",
+        "gst_rate_bp": 1800,
+        "hsn": "3919",
+        "id": "pol_6R5KGB1T4AK7Q83X5PS1J9Z1FC",
+        "line_no": 1,
+        "pack_size_milli": 10000,
+        "qty_milli": 51000,
+        "sku": "TPE-INS",
+        "unit_price_paise": 1600,
+        "uom": "PCS"
+      },
+      {
+        "description": "Dustbin Bags 30x40",
+        "gst_rate_bp": 1800,
+        "hsn": "3923",
+        "id": "pol_14PPRWK6C5WSZM5TX7PMXFEAQ2",
+        "line_no": 2,
+        "pack_size_milli": 30000,
+        "qty_milli": 21000,
+        "sku": "BAG-DST",
+        "unit_price_paise": 9000,
+        "uom": "PCS"
+      }
+    ],
+    "po_date": "2026-08-27",
+    "po_number": "PO/26-27/0011",
+    "total_paise": 319308,
+    "vendor_id": "ven_6Y83WA8HY9ZHESAFM71HYYCZR4"
+  },
+  {
+    "buyer_gstin": "27AAFCV9134M1ZQ",
+    "case_id": "c_0012",
+    "doc_file": "c_0012/po.pdf",
+    "id": "po_37E1T7R9V20FQ8C2QECCQPR7JY",
+    "lines": [
+      {
+        "description": "Nitrile Gloves Box",
+        "gst_rate_bp": 1800,
+        "hsn": "4015",
+        "id": "pol_0HX3R00DGV8B6VQHY5YTK1GZMG",
+        "line_no": 1,
+        "pack_size_milli": 10000,
+        "qty_milli": 34000,
+        "sku": "GLV-NIT",
+        "unit_price_paise": 55600,
+        "uom": "PCS"
+      },
+      {
+        "description": "LED Torch",
+        "gst_rate_bp": 1800,
+        "hsn": "8513",
+        "id": "pol_2DBANFXQESE5R01FY0HV6E6V6V",
+        "line_no": 2,
+        "pack_size_milli": 6000,
+        "qty_milli": 7000,
+        "sku": "TRC-LED",
+        "unit_price_paise": 28100,
+        "uom": "PCS"
+      },
+      {
+        "description": "Whiteboard Marker",
+        "gst_rate_bp": 1800,
+        "hsn": "9608",
+        "id": "pol_1D74RF9QS0ZE6HAM97P2PHTZ6Q",
+        "line_no": 3,
+        "pack_size_milli": 10000,
+        "qty_milli": 52000,
+        "sku": "MRK-WB",
+        "unit_price_paise": 3400,
+        "uom": "PCS"
+      },
+      {
+        "description": "Energy Drink 250ml",
+        "gst_rate_bp": 4000,
+        "hsn": "2202",
+        "id": "pol_56PNJ9XNHHHK7H282M108MX03S",
+        "line_no": 4,
+        "pack_size_milli": 24000,
+        "qty_milli": 30000,
+        "sku": "ENR-250",
+        "unit_price_paise": 11600,
+        "uom": "PCS"
+      }
+    ],
+    "po_date": "2026-08-23",
+    "po_number": "PO/26-27/0012",
+    "total_paise": 3158602,
+    "vendor_id": "ven_51WN5S7Y284CJ9ZVH23C8EQJ8Q"
+  },
+  {
+    "buyer_gstin": "27AAFCV9134M1ZQ",
+    "case_id": "c_0013",
+    "doc_file": "c_0013/po.pdf",
+    "id": "po_1T8DS3KHNAWYX7HZ4BCFWMNT2T",
+    "lines": [
+      {
+        "description": "MCB 16A SP",
+        "gst_rate_bp": 1800,
+        "hsn": "8536",
+        "id": "pol_3DJRZX6C5WCWH91198VTB9WX4P",
+        "line_no": 1,
+        "pack_size_milli": 12000,
+        "qty_milli": 27000,
+        "sku": "MCB-16",
+        "unit_price_paise": 25600,
+        "uom": "PCS"
+      },
+      {
+        "description": "L-Shaped Desk",
+        "gst_rate_bp": 1800,
+        "hsn": "9403",
+        "id": "pol_0C63Q9M3ZD7R6484G7XC18BS93",
+        "line_no": 2,
+        "pack_size_milli": null,
+        "qty_milli": 17000,
+        "sku": "DSK-LSH",
+        "unit_price_paise": 1660000,
+        "uom": "PCS"
+      },
+      {
+        "description": "Switch 24P",
+        "gst_rate_bp": 1800,
+        "hsn": "8517",
+        "id": "pol_3G6V7KHMPAGW9RQ9Y323F0DM4N",
+        "line_no": 3,
+        "pack_size_milli": null,
+        "qty_milli": 20000,
+        "sku": "SWT-24",
+        "unit_price_paise": 1051400,
+        "uom": "PCS"
+      }
+    ],
+    "po_date": "2026-08-26",
+    "po_number": "PO/26-27/0013",
+    "total_paise": 58928256,
+    "vendor_id": "ven_1YH6SX0KCQADEB4NC8B7JV37RD"
+  }
+]
