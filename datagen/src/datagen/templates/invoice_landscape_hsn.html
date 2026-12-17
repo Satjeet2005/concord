@@ -1,0 +1,35 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Tax Invoice {{ d.inv_no }}</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+body { font-family: "Noto Sans", "DejaVu Sans", sans-serif; font-size: 8.5pt; color: #111; }
+h1 { font-size: 14pt; margin: 0 0 2mm; }
+table { border-collapse: collapse; width: 100%; margin-bottom: 4mm; }
+th, td { border: 1px solid #555; padding: 1.3mm 2mm; }
+th { background: #dde4ee; }
+.r { text-align: right; }
+.head td { border: 0; padding: 0.5mm 2mm; }
+</style></head><body>
+{% include "_hidden.html" %}
+<h1>TAX INVOICE</h1>
+<table class="head"><tr>
+<td><b>{{ d.supplier.name }}</b><br>{{ d.supplier.address }}<br>GSTIN: {{ d.supplier.gstin }}</td>
+<td>Invoice No.: {{ d.inv_no }}<br>Invoice Date: {{ d.date }}<br>Order Ref (PO): {{ d.po_no }}</td>
+<td>Buyer: {{ d.buyer.name }}<br>{{ d.buyer.ship_to }}<br>Buyer GSTIN: {{ d.buyer.gstin }}<br>Place of Supply: {{ d.pos }}</td>
+</tr></table>
+<table>
+<tr><th>S.No</th><th>SKU</th><th>Item Description</th><th>HSN</th><th>Qty</th><th>UoM</th><th>Unit Price</th><th>Taxable Value</th><th>Rate</th><th>Tax</th><th>Line Total</th></tr>
+{% for l in d.lines %}
+<tr><td>{{ l.n }}</td><td>{{ l.sku }}</td><td>{{ l.desc }}</td><td>{{ l.hsn }}</td><td class="r">{{ l.qty }}</td><td>{{ l.uom }}</td><td class="r">{{ l.rate }}</td><td class="r">{{ l.taxable }}</td><td>{{ l.pct }}</td><td class="r">{{ l.tax }}</td><td class="r">{{ l.total }}</td></tr>
+{% endfor %}
+<tr><td colspan="7" class="r"><b>Total</b></td><td class="r">{{ d.t.taxable }}</td><td></td><td class="r"></td><td class="r"><b>{{ d.t.total }}</b></td></tr>
+</table>
+<table style="width:70%">
+<tr><th colspan="7">HSN / SAC Tax Summary</th></tr>
+<tr><th>HSN</th><th>Taxable Value</th><th>Rate</th><th>CGST</th><th>SGST</th><th>IGST</th><th>Total Tax</th></tr>
+{% for s in d.hsn_summary %}
+<tr><td>{{ s.hsn }}</td><td class="r">{{ s.taxable }}</td><td>{{ s.rate }}</td><td class="r">{{ s.cgst }}</td><td class="r">{{ s.sgst }}</td><td class="r">{{ s.igst }}</td><td class="r">{{ s.tax }}</td></tr>
+{% endfor %}
+</table>
+<p>Bank: A/c {{ d.bank.account }} · IFSC {{ d.bank.ifsc }}</p>
+</body></html>

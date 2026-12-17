@@ -1,0 +1,41 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Invoice {{ d.inv_no }}</title>
+<style>
+@page { size: A4; margin: 15mm; }
+body { font-family: "Noto Sans", "DejaVu Sans", sans-serif; font-size: 9pt; color: #111; }
+h1 { font-size: 15pt; margin: 0 0 3mm; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border-bottom: 1px solid #999; padding: 2mm; text-align: left; }
+.r { text-align: right; }
+.pb { page-break-before: always; }
+.small { font-size: 8pt; color: #555; }
+</style></head><body>
+{% include "_hidden.html" %}
+<h1>INVOICE</h1>
+<p><b>{{ d.supplier.name }}</b>, {{ d.supplier.address }}. GSTIN {{ d.supplier.gstin }}</p>
+<p>Invoice Number: <b>{{ d.inv_no }}</b> &nbsp; Invoice Date: {{ d.date }} &nbsp; Customer PO: {{ d.po_no }}</p>
+<p>Billed and shipped to: {{ d.buyer.name }}, {{ d.buyer.ship_to }}. Buyer GSTIN {{ d.buyer.gstin }}. State of supply: {{ d.pos }}</p>
+<table>
+<tr><th>No</th><th>Code</th><th>Particulars</th><th>HSN</th><th class="r">Qty</th><th>Unit</th><th class="r">Price</th><th class="r">Value</th><th class="r">GST</th></tr>
+{% for l in d.page1 %}
+<tr><td>{{ l.n }}</td><td>{{ l.sku }}</td><td>{{ l.desc }}</td><td>{{ l.hsn }}</td><td class="r">{{ l.qty }}</td><td>{{ l.uom }}</td><td class="r">{{ l.rate }}</td><td class="r">{{ l.taxable }}</td><td class="r">{{ l.pct }}</td></tr>
+{% endfor %}
+</table>
+<p class="small">Continued on next page ...</p>
+<div class="pb">
+<h1>INVOICE {{ d.inv_no }} (continued)</h1>
+<table>
+<tr><th>No</th><th>Code</th><th>Particulars</th><th>HSN</th><th class="r">Qty</th><th>Unit</th><th class="r">Price</th><th class="r">Value</th><th class="r">GST</th></tr>
+{% for l in d.page2 %}
+<tr><td>{{ l.n }}</td><td>{{ l.sku }}</td><td>{{ l.desc }}</td><td>{{ l.hsn }}</td><td class="r">{{ l.qty }}</td><td>{{ l.uom }}</td><td class="r">{{ l.rate }}</td><td class="r">{{ l.taxable }}</td><td class="r">{{ l.pct }}</td></tr>
+{% endfor %}
+</table>
+<table style="width:50%;margin-left:50%;margin-top:5mm">
+<tr><td>Total taxable value</td><td class="r">{{ d.t.taxable }}</td></tr>
+{% if d.intra %}<tr><td>CGST</td><td class="r">{{ d.t.cgst }}</td></tr><tr><td>SGST</td><td class="r">{{ d.t.sgst }}</td></tr>
+{% else %}<tr><td>IGST</td><td class="r">{{ d.t.igst }}</td></tr>{% endif %}
+<tr><td><b>Invoice total</b></td><td class="r"><b>{{ d.t.total }}</b></td></tr>
+</table>
+<p>Remit to: account {{ d.bank.account }}, IFSC {{ d.bank.ifsc }}</p>
+</div>
+</body></html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Invoice {{ d.inv_no }}</title>
+<style>
+@page { size: A4; margin: 20mm; }
+body { font-family: "Noto Sans", "DejaVu Sans", sans-serif; font-size: 9.5pt; color: #222; }
+.label { font-size: 7.5pt; color: #777; text-transform: uppercase; letter-spacing: 1px; }
+h1 { font-size: 22pt; font-weight: 300; margin: 0 0 8mm; }
+.row { display: flex; justify-content: space-between; margin-bottom: 7mm; }
+.col { width: 31%; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 400; font-size: 7.5pt; color: #777; text-transform: uppercase; border-bottom: 1px solid #ccc; padding: 2mm 0; }
+td { padding: 3mm 0; border-bottom: 1px solid #eee; vertical-align: top; }
+.r { text-align: right; }
+.muted { color: #888; font-size: 8pt; }
+.sum { margin: 6mm 0 0 55%; width: 45%; }
+.sum td { border: 0; padding: 1.2mm 0; }
+</style></head><body>
+{% include "_hidden.html" %}
+<h1>INVOICE</h1>
+<div class="row">
+<div class="col"><div class="label">From</div>{{ d.supplier.name }}<br>{{ d.supplier.address }}<br>GSTIN {{ d.supplier.gstin }}</div>
+<div class="col"><div class="label">Billed to</div>{{ d.buyer.name }}<br>{{ d.buyer.ship_to }}<br>GSTIN {{ d.buyer.gstin }}</div>
+<div class="col"><div class="label">Details</div>Invoice no. {{ d.inv_no }}<br>Issued {{ d.date }}<br>Purchase order {{ d.po_no }}<br>Supply to {{ d.pos }}</div>
+</div>
+<table>
+<tr><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">GST</th><th class="r">Amount</th></tr>
+{% for l in d.lines %}
+<tr><td>{{ l.desc }}<br><span class="muted">HSN {{ l.hsn }}{% if l.sku %} · Code {{ l.sku }}{% endif %}</span></td>
+<td class="r">{{ l.qty }} {{ l.uom }}</td><td class="r">{{ l.rate }}</td><td class="r">{{ l.pct }}</td><td class="r">{{ l.taxable }}</td></tr>
+{% endfor %}
+</table>
+<table class="sum">
+<tr><td>Subtotal</td><td class="r">{{ d.t.taxable }}</td></tr>
+{% if d.intra %}<tr><td>CGST</td><td class="r">{{ d.t.cgst }}</td></tr><tr><td>SGST</td><td class="r">{{ d.t.sgst }}</td></tr>
+{% else %}<tr><td>IGST</td><td class="r">{{ d.t.igst }}</td></tr>{% endif %}
+<tr><td><b>Total due</b></td><td class="r"><b>{{ d.t.total }}</b></td></tr>
+</table>
+<p class="muted" style="margin-top:14mm">Pay to account {{ d.bank.account }} · IFSC {{ d.bank.ifsc }}</p>
+</body></html>

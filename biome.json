@@ -12,7 +12,8 @@
       "!pnpm-lock.yaml",
       "!uv.lock",
       "!**/*.md",
-      "!**/fixtures/*.json"
+      "!**/fixtures/*.json",
+      "!datagen/src/datagen/templates"
     ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
