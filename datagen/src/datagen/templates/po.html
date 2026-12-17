@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Purchase Order {{ d.po_no }}</title>
+<style>
+@page { size: A4; margin: 15mm; }
+body { font-family: "Noto Sans", "DejaVu Sans", sans-serif; font-size: 9pt; }
+h1 { font-size: 16pt; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #555; padding: 1.5mm 2mm; text-align: left; }
+.r { text-align: right; }
+</style></head><body>
+<h1>PURCHASE ORDER</h1>
+<p>PO Number: <b>{{ d.po_no }}</b><br>Date: {{ d.date }}</p>
+<p><b>Vendor:</b> {{ d.vendor.name }}, {{ d.vendor.city }}. GSTIN {{ d.vendor.gstin }}</p>
+<p><b>Buyer / Ship to:</b> {{ d.buyer.name }}, {{ d.buyer.ship_to }}. GSTIN {{ d.buyer.gstin }}</p>
+<table>
+<tr><th>#</th><th>SKU</th><th>Description</th><th>HSN</th><th>UoM</th><th class="r">Qty</th><th class="r">Rate</th><th>GST</th><th class="r">Amount</th></tr>
+{% for l in d.lines %}
+<tr><td>{{ l.n }}</td><td>{{ l.sku }}</td><td>{{ l.desc }}</td><td>{{ l.hsn }}</td><td>{{ l.uom }}</td><td class="r">{{ l.qty }}</td><td class="r">{{ l.rate }}</td><td>{{ l.gst }}</td><td class="r">{{ l.amount }}</td></tr>
+{% endfor %}
+</table>
+<p>Order value before tax: <b>{{ d.total }}</b></p>
+<p>This document is for display; the system of record is the ERP master data.</p>
+</body></html>

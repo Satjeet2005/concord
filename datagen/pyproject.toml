@@ -3,7 +3,7 @@ name = "datagen"
 version = "0.0.0"
 description = "Concord synthetic data generator: vendors, POs, GRNs, invoice PDFs and labels"
 requires-python = ">=3.12"
-dependencies = ["faker>=30"]
+dependencies = ["faker>=30", "jinja2>=3.1", "weasyprint>=62", "pydantic>=2.7"]
 
 [project.scripts]
 datagen = "datagen.cli:main"

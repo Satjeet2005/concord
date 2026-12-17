@@ -1,0 +1,42 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Invoice {{ d.inv_no }}</title>
+<style>
+@page { size: A4; margin: 14mm; }
+body { font-family: "Noto Sans", "DejaVu Sans", sans-serif; font-size: 9pt; color: #111; }
+h1 { font-size: 16pt; margin: 0 0 4mm; letter-spacing: 1px; }
+table { border-collapse: collapse; width: 100%; }
+.meta td { padding: 1mm 2mm; vertical-align: top; }
+.box { border: 1px solid #444; padding: 2mm 3mm; }
+.lines th, .lines td { border: 1px solid #444; padding: 1.5mm 2mm; }
+.lines th { background: #e8e8e8; text-align: left; }
+.num { text-align: right; }
+.tot { width: 55%; margin-left: 45%; margin-top: 4mm; }
+.tot td { padding: 1mm 2mm; }
+.grand td { font-weight: bold; border-top: 2px solid #000; }
+</style></head><body>
+{% include "_hidden.html" %}
+<h1>TAX INVOICE</h1>
+<table class="meta"><tr>
+<td style="width:55%"><b>{{ d.supplier.name }}</b><br>{{ d.supplier.address }}<br>GSTIN: {{ d.supplier.gstin }}<br>PAN: {{ d.supplier.pan }}</td>
+<td>Invoice No: {{ d.inv_no }}<br>Date: {{ d.date }}<br>PO No: {{ d.po_no }}<br>Place of Supply: {{ d.pos }}</td>
+</tr></table>
+<table style="margin:3mm 0"><tr>
+<td class="box" style="width:50%"><b>Bill To / Ship To</b><br>{{ d.buyer.name }}<br>{{ d.buyer.ship_to }}<br>GSTIN: {{ d.buyer.gstin }}</td>
+<td class="box"><b>Bank Details</b><br>A/c No: {{ d.bank.account }}<br>IFSC: {{ d.bank.ifsc }}</td>
+</tr></table>
+<table class="lines">
+<tr><th>#</th><th>Item Code</th><th>Description</th><th>HSN</th><th class="num">Qty</th><th>UoM</th><th class="num">Rate</th><th class="num">Taxable</th><th>GST</th>
+{% if d.intra %}<th class="num">CGST</th><th class="num">SGST</th>{% else %}<th class="num">IGST</th>{% endif %}</tr>
+{% for l in d.lines %}
+<tr><td>{{ l.n }}</td><td>{{ l.sku }}</td><td>{{ l.desc }}</td><td>{{ l.hsn }}</td><td class="num">{{ l.qty }}</td><td>{{ l.uom }}</td><td class="num">{{ l.rate }}</td><td class="num">{{ l.taxable }}</td><td>{{ l.pct }}</td>
+{% if d.intra %}<td class="num">{{ l.cgst }}</td><td class="num">{{ l.sgst }}</td>{% else %}<td class="num">{{ l.igst }}</td>{% endif %}</tr>
+{% endfor %}
+</table>
+<table class="tot">
+<tr><td>Taxable Value</td><td class="num">{{ d.t.taxable }}</td></tr>
+{% if d.intra %}<tr><td>CGST</td><td class="num">{{ d.t.cgst }}</td></tr><tr><td>SGST</td><td class="num">{{ d.t.sgst }}</td></tr>
+{% else %}<tr><td>IGST</td><td class="num">{{ d.t.igst }}</td></tr>{% endif %}
+<tr class="grand"><td>Grand Total</td><td class="num">{{ d.t.total }}</td></tr>
+</table>
+<p style="margin-top:12mm">For {{ d.supplier.name }}<br><br>Authorised Signatory</p>
+</body></html>

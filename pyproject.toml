@@ -17,6 +17,8 @@ dev = ["pytest>=8", "ruff>=0.8"]
 
 [tool.pytest.ini_options]
 testpaths = ["datagen/tests", "evals/tests"]
+addopts = "-m \"not full\""
+markers = ["full: slow end-to-end checks (200 cases with real PDFs); run with `uv run pytest -m full`"]
 
 [tool.ruff]
 line-length = 100
