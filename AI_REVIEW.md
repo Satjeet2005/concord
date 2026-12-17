@@ -19,6 +19,14 @@ Copy this block to the top of the list below.
 
 ## Entries
 
+### 2026-12-17 · T-07 · a line-number `sed` edit broke a test and was merged
+
+- status: draft
+- ticket: T-07
+- what the code did: I edited a pinned set of clause ids in `test_policy.py` with `sed` on a fixed line number. The line was the wrong one (it overwrote `AP-4.3`), and I committed and merged without reading the pytest result that had just printed `1 failed`.
+- how it was caught: the next full `uv run pytest` run, before pushing. `pnpm check` does not run Python, so it stayed green. Merge commit `0e7d601` therefore has a failing Python test; `9384b16` fixes it.
+- test added: none new; `test_every_json_rule_source_is_a_clause_in_the_markdown` is the test that caught it. Process fix: read the result before committing, and edit by content, not line number.
+
 ### 2026-12-17 · T-07 · price_variance looked up the clause by an invoice SKU that may be blank
 
 - status: draft

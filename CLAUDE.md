@@ -142,3 +142,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0011 | 2026-12-17 | Gemini reference prices in micro-USD with effective dates (3.8 Flash doubles 2027-01-01); standard tier | `docs/decisions/0011-gemini-reference-prices.md`             |
 | 0012 | 2026-12-17 | T-06 injections: pairing schedule, label rules, and the PRD gaps the labels assume | `docs/decisions/0012-t06-injections-and-labels.md`          |
 | 0013 | 2026-12-17 | T-07 policy markdown and JSON from one source, AP-N.M clause ids, per-vendor contracts with dated rate cards | `docs/decisions/0013-t07-policy-and-contracts.md`            |
+| 0014 | 2026-12-17 | `receiptHoldDays` in the policy JSON; chunker budget 400 tokens at 3 chars per token, split by row groups | `docs/decisions/0014-receipt-hold-and-chunk-budget.md`       |
