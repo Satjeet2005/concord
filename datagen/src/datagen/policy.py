@@ -277,6 +277,7 @@ def policy_json() -> dict:
         "qtyOverReceivedMilli": {"value": QTY_OVER_RECEIVED_MILLI, "source": "AP-4.3"},
         "taxRoundingPaise": {"value": TAX_ROUNDING_PAISE, "source": "AP-5.1"},
         "duplicateWindowDays": {"value": DUPLICATE_WINDOW_DAYS, "source": "AP-6.1"},
+        "receiptHoldDays": {"value": RECEIPT_HOLD_DAYS, "source": "AP-7.3"},
         "approvalMatrix": {
             "source": "AP-7.1",
             "tiers": [

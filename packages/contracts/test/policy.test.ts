@@ -7,6 +7,7 @@ const good = {
   qtyOverReceivedMilli: { value: 0, source: 'AP-4.3' },
   taxRoundingPaise: { value: 100, source: 'AP-5.1' },
   duplicateWindowDays: { value: 30, source: 'AP-6.1' },
+  receiptHoldDays: { value: 15, source: 'AP-7.3' },
   approvalMatrix: {
     source: 'AP-7.1',
     tiers: [
@@ -33,6 +34,7 @@ describe('PolicyConfig', () => {
       'AP-5.1',
       'AP-6.1',
       'AP-7.1',
+      'AP-7.3',
       'AP-7.4',
       'AP-8.2',
     ]);
@@ -55,6 +57,8 @@ describe('PolicyConfig', () => {
       ['taxRoundingPaise', -1],
       ['qtyOverReceivedMilli', -1],
       ['duplicateWindowDays', 0],
+      ['receiptHoldDays', 0],
+      ['receiptHoldDays', 1.5],
       ['autoApproveBelowPaise', 1.5],
     ] as const) {
       const c = clone();
