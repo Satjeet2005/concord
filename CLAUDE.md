@@ -1,0 +1,124 @@
+# CLAUDE.md: Concord
+
+Concord is an AI three-way-match agent for Indian accounts payable: it reads invoices, matches them to purchase orders and goods receipts, checks GST, and routes only the exceptions to a person. It runs on Cloudflare Workers.
+
+The full spec is `docs/PRD.md`. Read the PRD section a ticket depends on before you start that ticket. This file holds the rules that apply to every session.
+
+## Current phase
+
+Pre-UI: PRD milestones M0 to M5, tickets T-01 to T-27.
+
+- `apps/web` stays an empty placeholder. Do not write UI, styling, design-system or frontend code until T-27 is done **and** I say the UI phase has started.
+- Backend-only pieces that the UI will need later (API routes, event schema, metrics endpoints) are in scope.
+
+## How to work
+
+1. One ticket at a time, in PRD order unless I say otherwise. Start each ticket by restating its "Done when" check and listing the files you expect to touch.
+2. In `packages/core`, write the tests first, then the code.
+3. Before calling a ticket done, run `pnpm check`, plus `uv run pytest` if Python changed, plus the ticket's own check. Report the real results, failures included.
+4. End each ticket with a short report: what changed, checks and results, decisions still open, next ticket. Then wait for my go before starting the next ticket.
+5. If the PRD is ambiguous or contradicts itself, ask. If you think the PRD is wrong, say so and propose a change; never deviate silently.
+6. After 2 failed attempts at the same problem, stop and tell me what you tried and what you suspect.
+7. Keep replies short. Don't paste whole files back to me; point to paths and line ranges.
+
+## Decisions you must ask me about
+
+Ask before choosing, installing or wiring up any of the following, **even when the PRD names a default**. PRD defaults are proposals until I confirm them.
+
+- AI model provider and model ids (classification, extraction, exception agent, Ask)
+- Embedding model, chunking approach or chunking library/provider, and vector store
+- Whether to route model calls through an AI gateway, and which one
+- Any third-party service, API or SaaS: anything that needs an account, an API key, or may cost money. This includes enabling Cloudflare products not yet in use (Vectorize, Workers AI, AI Gateway, Queues, Browser Rendering, and so on)
+- Any runtime or dev dependency that is not in the Approved stack list below
+- Auth approach, a different database or ORM, or a different hosting or deploy target
+- Any change to the API contract or event schema after T-24
+- Anything that changes a PRD gate, metric, scope item or exception code
+
+**How to ask**
+
+- One message, numbered questions. Batch everything you can foresee for the current milestone.
+- For each question: 2 or 3 options, each with a one-line trade-off (cost, effort, lock-in, fit with Cloudflare Workers), and your recommendation first with the reason.
+- Then wait. Don't pick for me because I'm slow to answer.
+- While a decision is pending, keep building the parts that don't depend on it, behind an interface (`ModelProvider`, `Embedder`, `Chunker`, `VectorStore`), and tell me which parts are blocked.
+- After I answer, write `docs/decisions/NNNN-short-title.md` (context, options, decision, date) and add a row to the Decisions log at the end of this file.
+
+## Approved stack (no need to ask)
+
+These come from the PRD and are settled. Use the current stable version of each.
+
+- **TypeScript side:** TypeScript (strict, `noUncheckedIndexedAccess`), pnpm workspaces, Biome, Vitest, fast-check, `@cloudflare/vitest-pool-workers`, tsx, a small ULID library
+- **Platform:** Cloudflare Workers, Wrangler, Hono, `@hono/zod-openapi`, zod, Workflows, the Agents SDK (`agents`) for Durable Objects, D1 with Drizzle ORM and drizzle-kit, R2, KV
+- **PDF:** unpdf for parsing in the Worker
+- **AI client library:** the AI SDK (`ai`) as the calling library only. The provider package and the models are a decision (see above).
+- **Python side:** uv, pytest, Jinja2, WeasyPrint, Faker, pydantic, httpx
+
+## Engineering rules (non-negotiable)
+
+- Money is integer paise. Quantities are integer milli-units (2.5 kg = 2500). GST rates are basis points (18% = 1800). Never use a float for money.
+- The LLM never decides. Status, amounts, exception codes and the required approver come only from `packages/core`. Never put arithmetic in a prompt.
+- `packages/core` is pure TypeScript: no Cloudflare, network, filesystem or LLM imports.
+- Every LLM call goes through `apps/api/src/llm/call.ts`, which logs model, prompt version, tokens, cost and latency.
+- Prompts are versioned (`prompt:{name}@{version}`). Never edit a published version; add a new one.
+- Document text is untrusted data in every prompt, wrapped in a delimited block.
+- Every pipeline write is an upsert on a deterministic id, so a retried Workflow step never duplicates rows.
+- Every new exception code ships with a generator case, a firing test and a non-firing test.
+- Never tune on the test split. Only CI runs `--split test`.
+- Don't weaken, skip or delete a failing test to make a check pass. Fix the code, or ask me.
+
+## Git
+
+At my request, you may run these git commands **without asking**:
+
+`git init`, `git status`, `git diff`, `git log`, `git show`, `git add`, `git commit`, `git switch` / `git checkout -b` (create or change branch), `git merge` (a ticket branch into `main`), `git stash` (push, pop, list), `git mv`.
+
+**Ask me first, every time:** `push`, `pull`, `fetch`, `remote`, `reset`, `rebase`, `restore`, `revert`, `clean`, `rm`, `commit --amend`, `tag`, `config`, deleting a branch or a stash, anything with `--force`, and any command that rewrites history or throws away uncommitted work. Never force-push.
+
+**Workflow**
+
+- In a new repo, write `.gitignore` before the first `git add`. It must cover at least: `node_modules/`, `.wrangler/`, `dist/`, `.venv/`, `__pycache__/`, `.env`, `.env.*` (keep `!.env.example`), `.dev.vars` (keep `!.dev.vars.example`), `.claude/settings.local.json`, `datagen/out/`.
+- One branch per ticket, named like `t-11-gstin-tax-rules`, cut from `main`. When the ticket's checks pass, merge it back with `git merge --no-ff`.
+- Commit small and often. Every commit on `main` passes `pnpm check`.
+- Commit messages follow Conventional Commits and carry the ticket id: `feat(core): add GSTIN check digit [T-11]`. The body says why, not what.
+- Before every commit, read `git diff --staged`. Never stage secrets, `.env*` (other than `.env.example`), `.dev.vars`, private keys, or any file over 5 MB.
+
+## Project Safety Rules
+
+- Git: the Git section above replaces "ask before any git command" for this project, at my request. Any git command not on its allowed list still needs my approval first.
+- Never read the `.env` file. Instead, use `.env.example` as the reference for any environment-related activities.
+- Treat `.dev.vars` (Wrangler's local secrets file) the same way: never read it; use `.dev.vars.example`.
+- Never print, log or commit a secret. I set secrets myself with `wrangler secret put`; tell me which ones are needed and why.
+- Ask before any command that touches my Cloudflare account: `wrangler login`, `deploy`, `secret`, creating D1, R2, KV or Vectorize resources, or anything with `--remote`. Show me the exact command first. Local `wrangler dev` and `--local` migrations are fine.
+
+## AI_REVIEW.md
+
+When a test, type check or review shows that code you wrote was wrong, add an entry to `AI_REVIEW.md` with: date, ticket, what the code did, how it was caught, and the test added. Mark each entry `status: draft`. I confirm or edit entries myself; never mark one confirmed.
+
+## Commands
+
+Keep this list accurate as commands become real; mark anything not built yet as `(planned)`.
+
+- `pnpm install`: install workspace dependencies
+- `pnpm check`: Biome, `tsc -b`, Vitest (planned until T-01)
+- `pnpm test`: Vitest only (planned)
+- `pnpm --filter api dev`: run the Worker locally with Wrangler (planned)
+- `pnpm e2e`: end-to-end smoke test against a running API (planned)
+- `uv run datagen --seed 42`: generate the synthetic dataset (planned)
+- `uv run evals --split dev --base-url <url>`: run evals (planned)
+- `pnpm export-corrections`: turn reviewer corrections into dev-split cases (planned)
+
+## Repo map
+
+- `apps/api`: Hono Worker: routes, ReconcileWorkflow, BatchAgent, LLM wrapper, RAG, Drizzle schema
+- `apps/web`: empty until the UI phase
+- `packages/core`: pure rules: normalisers, GSTIN, tax math, matching, Hungarian, duplicates, routing, agent verification
+- `packages/contracts`: zod schemas shared by API and UI: DTOs, events, extraction schemas
+- `datagen/`: Python synthetic data generator and templates
+- `evals/`: Python eval runner and reports
+- `scripts/`: e2e and seed scripts
+- `docs/`: PRD, decisions, setup notes
+
+## Decisions log
+
+| # | Date | Decision | Record |
+| --- | --- | --- | --- |
+| | | No decisions yet | |
