@@ -138,3 +138,19 @@ Copy this block to the top of the list below.
 - what the code did: the generator's GRN lines went from 700 (T-05) to 687 (T-06, when injections started removing and trimming receipts). That change was intended, but nothing pinned the output, so it passed unnoticed and the T-06 note "no generated case changed" was read as covering the whole dataset. The same-seed tests compare two runs of the same code, and the import script took its line counts from the files it was sending, so a stale split agreed with itself.
 - how it was caught: the user compared the staging import (700 lines) with the T-08 report (687). Every current generation gives 687 on any `PYTHONHASHSEED`, so the 700 came from an older split on the user's side.
 - test added: `datagen/tests/test_golden.py` pins SHA-256 digests of masters, labels, policy, contracts and manifests for seed 42 (`datagen/tests/golden_seed42.json`, re-pin with `uv run python -m datagen.golden --write`). The manifest now records `po_lines` and `grn_lines` (generator 0.3.1) and `scripts/import-masters.ts` checks against those.
+
+### 2026-12-17 · T-10 · date normaliser accepted any 4-letter month prefix
+
+- status: draft
+- ticket: T-10
+- what the code did: `normaliseDate` read `3rd Janu 2026` as 3 January, because the month lookup accepted any prefix of up to 4 letters. Only full names, 3-letter abbreviations and `Sept` are printed by suppliers.
+- how it was caught: a hand-made mutation run (changing the prefix rule) did not fail any test, which showed the rule was untested; the new negative test then failed against the original code.
+- test added: `packages/core/test/normalise.test.ts` ("rejects 3rd Janu 2026", "3rd Ja 2026"; accepts "5 Sept 2026").
+
+### 2026-12-17 · T-01 to T-04 · property tests were not awaited, so they could not fail the test that ran them
+
+- status: draft
+- ticket: T-10 (found), T-01, T-04 and the time helper (introduced)
+- what the code did: fast-check 5's `fc.assert` always returns a Promise. The property tests in `money`, `gstin` and `time` called it without `await`, so a failing property would not fail its own test; it surfaced only as a separate "unhandled rejection" for the whole run.
+- how it was caught: a property in the new normaliser tests (an invalid `Date` from `fc.date`) failed, and Vitest reported "1 error" with every test still green.
+- test added: every `fc.assert` in `packages/core/test` is now awaited inside an `async` test; a deliberate break of `formatPaise` now fails its property test by name.

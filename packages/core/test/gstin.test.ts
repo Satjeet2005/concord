@@ -62,12 +62,12 @@ describe('checkGstin', () => {
     expect(Object.keys(GSTIN_STATE_CODES)).not.toContain('28');
   });
 
-  it('property: appending the computed check character always yields a valid GSTIN', () => {
+  it('property: appending the computed check character always yields a valid GSTIN', async () => {
     const states = Object.keys(GSTIN_STATE_CODES);
     const upper = fc.constantFrom(...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''));
     const digit = fc.constantFrom(...'0123456789'.split(''));
     const entity = fc.constantFrom(...'123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''));
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.constantFrom(...states),
         fc.array(upper, { minLength: 5, maxLength: 5 }),
