@@ -1,6 +1,8 @@
-// Placeholder ids only. Nothing here exists on Cloudflare yet.
-// Create the resources with docs/setup-cloudflare.md, then replace every REPLACE_WITH_* value.
-// Bindings are not inherited by [env.*], so each environment repeats the full set.
+// env.staging holds the real staging ids. The default scope (local dev) and env.production are
+// still placeholders: replace every REPLACE_WITH_* value when those resources exist.
+// Bindings are not inherited by [env.*], so each environment repeats the full set, with the same
+// binding names. A binding named differently under env.staging is silently dropped by wrangler.
+// There is no R2 binding: R2 needs a card, so files live in D1 (decision 0008).
 // Workers Free plan: only SQLite-backed Durable Objects are available (see migrations).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -20,7 +22,6 @@
       "migrations_dir": "migrations"
     }
   ],
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "concord-files" }],
   "kv_namespaces": [{ "binding": "CONFIG", "id": "REPLACE_WITH_DEV_KV_ID" }],
   "vectorize": [{ "binding": "POLICY_INDEX", "index_name": "concord-policy" }],
   "ai": { "binding": "AI" },
@@ -41,12 +42,11 @@
         {
           "binding": "DB",
           "database_name": "concord-staging-db",
-          "database_id": "REPLACE_WITH_STAGING_D1_ID",
+          "database_id": "0690f7ea-ab96-409d-8651-1736cdab648b",
           "migrations_dir": "migrations"
         }
       ],
-      "r2_buckets": [{ "binding": "FILES", "bucket_name": "concord-staging-files" }],
-      "kv_namespaces": [{ "binding": "CONFIG", "id": "REPLACE_WITH_STAGING_KV_ID" }],
+      "kv_namespaces": [{ "binding": "CONFIG", "id": "ab4549ff5713466f9c7061642d1bb4fd" }],
       "vectorize": [{ "binding": "POLICY_INDEX", "index_name": "concord-staging-policy" }],
       "ai": { "binding": "AI" },
       "workflows": [
@@ -60,7 +60,7 @@
       "ratelimits": [
         { "name": "RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
       ],
-      "vars": { "AI_GATEWAY_ID": "REPLACE_WITH_STAGING_GATEWAY_ID" }
+      "vars": { "AI_GATEWAY_ID": "concord-staging" }
     },
     "production": {
       "name": "concord-api-production",
@@ -73,7 +73,6 @@
           "migrations_dir": "migrations"
         }
       ],
-      "r2_buckets": [{ "binding": "FILES", "bucket_name": "concord-production-files" }],
       "kv_namespaces": [{ "binding": "CONFIG", "id": "REPLACE_WITH_PRODUCTION_KV_ID" }],
       "vectorize": [{ "binding": "POLICY_INDEX", "index_name": "concord-production-policy" }],
       "ai": { "binding": "AI" },

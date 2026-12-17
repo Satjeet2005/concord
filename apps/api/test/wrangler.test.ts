@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import wranglerRaw from '../wrangler.jsonc?raw';
 
-// wrangler.jsonc allows comments; strip full-line and trailing // comments before parsing.
 type Named = Record<string, string>;
 type Migration = { new_sqlite_classes?: string[]; new_classes?: string[] };
 interface Scope {
   d1_databases?: Named[];
-  r2_buckets?: Named[];
   kv_namespaces?: Named[];
   vectorize?: Named[];
   ai?: Named;
@@ -15,11 +13,13 @@ interface Scope {
   ratelimits?: Named[];
   vars?: Record<string, unknown>;
   migrations?: Migration[];
+  r2_buckets?: unknown;
 }
 interface Config extends Scope {
   env: { staging: Scope; production: Scope };
 }
 
+// wrangler.jsonc allows comments; strip full-line // comments before parsing.
 function loadJsonc(): Config {
   const stripped = wranglerRaw
     .split('\n')
@@ -28,7 +28,30 @@ function loadJsonc(): Config {
   return JSON.parse(stripped);
 }
 
-const names = (xs: Named[] | undefined, key: string) => (xs ?? []).map((x) => x[key]);
+/** Every binding a scope declares, as "kind:name". Wrangler does not inherit these into [env.*]. */
+function bindings(s: Scope): string[] {
+  const out: string[] = [];
+  for (const d of s.d1_databases ?? []) out.push(`d1:${d.binding}`);
+  for (const k of s.kv_namespaces ?? []) out.push(`kv:${k.binding}`);
+  for (const v of s.vectorize ?? []) out.push(`vectorize:${v.binding}`);
+  if (s.ai) out.push(`ai:${s.ai.binding}`);
+  for (const w of s.workflows ?? []) out.push(`workflow:${w.binding}`);
+  for (const d of s.durable_objects?.bindings ?? []) out.push(`do:${d.name}`);
+  for (const r of s.ratelimits ?? []) out.push(`ratelimit:${r.name}`);
+  for (const key of Object.keys(s.vars ?? {})) out.push(`var:${key}`);
+  return out.sort();
+}
+
+const PRD_BINDINGS = [
+  'ai:AI',
+  'd1:DB',
+  'do:BATCH_AGENT',
+  'kv:CONFIG',
+  'ratelimit:RATE_LIMITER',
+  'var:AI_GATEWAY_ID',
+  'vectorize:POLICY_INDEX',
+  'workflow:RECONCILE',
+];
 
 describe('wrangler.jsonc', () => {
   const cfg = loadJsonc();
@@ -38,16 +61,19 @@ describe('wrangler.jsonc', () => {
     ['production', cfg.env.production],
   ];
 
-  it.each(scopes)('%s declares every binding the PRD lists', (_name, s) => {
-    expect(names(s.d1_databases, 'binding')).toEqual(['DB']);
-    expect(names(s.r2_buckets, 'binding')).toEqual(['FILES']);
-    expect(names(s.kv_namespaces, 'binding')).toEqual(['CONFIG']);
-    expect(names(s.vectorize, 'binding')).toEqual(['POLICY_INDEX']);
-    expect(s.ai?.binding).toBe('AI');
-    expect(names(s.workflows, 'binding')).toEqual(['RECONCILE']);
-    expect(names(s.durable_objects?.bindings, 'name')).toEqual(['BATCH_AGENT']);
-    expect(names(s.ratelimits, 'name')).toEqual(['RATE_LIMITER']);
-    expect(s.vars?.AI_GATEWAY_ID).toBeTypeOf('string');
+  it.each(scopes)('%s declares exactly the bindings the PRD lists', (_name, s) => {
+    expect(bindings(s)).toEqual(PRD_BINDINGS);
+  });
+
+  it('fails if any top-level binding is missing or misnamed under env.staging or env.production', () => {
+    const top = bindings(cfg);
+    expect(top.length).toBeGreaterThan(0);
+    expect(bindings(cfg.env.staging)).toEqual(top);
+    expect(bindings(cfg.env.production)).toEqual(top);
+  });
+
+  it.each(scopes)('%s has no R2 binding (R2 needs a card; files live in D1)', (_n, s) => {
+    expect(s.r2_buckets).toBeUndefined();
   });
 
   it.each(scopes)('%s uses a SQLite-backed Durable Object (Workers Free requires it)', (_n, s) => {
@@ -56,17 +82,21 @@ describe('wrangler.jsonc', () => {
     expect(m.flatMap((x) => x.new_classes ?? [])).toEqual([]);
   });
 
-  it('staging and production never share a D1 database or R2 bucket', () => {
-    const stg = cfg.env.staging;
-    const prod = cfg.env.production;
-    expect(stg.d1_databases?.[0]?.database_name).not.toBe(prod.d1_databases?.[0]?.database_name);
-    expect(stg.r2_buckets?.[0]?.bucket_name).not.toBe(prod.r2_buckets?.[0]?.bucket_name);
+  it('staging and production never share a D1 database', () => {
+    const stg = cfg.env.staging.d1_databases?.[0]?.database_name;
+    const prod = cfg.env.production.d1_databases?.[0]?.database_name;
+    expect(stg).toBeTruthy();
+    expect(stg).not.toBe(prod);
   });
 
-  it('still holds placeholder ids only, no real resource ids', () => {
-    const text = JSON.stringify(cfg);
-    const ids = [...text.matchAll(/"(?:database_id|id)":"([^"]+)"/g)].map((m) => m[1]);
-    expect(ids.length).toBeGreaterThan(0);
-    for (const id of ids) expect(id).toMatch(/^REPLACE_WITH_/);
+  it('staging has real ids; default and production are still placeholders', () => {
+    const ids = (s: Scope): string[] => [
+      ...(s.d1_databases ?? []).map((d) => d.database_id ?? ''),
+      ...(s.kv_namespaces ?? []).map((k) => k.id ?? ''),
+      String(s.vars?.AI_GATEWAY_ID ?? ''),
+    ];
+    for (const id of ids(cfg.env.staging)) expect(id).not.toMatch(/^REPLACE_WITH_/);
+    for (const id of ids(cfg)) expect(id).toMatch(/^REPLACE_WITH_/);
+    for (const id of ids(cfg.env.production)) expect(id).toMatch(/^REPLACE_WITH_/);
   });
 });
