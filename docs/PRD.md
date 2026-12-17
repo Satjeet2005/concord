@@ -437,6 +437,8 @@ export function gstinCheckChar(first14: string): string {
 - `NO_RECEIPT` suppresses `QTY_OVER_RECEIVED` on the same line, because nothing accepted would make every billed unit an excess. `QTY_OVER_ORDERED` still runs; if it fires, the invoice routes to `exception`, not `on_hold`, since `on_hold` needs every code to be `NO_RECEIPT`.
 - `TAX_TYPE_MISMATCH` needs tax above zero on the invoice, so an all-0% invoice (CGST = SGST = 0) never fires it.
 
+**Amount at risk, where the table is silent (decision 0018).** `TAX_MATH_ERROR`: the largest gap among the failed checks (one exception per invoice, `facts.failedChecks` lists them all, because one wrong line cascades into the totals). `GST_RATE_INVALID`: the tax difference at the PO rate when the rate differs from the PO line; the line's tax when only the slab check fails (no PO rate to compare). `TAX_TYPE_MISMATCH` and `GSTIN_INVALID`: total GST, or the line taxes when the header printed none.
+
 **Invoice amount at risk** = min(invoice total, sum of its exceptions’ amounts). The queue sorts on this.
 
 **Integer math.** Line taxable = round-half-up(qty\_milli × unit\_price\_paise / 1000); tax = round-half-up(taxable × rate\_bp / 10000). Property tests check these never drift by more than one paisa per line.
