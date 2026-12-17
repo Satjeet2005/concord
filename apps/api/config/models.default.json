@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "models": {
+    "gemini-3.5-flash-lite": {
+      "provider": "google",
+      "modelId": "gemini-3.5-flash-lite",
+      "rpm": 15,
+      "tpm": 250000,
+      "rpd": 500,
+      "throttlePct": 80
+    },
+    "gemini-3.8-flash": {
+      "provider": "google",
+      "modelId": "gemini-3.8-flash",
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20,
+      "throttlePct": 80
+    },
+    "workers-ai/gpt-oss-20b": {
+      "provider": "workers-ai",
+      "modelId": "@cf/openai/gpt-oss-20b",
+      "rpm": 300,
+      "dailyNeurons": 10000,
+      "throttlePct": 80
+    }
+  },
+  "purposes": {
+    "classify": ["gemini-3.5-flash-lite", "workers-ai/gpt-oss-20b"],
+    "extract": ["gemini-3.5-flash-lite", "workers-ai/gpt-oss-20b"],
+    "agent": ["gemini-3.5-flash-lite", "workers-ai/gpt-oss-20b"],
+    "ask": ["gemini-3.8-flash", "gemini-3.5-flash-lite", "workers-ai/gpt-oss-20b"]
+  },
+  "embed": "@cf/baai/bge-base-en-v1.5",
+  "usage": {
+    "store": "kv",
+    "keyPattern": "usage:{model}:{pacificDate}",
+    "resetTimeZone": "America/Los_Angeles"
+  }
+}

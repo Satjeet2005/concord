@@ -1,0 +1,12 @@
+{
+  "name": "@concord/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "fast-check": "5.0.0"
+  }
+}

@@ -1,0 +1,6 @@
+# Wrangler local secrets. Copy to apps/api/.dev.vars and fill in your own values.
+# Names only; never commit real values.
+GOOGLE_GENERATIVE_AI_API_KEY=
+AI_GATEWAY_TOKEN=
+HASH_PEPPER=
+CI_TOKEN=

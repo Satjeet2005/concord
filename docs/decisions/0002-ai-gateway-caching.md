@@ -1,0 +1,24 @@
+# 0002. Cloudflare AI Gateway on the free plan, with caching
+
+Date: 2026-12-17 · Status: accepted
+
+## Context
+
+Eval reruns of unchanged prompts should not spend Gemini quota (500 RPD for Flash-Lite, 20 for Flash).
+
+## Options
+
+1. Cloudflare AI Gateway, free plan. Native to Workers, caching, per-request logs. **Chosen.**
+2. No gateway: simpler, but every rerun costs quota.
+3. A third-party gateway: another account and key.
+
+## Decision
+
+AI Gateway (free plan) with caching **on**. Calls are tagged with batch id, invoice id and purpose.
+`llm/call.ts` still writes its own `llm_calls` row, so cost and token reporting does not depend on gateway logs.
+
+## Consequences
+
+- Cached calls distort latency, so latency is reported from uncached calls only (PRD).
+- Free plan keeps 100,000 stored logs per account (older gateways). Gateways created after 2026-09-24 use Workers Logs
+  limits, which are flagged as unchecked (F11 in `docs/setup-cloudflare.md`).

@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Build scripts we allow: wrangler's local runtime (workerd) and its bundler (esbuild).
+allowBuilds:
+  esbuild: true
+  workerd: true
