@@ -1,0 +1,26 @@
+# uv workspace root. `uv run datagen ...`, `uv run evals ...` and `uv run pytest` work from here.
+[project]
+name = "concord-py"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = ["datagen", "evals"]
+
+[tool.uv.workspace]
+members = ["datagen", "evals"]
+
+[tool.uv.sources]
+datagen = { workspace = true }
+evals = { workspace = true }
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[tool.pytest.ini_options]
+testpaths = ["datagen/tests", "evals/tests"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["datagen/out", "evals/reports"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
