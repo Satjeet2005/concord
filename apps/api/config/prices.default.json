@@ -1,18 +1,52 @@
 {
   "version": 1,
-  "currency": "INR",
+  "currency": "USD",
   "usdToInr": null,
+  "source": {
+    "url": "https://aistudio.google.com/docs/pricing",
+    "readOn": "2026-12-17",
+    "tier": "standard"
+  },
   "models": {
     "gemini-3.5-flash-lite": {
-      "billed": { "inputPer1MTokMicroInr": 0, "outputPer1MTokMicroInr": 0 },
-      "paidEquivalent": null
+      "billed": {
+        "inputPer1MTokMicroUsd": 0,
+        "outputPer1MTokMicroUsd": 0
+      },
+      "paidEquivalent": [
+        {
+          "validFrom": null,
+          "validTo": null,
+          "inputPer1MTokMicroUsd": 300000,
+          "outputPer1MTokMicroUsd": 2500000
+        }
+      ]
     },
     "gemini-3.8-flash": {
-      "billed": { "inputPer1MTokMicroInr": 0, "outputPer1MTokMicroInr": 0 },
-      "paidEquivalent": null
+      "billed": {
+        "inputPer1MTokMicroUsd": 0,
+        "outputPer1MTokMicroUsd": 0
+      },
+      "paidEquivalent": [
+        {
+          "validFrom": null,
+          "validTo": "2026-12-31",
+          "inputPer1MTokMicroUsd": 750000,
+          "outputPer1MTokMicroUsd": 3750000
+        },
+        {
+          "validFrom": "2027-01-01",
+          "validTo": null,
+          "inputPer1MTokMicroUsd": 1500000,
+          "outputPer1MTokMicroUsd": 7500000
+        }
+      ]
     },
     "workers-ai/gpt-oss-20b": {
-      "billed": { "inputPer1MTokMicroInr": 0, "outputPer1MTokMicroInr": 0 },
+      "billed": {
+        "inputPer1MTokMicroUsd": 0,
+        "outputPer1MTokMicroUsd": 0
+      },
       "paidEquivalent": null
     }
   }

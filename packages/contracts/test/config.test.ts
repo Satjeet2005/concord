@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { effectiveRpm, ModelsConfig, PricesConfig } from '../src/index';
+import { effectiveRpm, ModelsConfig, PricesConfig, priceOn } from '../src/index';
 
 const base = {
   version: 1,
@@ -59,33 +59,69 @@ describe('ModelsConfig', () => {
 });
 
 describe('PricesConfig', () => {
-  it('accepts zero billed prices with no paid-equivalent yet', () => {
-    const ok = {
-      version: 1,
-      currency: 'INR',
-      usdToInr: null,
-      models: {
-        lite: {
-          billed: { inputPer1MTokMicroInr: 0, outputPer1MTokMicroInr: 0 },
-          paidEquivalent: null,
-        },
+  const rate = { inputPer1MTokMicroUsd: 750_000, outputPer1MTokMicroUsd: 3_750_000 };
+  const entry = (validFrom: string | null, validTo: string | null) => ({
+    validFrom,
+    validTo,
+    ...rate,
+  });
+  const cfg = (paidEquivalent: unknown) => ({
+    version: 1,
+    currency: 'USD',
+    usdToInr: null,
+    source: { url: 'https://example.test/pricing', readOn: '2026-12-17', tier: 'standard' },
+    models: {
+      m: {
+        billed: { inputPer1MTokMicroUsd: 0, outputPer1MTokMicroUsd: 0 },
+        paidEquivalent,
       },
-    };
-    expect(PricesConfig.safeParse(ok).success).toBe(true);
+    },
   });
 
-  it('rejects negative prices', () => {
-    const bad = {
-      version: 1,
-      currency: 'INR',
-      usdToInr: null,
-      models: {
-        lite: {
-          billed: { inputPer1MTokMicroInr: -1, outputPer1MTokMicroInr: 0 },
-          paidEquivalent: null,
-        },
-      },
-    };
+  it('accepts adjacent windows and a null (no reference price) model', () => {
+    expect(
+      PricesConfig.safeParse(cfg([entry(null, '2026-12-31'), entry('2027-01-01', null)])).success,
+    ).toBe(true);
+    expect(PricesConfig.safeParse(cfg(null)).success).toBe(true);
+  });
+
+  it('rejects overlapping windows', () => {
+    const bad = cfg([entry(null, '2027-01-01'), entry('2027-01-01', null)]);
     expect(PricesConfig.safeParse(bad).success).toBe(false);
+  });
+
+  it('rejects two open-ended windows and an inverted window', () => {
+    expect(
+      PricesConfig.safeParse(cfg([entry(null, null), entry('2027-01-01', null)])).success,
+    ).toBe(false);
+    expect(PricesConfig.safeParse(cfg([entry('2027-02-01', '2027-01-01')])).success).toBe(false);
+  });
+
+  it('rejects a negative billed price', () => {
+    const bad = cfg(null);
+    bad.models.m.billed.inputPer1MTokMicroUsd = -1;
+    expect(PricesConfig.safeParse(bad).success).toBe(false);
+  });
+
+  it('rejects a malformed date and a negative reference price', () => {
+    expect(PricesConfig.safeParse(cfg([entry('1/1/2027', null)])).success).toBe(false);
+    const neg = { ...entry(null, null), inputPer1MTokMicroUsd: -1 };
+    expect(PricesConfig.safeParse(cfg([neg])).success).toBe(false);
+  });
+
+  it('priceOn picks the entry by date, inclusive at both ends', () => {
+    const old = { ...entry(null, '2026-12-31'), inputPer1MTokMicroUsd: 750_000 };
+    const doubled = { ...entry('2027-01-01', null), inputPer1MTokMicroUsd: 1_500_000 };
+    const entries = [old, doubled];
+    expect(priceOn(entries, '2026-12-17')?.inputPer1MTokMicroUsd).toBe(750_000);
+    expect(priceOn(entries, '2026-12-31')?.inputPer1MTokMicroUsd).toBe(750_000);
+    expect(priceOn(entries, '2027-01-01')?.inputPer1MTokMicroUsd).toBe(1_500_000);
+    expect(priceOn(entries, '2030-06-01')?.inputPer1MTokMicroUsd).toBe(1_500_000);
+  });
+
+  it('priceOn returns undefined when no window covers the date or there is no price', () => {
+    const only = [entry('2027-01-01', '2027-12-31')];
+    expect(priceOn(only, '2026-12-31')).toBeUndefined();
+    expect(priceOn(null, '2026-12-31')).toBeUndefined();
   });
 });

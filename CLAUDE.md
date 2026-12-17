@@ -138,3 +138,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0008 | 2026-12-17 | Files stored as BLOBs in D1 behind `BlobStore` (R2 needs a card); max upload 1.9 MB                       | `docs/decisions/0008-files-in-d1-not-r2.md`                 |
 | 0009 | 2026-12-17 | T-04 master data: 38 GST state codes, shared GSTIN fixture, vendor and catalogue shape    | `docs/decisions/0009-t04-master-data-choices.md`            |
 | 0010 | 2026-12-17 | T-05 case generation: clean cases first, per-vendor look, partial delivery, tax split, text-layer check | `docs/decisions/0010-t05-case-generation-choices.md`        |
+| 0011 | 2026-12-17 | Gemini reference prices in micro-USD with effective dates (3.8 Flash doubles 2027-01-01); standard tier | `docs/decisions/0011-gemini-reference-prices.md`             |
