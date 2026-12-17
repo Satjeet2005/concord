@@ -24,7 +24,7 @@ Date: 2026-12-17 · Status: accepted
 - **Masters import.** `POST /v1/masters/import` (body: any subset of `vendors`, `purchase_orders`, `grns` in the files
   the generator writes) and `GET /v1/masters/counts`, both behind the `CI_TOKEN` bearer token. One atomic batch of
   upserts, parents first. Bank accounts are hashed with `HASH_PEPPER` and the plain number is dropped. A request that
-  needs more than 40 statements gets 413 `IMPORT_TOO_LARGE` (the free plan allows 50 queries per invocation), so
+  needs more than 40 statements gets 413 `PAYLOAD_TOO_LARGE` (the free plan allows 50 queries per invocation), so
   `scripts/import-masters.ts` sends vendors 20 at a time and POs 10 at a time with their GRNs, then compares the
   counts with `manifest.json`. A GRN whose PO does not exist gets 409 and none of the request is written.
 - **Error shape** for the whole API: `{ "error": { "code", "message" } }`.

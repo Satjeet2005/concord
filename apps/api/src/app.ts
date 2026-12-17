@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from './env';
 import { ImportTooLargeError } from './masters/import';
+import { problem } from './problem';
 import { masters } from './routes/masters';
 import { BlobTooLargeError } from './storage';
 
@@ -10,23 +11,20 @@ export const app = new Hono<{ Bindings: Env }>();
 app.get('/v1/health', (c) => c.json({ status: 'ok' }));
 app.route('/v1/masters', masters);
 
-// One error shape for the whole API: { error: { code, message } }.
+// One error shape for the whole API: RFC 9457 problem+json with a stable `code`.
 app.onError((err, c) => {
   if (err instanceof BlobTooLargeError || err instanceof ImportTooLargeError) {
-    return c.json({ error: { code: err.code, message: err.message } }, 413);
+    return problem(c, 413, 'PAYLOAD_TOO_LARGE', err.message);
   }
   const text = err instanceof Error ? `${err.message} ${String(err.cause ?? '')}` : '';
   if (/FOREIGN KEY|UNIQUE constraint/i.test(text)) {
-    return c.json(
-      {
-        error: {
-          code: 'CONFLICT',
-          message: 'A row refers to a parent that does not exist, or clashes with an existing row.',
-        },
-      },
+    return problem(
+      c,
       409,
+      'INVALID_STATE',
+      'A row refers to a parent that does not exist, or clashes with an existing row.',
     );
   }
   console.error('unhandled error', err instanceof Error ? err.message : 'unknown');
-  return c.json({ error: { code: 'INTERNAL', message: 'Something went wrong.' } }, 500);
+  return problem(c, 500, 'INTERNAL', 'Something went wrong.');
 });

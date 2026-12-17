@@ -142,7 +142,14 @@ describe('POST /v1/masters/import', () => {
   });
 
   it('rejects a missing or wrong token with 401 and writes nothing', async () => {
-    expect((await post(sample, null)).status).toBe(401);
+    const none = await post(sample, null);
+    expect(none.status).toBe(401);
+    expect(none.headers.get('content-type')).toContain('application/problem+json');
+    expect(await none.json()).toMatchObject({
+      status: 401,
+      code: 'UNAUTHORIZED',
+      title: expect.any(String),
+    });
     expect((await post(sample, 'wrong')).status).toBe(401);
     expect((await post(sample, '')).status).toBe(401);
     expect((await app.request('/v1/masters/counts', {}, env)).status).toBe(401);
@@ -156,11 +163,15 @@ describe('POST /v1/masters/import', () => {
     (line as { unit_price_paise: number }).unit_price_paise = 12.5; // a float is never money
     const res = await post(bad);
     expect(res.status).toBe(400);
+    expect(res.headers.get('content-type')).toContain('application/problem+json');
     const body = (await res.json()) as {
-      error: { code: string; details: Array<{ path: string }> };
+      status: number;
+      code: string;
+      errors: Array<{ path: string }>;
     };
-    expect(body.error.code).toBe('VALIDATION_ERROR');
-    expect(body.error.details.some((d) => d.path.includes('unit_price_paise'))).toBe(true);
+    expect(body.status).toBe(400);
+    expect(body.code).toBe('VALIDATION_FAILED');
+    expect(body.errors.some((d) => d.path.includes('unit_price_paise'))).toBe(true);
     expect((await post('not an object')).status).toBe(400);
     expect((await counts()).purchaseOrders).toBe(0);
   });
@@ -170,7 +181,8 @@ describe('POST /v1/masters/import', () => {
     if (!orphan) throw new Error('fixture has no GRN');
     const res = await post({ vendors: sample.vendors, grns: [orphan] });
     expect(res.status).toBe(409);
-    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('CONFLICT');
+    expect(res.headers.get('content-type')).toContain('application/problem+json');
+    expect(((await res.json()) as { code: string }).code).toBe('INVALID_STATE');
     expect((await counts()).vendors).toBe(0); // the whole batch rolled back
   });
 
@@ -184,7 +196,7 @@ describe('POST /v1/masters/import', () => {
     }));
     const res = await post({ vendors: sample.vendors, purchase_orders: [{ ...po, lines }] });
     expect(res.status).toBe(413);
-    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('IMPORT_TOO_LARGE');
+    expect(((await res.json()) as { code: string }).code).toBe('PAYLOAD_TOO_LARGE');
     expect((await counts()).vendors).toBe(0);
   });
 
