@@ -98,12 +98,16 @@ When a test, type check or review shows that code you wrote was wrong, add an en
 Keep this list accurate as commands become real; mark anything not built yet as `(planned)`.
 
 - `pnpm install`: install workspace dependencies
-- `pnpm check`: Biome, `tsc -b`, Vitest (planned until T-01)
-- `pnpm test`: Vitest only (planned)
-- `pnpm --filter api dev`: run the Worker locally with Wrangler (planned)
+- `pnpm check`: Biome, `tsc -b`, Vitest
+- `pnpm test`: Vitest only
+- `pnpm format`: Biome with `--write`
+- `uv sync`: install Python workspace dependencies
+- `uv run pytest`: Python tests (datagen and evals)
+- `uv run ruff check .` and `uv run ruff format --check .`: Python lint and format
+- `pnpm --filter @concord/api dev`: run the Worker locally with Wrangler (`wrangler dev --local`; the bindings need setup, see `docs/setup-cloudflare.md`)
 - `pnpm e2e`: end-to-end smoke test against a running API (planned)
-- `uv run datagen --seed 42`: generate the synthetic dataset (planned)
-- `uv run evals --split dev --base-url <url>`: run evals (planned)
+- `uv run datagen --seed 42`: generate the synthetic dataset (CLI parses only; generator planned for T-04)
+- `uv run evals --split dev --base-url <url>`: run evals (flags `--rpm`, `--max-requests`, `--slice` parse; runner planned for T-09)
 - `pnpm export-corrections`: turn reviewer corrections into dev-split cases (planned)
 
 ## Repo map
@@ -119,6 +123,12 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 
 ## Decisions log
 
-| # | Date | Decision | Record |
-| --- | --- | --- | --- |
-| | | No decisions yet | |
+| #    | Date       | Decision                                                                                  | Record                                                      |
+| ---- | ---------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| 0001 | 2026-12-17 | Gemini free tier (`@ai-sdk/google`) via AI Gateway; Flash-Lite pipeline, Flash for Ask; Workers AI `gpt-oss-20b` fallback; synthetic data only | `docs/decisions/0001-model-provider-free-tier.md`           |
+| 0002 | 2026-12-17 | Cloudflare AI Gateway, free plan, caching on                                              | `docs/decisions/0002-ai-gateway-caching.md`                 |
+| 0003 | 2026-12-17 | Workers AI bge-base-en-v1.5 embeddings cached in KV; hand-written chunker; Vectorize      | `docs/decisions/0003-embeddings-chunking-vector-store.md`   |
+| 0004 | 2026-12-17 | Extra deps (`workers-types`, `ruff`, AI provider packages), stock GitHub Actions, no remote yet | `docs/decisions/0004-dependencies-ci-git.md`                |
+| 0005 | 2026-12-17 | Auth: bearer demo tokens in KV                                                            | `docs/decisions/0005-auth-bearer-demo-tokens.md`            |
+| 0006 | 2026-12-17 | Throttle to 80%, KV daily usage by Pacific date, fallback chain, eval request budget      | `docs/decisions/0006-free-tier-throttling-and-quota.md`     |
+| 0007 | 2026-12-17 | PRD amendments 1 to 16                                                                    | `docs/decisions/0007-prd-amendments.md`                     |
