@@ -106,7 +106,8 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 - `uv run ruff check .` and `uv run ruff format --check .`: Python lint and format
 - `pnpm --filter @concord/api dev`: run the Worker locally with Wrangler (`wrangler dev --local`; the bindings need setup, see `docs/setup-cloudflare.md`)
 - `pnpm e2e`: end-to-end smoke test against a running API (planned)
-- `uv run datagen --seed 42`: generate the synthetic dataset (CLI parses only; generator planned for T-04)
+- `uv run datagen --seed 42`: write the vendor master and SKU catalogue to `datagen/out/` (cases, PDFs and labels planned for T-05 and T-06)
+- `uv run python -m datagen.gstin_fixture --write`: regenerate the cross-language GSTIN fixture
 - `uv run evals --split dev --base-url <url>`: run evals (flags `--rpm`, `--max-requests`, `--slice` parse; runner planned for T-09)
 - `pnpm export-corrections`: turn reviewer corrections into dev-split cases (planned)
 
@@ -133,3 +134,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0006 | 2026-12-17 | Throttle to 80%, KV daily usage by Pacific date, fallback chain, eval request budget      | `docs/decisions/0006-free-tier-throttling-and-quota.md`     |
 | 0007 | 2026-12-17 | PRD amendments 1 to 16                                                                    | `docs/decisions/0007-prd-amendments.md`                     |
 | 0008 | 2026-12-17 | Files stored as BLOBs in D1 behind `BlobStore` (R2 needs a card); max upload 1.9 MB                       | `docs/decisions/0008-files-in-d1-not-r2.md`                 |
+| 0009 | 2026-12-17 | T-04 master data: 38 GST state codes, shared GSTIN fixture, vendor and catalogue shape    | `docs/decisions/0009-t04-master-data-choices.md`            |
