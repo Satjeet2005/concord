@@ -19,6 +19,14 @@ Copy this block to the top of the list below.
 
 ## Entries
 
+### 2026-12-17 · T-08 · D1 tests passed locally but needed a Cloudflare login in CI
+
+- status: draft
+- ticket: T-08
+- what the code did: the test helper opened a local D1 with wrangler's `getPlatformProxy`. The config also lists the `ai` and `vectorize` bindings, which only exist remotely, so wrangler tried to start a remote proxy session. On my machine (logged in) that worked silently and probably contacted the account; in CI it failed with "set a CLOUDFLARE_API_TOKEN".
+- how it was caught: GitHub Actions `ci` failed on 931e94e after the push. Local runs could not show it because I am logged in.
+- test added: none new. `remoteBindings: false` in `apps/api/test/helpers/d1.ts`. I now reproduce CI by running the API tests with an empty `HOME` and `XDG_CONFIG_HOME` and `CI=true`, and confirmed that run fails without the fix.
+
 ### 2026-12-17 · T-08 · a token-leak test used a value that appears in the error text
 
 - status: draft

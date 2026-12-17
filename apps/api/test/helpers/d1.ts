@@ -25,6 +25,9 @@ export async function openDb() {
   const proxy = await getPlatformProxy<{ DB: D1Database }>({
     configPath: 'apps/api/wrangler.jsonc',
     persist: false,
+    // The config also lists AI and Vectorize, which only exist remotely. Tests must never reach
+    // Cloudflare, and CI has no login, so leave remote bindings off.
+    remoteBindings: false,
   });
   const d1 = proxy.env.DB;
   await d1.batch(migrationStatements().map((s) => d1.prepare(s)));

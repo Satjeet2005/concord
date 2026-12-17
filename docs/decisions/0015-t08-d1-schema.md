@@ -34,7 +34,7 @@ Date: 2026-12-17 · Status: accepted
   none of them to wrangler, and prints only counts. I never open `.env`; you run the staging command.
 - **Tests use a real local D1** through wrangler's `getPlatformProxy` (miniflare, in memory), applying the committed
   migration SQL. `@cloudflare/vitest-pool-workers` needs vitest 4 and this repo is on vitest 5. Each such test file
-  takes a few seconds to start. T-15 revisits the Workers pool.
+  takes a few seconds to start. T-15 revisits the Workers pool. The helper turns remote bindings off (`remoteBindings: false`), so tests never reach Cloudflare and need no login; CI has none.
 
 ## Staging
 
