@@ -12,7 +12,7 @@ import { hashBankAccount } from '../security';
 export const MAX_IMPORT_STATEMENTS = 40;
 
 export class ImportTooLargeError extends Error {
-  readonly code = 'IMPORT_TOO_LARGE';
+  readonly code = 'PAYLOAD_TOO_LARGE';
   constructor(readonly statements: number) {
     super(
       `This import needs ${statements} database statements; the limit is ${MAX_IMPORT_STATEMENTS}. ` +
