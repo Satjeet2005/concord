@@ -10,7 +10,7 @@ This phase builds everything in Concord except the screens: the synthetic datase
 
 - Python data generator: vendors, POs, GRNs and invoices as PDFs, an AP policy, vendor contracts, and labels
 - Python eval runner and the CI gate
-- Hono API on Workers, D1 schema and migrations, R2 storage
+- Hono API on Workers, D1 schema and migrations, file storage in D1 (R2 needs a card; decision 0008)
 - Reconcile Workflow: classify, parse, extract, ground, validate, match, dedupe, route
 - Policy and contract retrieval on Vectorize
 - Exception agent with tools and verified output
@@ -73,7 +73,7 @@ Twelve stories define the backend; each is done when its acceptance check passes
 | ID | As a | I can | Acceptance check |
 | --- | --- | --- | --- |
 | US-01 | Demo visitor | Load the sample batch with one call | `POST /v1/batches/sample` returns a `batchId` and processing starts with no upload |
-| US-02 | AP clerk | Upload a batch of PDFs | Up to 50 files, 10 MB each; each lands in R2 with a `documents` row; batch status becomes `processing` |
+| US-02 | AP clerk | Upload a batch of PDFs | Up to 50 files, 1.9 MB each (the D1 row limit); each lands in the `blobs` table with a `documents` row, and a larger file is rejected with `PAYLOAD_TOO_LARGE`; batch status becomes `processing` |
 | US-03 | AP clerk | Follow progress live | The BatchAgent WebSocket sends a `step` event within 1 s of each step finishing; a reconnect receives the full current state |
 | US-04 | AP clerk | List invoices by status and rupees at risk | `GET /v1/batches/:id/invoices?status=exception&sort=-amountAtRisk` paginates correctly |
 | US-05 | AP clerk | Open one invoice with everything needed to review it | `GET /v1/invoices/:id` returns fields with citations (page + box), line matches, exceptions and the agent’s explanation in one payload |
@@ -137,7 +137,7 @@ concord/
 
 ## Data model (D1)
 
-Eighteen tables in D1; raw PDFs and parsed text spans live in R2 (`pdf/{docId}.pdf`, `spans/{docId}.json`), and only the boxes a field actually cites are copied into D1. Write the schema in Drizzle; the SQL below is the contract it must generate.
+Nineteen tables in D1. Raw PDFs and parsed text spans live in the `blobs` table as BLOBs (keys `pdf/{docId}` and `spans/{docId}`), behind a `BlobStore` interface; only the boxes a field actually cites are copied into the field tables. One D1 row, so one blob, holds at most 2,000,000 bytes; we cap blobs at 1,900,000 (decision 0008). Write the schema in Drizzle; the SQL below is the contract it must generate.
 
 ```sql
 -- Batches and documents
@@ -146,7 +146,11 @@ CREATE TABLE batches (id TEXT PRIMARY KEY, name TEXT, source TEXT CHECK (source 
   created_at INTEGER NOT NULL, completed_at INTEGER);
 CREATE TABLE documents (id TEXT PRIMARY KEY, batch_id TEXT REFERENCES batches(id), filename TEXT, sha256 TEXT,
   kind TEXT CHECK (kind IN ('po','grn','invoice','unknown')), kind_confidence REAL, page_count INTEGER,
-  r2_key TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE (batch_id, sha256));
+  blob_key TEXT NOT NULL /* key in blobs */, created_at INTEGER NOT NULL, UNIQUE (batch_id, sha256));
+
+-- File storage (R2 needs a card, so PDFs and span JSON are BLOBs; one row is at most 2,000,000 bytes)
+CREATE TABLE blobs (key TEXT PRIMARY KEY, kind TEXT CHECK (kind IN ('pdf','spans')), size INTEGER NOT NULL CHECK (size <= 1900000),
+  sha256 TEXT, data BLOB NOT NULL, created_at INTEGER NOT NULL);
 
 -- Masters (POs, GRNs and vendors are trusted system-of-record data, extracted once and seeded)
 CREATE TABLE vendors (id TEXT PRIMARY KEY, name TEXT, gstin TEXT UNIQUE, state_code TEXT, pan TEXT,
@@ -274,14 +278,14 @@ datagen/out/{split}/
 
 ## Ingestion and PDF parsing
 
-Uploads store bytes and return fast; all reading happens inside the Workflow. Files go up one per request, which keeps every request well under Workers’ body-size limit and makes a failed upload retryable on its own.
+Uploads store bytes and return fast; all reading happens inside the Workflow. Files go up one per request, which keeps every request small and makes a failed upload retryable on its own.
 
 **Upload flow**
 
 1. `POST /v1/batches` creates the batch row and returns `batchId`.
-2. `PUT /v1/batches/:id/files` uploads one file: `application/pdf` only, at most 10 MB, first bytes must be `%PDF-`. The handler hashes it (SHA-256), skips a duplicate within the batch, writes `pdf/{docId}.pdf` to R2 and inserts a `documents` row. At most 50 files per batch.
+2. `PUT /v1/batches/:id/files` uploads one file: `application/pdf` only, at most 1,900,000 bytes (a bigger file gets 413 `PAYLOAD_TOO_LARGE` that names the size and the limit), first bytes must be `%PDF-`. The handler hashes it (SHA-256), skips a duplicate within the batch, writes the bytes to the `blobs` table under `pdf/{docId}` and inserts a `documents` row. At most 50 files per batch.
 3. `POST /v1/batches/:id/start` calls the batch’s BatchAgent, which starts the Workflow with `runWorkflow('RECONCILE', { batchId })` and returns 202.
-4. `POST /v1/batches/sample` creates a batch whose `documents` rows point at the pre-loaded `samples/` keys in R2 (no copy), then starts it.
+4. `POST /v1/batches/sample` creates a batch whose `documents` rows point at the pre-loaded `samples/` rows in `blobs` (no copy), then starts it.
 
 **Classify** (step `classify:{docId}`)
 
@@ -295,10 +299,10 @@ Uploads store bytes and return fast; all reading happens inside the Workflow. Fi
 2. Convert to a top-left origin in PDF points: `x = e`, `y = pageHeight − f − height`.
 3. Merge items on the same baseline (|Δy| < 2 pt) whose horizontal gap is under 1.5× the average character width into one span; cap spans at 120 characters.
 4. Sort spans by page, line, then x; number them from 1 in that reading order.
-5. Write `spans/{docId}.json`: `{ docId, pages: [{ n, width, height }], spans: [{ id, page, text, x, y, w, h, tiny }] }`, where `tiny` marks text under 2 pt tall.
+5. Write the span JSON to `blobs` under `spans/{docId}`: `{ docId, pages: [{ n, width, height }], spans: [{ id, page, text, x, y, w, h, tiny }] }`, where `tiny` marks text under 2 pt tall.
 6. A page with under 20 characters of text marks the document `NO_TEXT_LAYER`; the invoice goes to `failed` with that reason (scans are a stretch goal).
 
-Workflow steps return only R2 keys and counts, never the spans, because a step result is capped at 1 MiB ([Workflows limits](https://developers.cloudflare.com/workflows/reference/limits/)).
+Workflow steps return only blob keys and counts, never the spans, because a step result is capped at 1 MiB ([Workflows limits](https://developers.cloudflare.com/workflows/reference/limits/)).
 
 **How spans reach the model.** Group spans into visual lines and print each span with its id, which costs far fewer tokens than JSON:
 
@@ -595,7 +599,7 @@ type BatchState = {
 export class ReconcileWorkflow extends AgentWorkflow<BatchAgent, { batchId: string; mode: 'full' | 'reprocess'; invoiceIds?: string[] }> { /* ... */ }
 ```
 
-Keep `BatchState` small: it syncs to every client on each change, so spans and fields stay in D1 and R2.
+Keep `BatchState` small: it syncs to every client on each change, so spans and fields stay in D1.
 
 **Step plan** (names are deterministic so retries resume in place)
 
@@ -639,7 +643,7 @@ This is the boundary the UI phase builds against: versioned under `/v1`, defined
 | GET | `/v1/batches/:id` | Batch with counts | `Batch` |
 | GET | `/v1/batches/:id/invoices` | List with `status`, `sort`, `cursor`, `limit` | `{ items: InvoiceListItem[], nextCursor }` |
 | WS | `/agents/batch-agent/:batchId` | Live state and `ConcordEvent`s (Agents SDK routing) | `BatchState` sync |
-| GET | `/v1/documents/:id/pdf` | Stream the PDF from R2 | `application/pdf` |
+| GET | `/v1/documents/:id/pdf` | Stream the PDF from the `blobs` table | `application/pdf` |
 | GET | `/v1/invoices/:id` | Everything needed to review one invoice | `InvoiceDetail` |
 | PATCH | `/v1/invoices/:id/fields/:name` | Fix a field (`{ lineNo?, value }`); re-runs validate, match, route | `InvoiceDetail` |
 | POST | `/v1/invoices/:id/decision` | `{ action, reason?, reviewMs, expectedStatus }` | 200 `{ status }`, 403, 409 |
@@ -705,9 +709,9 @@ The security model assumes every invoice is hostile: no text inside a document c
 
 - This phase uses synthetic data only.
 - Bank accounts are stored as a peppered SHA-256 hash plus the last 4 digits; the full number never reaches a model.
-- R2 is private; PDFs are served only through the authenticated `/v1/documents/:id/pdf`.
+- Blobs are private rows in D1; PDFs are served only through the authenticated `/v1/documents/:id/pdf`.
 - Logs carry ids, never document text.
-- Uploads: at most 10 MB, `%PDF-` magic bytes, at most 10 pages.
+- Uploads: at most 1,900,000 bytes (D1 row limit), `%PDF-` magic bytes, at most 10 pages.
 - Ask Concord uses a typed query builder with whitelisted filters (vendor, date range, status, code), SELECT only, capped at 100 rows. The model never writes SQL.
 - Secrets via `wrangler secret put` (model provider key, AI Gateway token, `HASH_PEPPER`, `CI_TOKEN`); `.dev.vars` is git-ignored and `.dev.vars.example` is committed.
 
@@ -716,7 +720,7 @@ The security model assumes every invoice is hostile: no text inside a document c
 - Every LLM call writes an `llm_calls` row: purpose, model, prompt version, tokens, cost in micro-rupees, latency, cache hit. Billed cost and paid-equivalent cost come from a price table in KV, never hard-coded; the provider that served the call is logged.
 - All provider calls go through AI Gateway for caching, retries and logs, tagged with batch id, invoice id and purpose so logs filter per invoice.
 - Workers Logs are on, with one structured JSON line per step: `{ event, batchId, invoiceId, step, ms, outcome }`.
-- `/v1/health` checks the D1, R2, KV and Vectorize bindings.
+- `/v1/health` checks the D1, KV and Vectorize bindings.
 
 | Metric (`/v1/metrics/summary`) | Computed as |
 | --- | --- |
@@ -737,7 +741,7 @@ The security model assumes every invoice is hostile: no text inside a document c
 | `prompt:{name}@{version}` | Prompt text |
 | `auth:token:{sha256}` | User id |
 
-**Bindings (`wrangler.jsonc`):** `DB` (D1), `FILES` (R2), `CONFIG` (KV), `POLICY_INDEX` (Vectorize), `AI` (Workers AI), `RECONCILE` (Workflow), `BATCH_AGENT` (Durable Object, SQLite class), `RATE_LIMITER`; var `AI_GATEWAY_ID`. Run Vectorize and Workers AI against remote resources during local development. Use separate `staging` and `production` environments, each with its own D1 database and R2 bucket.
+**Bindings (`wrangler.jsonc`):** `DB` (D1, which also holds the file blobs), `CONFIG` (KV), `POLICY_INDEX` (Vectorize), `AI` (Workers AI), `RECONCILE` (Workflow), `BATCH_AGENT` (Durable Object, SQLite class), `RATE_LIMITER`; var `AI_GATEWAY_ID`. Run Vectorize and Workers AI against remote resources during local development. Use separate `staging` and `production` environments, each with its own D1 database.
 
 ## Testing and eval harness
 
@@ -785,7 +789,7 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
   Done when `pnpm check` (Biome, `tsc -b`, Vitest) passes in CI on the empty skeleton.
 - [ ] T-02 Cloudflare resources
 
-  Done when, on the Workers Free plan, D1, R2, KV, the Vectorize index (768 dimensions, cosine, metadata indexes on `docType` and `vendorId`) and AI Gateway exist for staging, every binding is in `wrangler.jsonc`, and `/v1/health` returns 200 on `workers.dev`.
+  Done when, on the Workers Free plan, D1, KV, the Vectorize index (768 dimensions, cosine, metadata indexes on `docType` and `vendorId`) and AI Gateway exist for staging, every binding is in `wrangler.jsonc`, and `/v1/health` returns 200 on `workers.dev`.
 - [ ] T-03 CLAUDE.md, AGENTS.md, AI\_REVIEW.md
 
   Done when the conventions from this PRD are in CLAUDE.md and AI\_REVIEW.md has its entry template. The first real entry is added when a test or review first catches wrong code (decision 0007).

@@ -132,3 +132,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0005 | 2026-12-17 | Auth: bearer demo tokens in KV                                                            | `docs/decisions/0005-auth-bearer-demo-tokens.md`            |
 | 0006 | 2026-12-17 | Throttle to 80%, KV daily usage by Pacific date, fallback chain, eval request budget      | `docs/decisions/0006-free-tier-throttling-and-quota.md`     |
 | 0007 | 2026-12-17 | PRD amendments 1 to 16                                                                    | `docs/decisions/0007-prd-amendments.md`                     |
+| 0008 | 2026-12-17 | Files stored as BLOBs in D1 behind `BlobStore` (R2 needs a card); max upload 1.9 MB                       | `docs/decisions/0008-files-in-d1-not-r2.md`                 |
