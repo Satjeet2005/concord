@@ -22,8 +22,12 @@ VALID_RATES_BP = {0, 500, 1800, 4000}  # in force from 22 Sep 2025; every invoic
 
 
 def _norm_number(raw: str) -> str:
-    s = re.sub(r"[/\-# ]", "", raw.upper())
-    return re.sub(r"\d+", lambda m: m.group().lstrip("0") or "0", s)
+    """Decision 0017, written independently of datagen.inject: strip zeros per digit run, drop
+    separators, then put one `-` back between two digit runs that were separate."""
+    s = re.sub(r"\d+", lambda m: m.group().lstrip("0") or "0", raw.upper())
+    s = re.sub(r"[^A-Z0-9]+", "|", s).strip("|")  # a separator now marks a boundary
+    s = re.sub(r"(?<=\d)\|(?=\d)", "-", s)
+    return s.replace("|", "")
 
 
 def _lines_key(inv) -> set[str]:

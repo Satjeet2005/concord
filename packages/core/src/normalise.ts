@@ -144,15 +144,22 @@ export function normaliseGstinText(text: string): Normalised<string> {
 }
 
 /**
- * `INV/0042`, `inv-42`, `#INV 42` to `INV42`. Leading zeros go per digit run (separators and
- * letters end a run) before the separators are stripped, so `12/007` stays distinct from `12007`.
+ * `INV/0042`, `inv-42`, `#INV 42` to `INV42` (decision 0017). Uppercase; leading zeros drop within
+ * each digit run; separators between letters and digits drop; two adjacent digit runs keep one `-`
+ * (`12/007` is `12-7`, `INV/26-27/0042` is `INV26-27-42`), so different digit runs never merge.
  */
 export function normaliseInvoiceNumber(text: string): Normalised<string> {
   const upper = text.trim().toUpperCase();
   if (/[^A-Z0-9/#\s-]/.test(upper)) return fail('INVALID');
-  const value = upper
-    .replace(/\d+/g, (run) => run.replace(/^0+(?=\d)/, ''))
-    .replace(/[/#\s-]/g, '');
+  const tokens = upper.match(/[A-Z]+|\d+/g) ?? [];
+  let value = '';
+  let previousWasDigits = false;
+  for (const token of tokens) {
+    const digits = /^\d/.test(token);
+    if (digits && previousWasDigits) value += '-';
+    value += digits ? token.replace(/^0+(?=\d)/, '') : token;
+    previousWasDigits = digits;
+  }
   return value === '' ? fail('EMPTY') : ok(value);
 }
 

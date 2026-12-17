@@ -156,28 +156,43 @@ def add_days(iso: str, days: int) -> str:
 
 
 def normalise_invoice_number(raw: str) -> str:
-    """PRD normalisation: uppercase, strip `/ - #` and spaces, drop leading zeros in digit runs."""
-    s = re.sub(r"[/\-# ]", "", raw.upper())
-    return re.sub(r"\d+", lambda m: m.group().lstrip("0") or "0", s)
+    """PRD normalisation (decision 0017): uppercase, drop leading zeros within each digit run, drop
+    separators between letters and digits, keep one `-` between two adjacent digit runs."""
+    tokens = [
+        t.lstrip("0") or "0" if t.isdigit() else t for t in re.findall(r"[A-Z]+|\d+", raw.upper())
+    ]
+    out = ""
+    for prev, tok in zip([None, *tokens], tokens, strict=False):
+        if prev is not None and prev.isdigit() and tok.isdigit():
+            out += "-"
+        out += tok
+    return out
 
 
 def reformat_invoice_number(raw: str, rng: random.Random) -> str:
     """The same invoice number written differently: it must normalise to the same value.
 
-    Only separators, case and a leading `#` change. Digits stay as printed, so the result does not
-    depend on whether a normaliser strips separators or drops leading zeros first.
+    Case, the separator and a leading `#` change; digit runs stay as printed and stay apart.
     """
     parts = re.findall(r"[A-Za-z]+|\d+", raw)
-    variants = [
-        "-".join(parts).lower(),
-        " ".join(parts),
-        "#" + "".join(parts),
-        "/".join(p.upper() for p in parts),
-        "-".join(parts),
-        "".join(parts).lower(),
+    styles = [
+        ("-", str.lower, ""),
+        (" ", str, ""),
+        ("", str, "#"),
+        ("/", str.upper, ""),
+        ("-", str, ""),
+        ("", str.lower, ""),
     ]
-    variants = sorted({v for v in variants if v != raw})
-    out = rng.choice(variants)
+    variants = set()
+    for sep, case, lead in styles:
+        out = lead
+        for prev, part in zip([None, *parts], parts, strict=False):
+            if prev is not None:
+                # two digit runs need a separator or they would merge into one number
+                out += sep if sep or not (prev.isdigit() and part.isdigit()) else "-"
+            out += case(part)
+        variants.add(out)
+    out = rng.choice(sorted(variants - {raw}))
     assert normalise_invoice_number(out) == normalise_invoice_number(raw)
     return out
 
