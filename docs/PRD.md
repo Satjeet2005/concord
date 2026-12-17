@@ -736,7 +736,7 @@ The security model assumes every invoice is hostile: no text inside a document c
 | --- | --- |
 | `config:models` | Model entries with their free-tier limits (RPM, TPM, RPD, throttle %), a fallback chain per purpose (`classify`, `extract`, `agent`, `ask`), the embedding model and the daily-usage key pattern. Defaults: Flash-Lite for classify, extract, agent; Flash for ask; Workers AI `gpt-oss-20b` last. Seed file `apps/api/config/models.default.json`; schema in `packages/contracts` (decisions 0001, 0006) |
 | `config:policy` | The policy JSON from the Routing section |
-| `config:prices` | Billed price per model (0 on free tiers), an optional paid-equivalent reference price, and the INR exchange rate |
+| `config:prices` | Billed price per model (0 on free tiers), dated paid-equivalent reference prices in micro-USD (pick by call date), and the INR exchange rate (decision 0011) |
 | `config:prompts` | Active version per prompt name |
 | `prompt:{name}@{version}` | Prompt text |
 | `auth:token:{sha256}` | User id |

@@ -61,20 +61,79 @@ export function effectiveRpm(m: Pick<ModelEntry, 'rpm' | 'throttlePct'>): number
   return Math.max(1, Math.floor((m.rpm * m.throttlePct) / 100));
 }
 
+const MicroUsd = z.number().int().nonnegative();
+const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'expected YYYY-MM-DD');
+
+/** USD per 1M tokens, in micro-USD ($0.30 is 300_000). */
 const Rate = z.object({
-  inputPer1MTokMicroInr: z.number().int().nonnegative(),
-  outputPer1MTokMicroInr: z.number().int().nonnegative(),
+  inputPer1MTokMicroUsd: MicroUsd,
+  outputPer1MTokMicroUsd: MicroUsd,
 });
 
+/** A reference price with an inclusive effective window. A null bound is open-ended. */
+export const PriceEntry = Rate.extend({
+  validFrom: IsoDate.nullable(),
+  validTo: IsoDate.nullable(),
+});
+export type PriceEntry = z.infer<typeof PriceEntry>;
+
+/** True if `date` (YYYY-MM-DD, compared as text) falls inside the entry's window. */
+function covers(e: PriceEntry, date: string): boolean {
+  return (e.validFrom === null || e.validFrom <= date) && (e.validTo === null || date <= e.validTo);
+}
+
+/** The reference price in force on `date`, or undefined if none covers it. Pick by each call's date. */
+export function priceOn(
+  entries: readonly PriceEntry[] | null | undefined,
+  date: string,
+): PriceEntry | undefined {
+  return entries?.find((e) => covers(e, date));
+}
+
 /**
- * KV key `config:prices`. `billed` is what we actually pay (0 on free tiers).
- * `paidEquivalent` is a reference price so reports can show what a run would cost on a paid plan.
+ * KV key `config:prices`. `billed` is what we actually pay (0 on free tiers). `paidEquivalent` is a
+ * reference price, with effective dates, so reports can show what a run would cost on a paid plan.
+ * `source` records where the numbers came from; the page prints no last-updated date, so `readOn`
+ * is the date we read it. Standard tier only (no batch, flex or caching discounts).
  */
 export const PricesConfig = z.object({
   version: z.literal(1),
-  currency: z.literal('INR'),
-  /** Exchange rate used to convert reference USD prices; null until set. */
+  currency: z.literal('USD'),
+  /** Exchange rate for INR reports; null until set. */
   usdToInr: z.number().positive().nullable(),
-  models: z.record(z.string(), z.object({ billed: Rate, paidEquivalent: Rate.nullable() })),
+  source: z.object({ url: z.url(), readOn: IsoDate, tier: z.literal('standard') }),
+  models: z.record(
+    z.string(),
+    z
+      .object({ billed: Rate, paidEquivalent: z.array(PriceEntry).min(1).nullable() })
+      .superRefine((m, ctx) => {
+        const entries = m.paidEquivalent ?? [];
+        for (const [i, e] of entries.entries()) {
+          if (e.validFrom !== null && e.validTo !== null && e.validFrom > e.validTo) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['paidEquivalent', i],
+              message: 'validFrom is after validTo',
+            });
+          }
+        }
+        // Order by start (open start first); each window must end before the next one starts.
+        const sorted = [...entries].sort((a, b) =>
+          (a.validFrom ?? '').localeCompare(b.validFrom ?? ''),
+        );
+        for (let i = 1; i < sorted.length; i++) {
+          const prev = sorted[i - 1];
+          const next = sorted[i];
+          if (!prev || !next) continue;
+          if (prev.validTo === null || next.validFrom === null || prev.validTo >= next.validFrom) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['paidEquivalent'],
+              message: 'price windows overlap',
+            });
+          }
+        }
+      }),
+  ),
 });
 export type PricesConfig = z.infer<typeof PricesConfig>;
