@@ -1,0 +1,25 @@
+{
+  "counts": {
+    "dev": {
+      "grn_lines": 687,
+      "po_lines": 544
+    },
+    "test": {
+      "grn_lines": 382,
+      "po_lines": 334
+    }
+  },
+  "digests": {
+    "dev/contracts": "ec8a3af203e0502f844d74260535a9e83cc09ff1e8f5b2488652359d90cf3ee7",
+    "dev/labels": "60df38d2bac193ff4b2e63fe41594777191c4b91560cb2c3195910ec18c7643f",
+    "dev/manifest": "632bbf8a5336773e0d46eed9b4ba88e28592eb439b3b7a6a07959f6a68d9602a",
+    "dev/masters": "b1ec2ac82ddb76433b677808e27e7bf0f072b97ae4e92f84f341477945d526f5",
+    "dev/policy": "17b31993a1811d86233af314d9d833cc97b5b29ee59f504a079d97594c038609",
+    "test/contracts": "ec8a3af203e0502f844d74260535a9e83cc09ff1e8f5b2488652359d90cf3ee7",
+    "test/labels": "c82094e99c9c8f51d5ae0191642f2c236abe851d77d455b9b8488b9c8ec1170b",
+    "test/manifest": "6f7c43d56f1c33d21f14af4587928875c09187563320c524c145a0719b2b7643",
+    "test/masters": "13204fcc5193c92dd8e761714f135eebdb6a4aa0e816ebe03dd4c5601e81552e",
+    "test/policy": "17b31993a1811d86233af314d9d833cc97b5b29ee59f504a079d97594c038609"
+  },
+  "generator_version": "0.3.1"
+}

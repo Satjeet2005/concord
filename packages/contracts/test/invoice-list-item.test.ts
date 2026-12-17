@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { InvoiceListItem } from '../src';
+
+const row = {
+  id: 'inv_1',
+  docId: 'doc_1',
+  filename: 'c_0001__invoice_1.pdf',
+  invoiceNumber: null,
+  vendorName: null,
+  invoiceDate: null,
+  totalPaise: null,
+  status: 'received',
+  amountAtRiskPaise: 0,
+  exceptionCodes: [],
+  requiredRole: null,
+  updatedAt: 1,
+};
+
+describe('InvoiceListItem', () => {
+  it('accepts a freshly received invoice with every header field null', () => {
+    expect(InvoiceListItem.parse(row)).toEqual(row);
+  });
+  it('rejects a float total (money is integer paise) and an unknown status', () => {
+    expect(InvoiceListItem.safeParse({ ...row, totalPaise: 10.5 }).success).toBe(false);
+    expect(InvoiceListItem.safeParse({ ...row, status: 'done' }).success).toBe(false);
+  });
+  it('rejects a missing field rather than defaulting it', () => {
+    const { filename: _omit, ...rest } = row;
+    expect(InvoiceListItem.safeParse(rest).success).toBe(false);
+  });
+});

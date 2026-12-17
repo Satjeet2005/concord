@@ -70,13 +70,13 @@ for (let i = 0; i < pos.length; i += perRequest) {
 
 const res = await fetch(`${base}/v1/masters/counts`, { headers });
 const now = (await res.json()) as Counts;
-const lines = (rows: Array<{ lines: unknown[] }>) => rows.reduce((n, r) => n + r.lines.length, 0);
+// Line counts come from the manifest, not from the files being sent, so a stale split cannot agree with itself.
 const expected: Counts = {
   vendors: manifest.counts.vendors ?? -1,
   purchaseOrders: manifest.counts.purchase_orders ?? -1,
-  poLines: lines(pos),
+  poLines: manifest.counts.po_lines ?? -1,
   grns: manifest.counts.grns ?? -1,
-  grnLines: lines(grns),
+  grnLines: manifest.counts.grn_lines ?? -1,
 };
 console.log('manifest.json  ', JSON.stringify(expected));
 console.log('sent           ', JSON.stringify(sent));
