@@ -41,6 +41,11 @@ The Workflow, the Durable Object class, the Workers AI binding and the rate limi
 the deploy itself (T-27), not by a separate command. A staging `wrangler deploy --dry-run` (local, no
 account calls) validates the config: it must print all eight bindings with no warning except the `cf` CLI notice.
 
+Deployed 2026-12-17 (once, with the user's approval): `wrangler deploy --env staging` published
+`concord-api-staging` at https://concord-api-staging.satjeet2005.workers.dev. `GET /v1/health` returns 200
+`{"status":"ok"}`. Only that route exists. No remote D1 migrations have been run; T-08 will ask first.
+Wrangler warned that `workers_dev` and Preview URLs are on by default because `wrangler.jsonc` does not set them.
+
 ## 3. AI Gateway (dashboard only, free plan)
 
 1. Cloudflare dashboard, AI, AI Gateway, Create Gateway. Name it `concord-staging`; put that name in
