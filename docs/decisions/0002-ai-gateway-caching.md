@@ -22,3 +22,9 @@ AI Gateway (free plan) with caching **on**. Calls are tagged with batch id, invo
 - Cached calls distort latency, so latency is reported from uncached calls only (PRD).
 - Free plan keeps 100,000 stored logs per account (older gateways). Gateways created after 2026-09-24 use Workers Logs
   limits, which are flagged as unchecked (F11 in `docs/setup-cloudflare.md`).
+
+## Applied settings (2026-12-17, gateway `concord-staging`)
+
+- Logging on (100k logs, delete oldest), caching on (default TTL), authenticated gateway on.
+- Rate limiting, spend limits and gateway retries are **off**: `llm/call.ts` owns throttling and retries (decision 0006).
+- The Gemini key is a Worker secret (not BYOK in the gateway). Workers AI billing is set to Standard.

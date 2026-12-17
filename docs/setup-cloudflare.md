@@ -19,12 +19,13 @@ W whoami          # confirm the account and that it shows the Free plan
 
 ## 2. Create the staging resources
 
+Status 2026-12-17: D1, KV, Vectorize (with both metadata indexes), the AI Gateway and the four secrets are
+done on the user's side. **R2 was skipped** because it requires a card; PDFs and span JSON live in D1 as BLOBs
+(decision 0008), so there is no R2 command and no R2 binding.
+
 ```bash
 # D1 (copy the printed database_id into d1_databases[0].database_id under env.staging)
 W d1 create concord-staging-db
-
-# R2 (see flag F5 first: confirm R2 does not ask for a card)
-W r2 bucket create concord-staging-files
 
 # KV (copy the printed id into kv_namespaces[0].id under env.staging)
 W kv namespace create concord-staging-config
@@ -37,7 +38,8 @@ W vectorize create-metadata-index concord-staging-policy --property-name=vendorI
 ```
 
 The Workflow, the Durable Object class, the Workers AI binding and the rate limiter are created by
-the deploy itself (T-02/T-27), not by a separate command.
+the deploy itself (T-27), not by a separate command. A staging `wrangler deploy --dry-run` (local, no
+account calls) validates the config: it must print all eight bindings with no warning except the `cf` CLI notice.
 
 ## 3. AI Gateway (dashboard only, free plan)
 
@@ -46,8 +48,11 @@ the deploy itself (T-02/T-27), not by a separate command.
 2. Turn **Caching** on (so eval reruns of unchanged prompts cost no Gemini quota). Leave the TTL at
    the default for now; we tune it in T-17.
 3. Turn on **Authenticated Gateway** and create a gateway token (used as `AI_GATEWAY_TOKEN`).
-4. Add your Google AI Studio key as a provider key for Google AI Studio (BYOK), or keep it as a
-   Worker secret below. Tell me which you chose so I record it.
+4. The Gemini key is a Worker secret, not BYOK in the gateway (your choice, 2026-12-17).
+
+Applied settings (2026-12-17): logging on (100k logs, delete oldest), caching on (default TTL), authenticated
+gateway on. Rate limiting, spend limits and gateway retries are **off** because `llm/call.ts` owns throttling
+and retries (decision 0006). Workers AI billing is set to Standard.
 
 ## 4. Secrets (staging)
 
@@ -91,8 +96,7 @@ confirmed absence. Daily limits reset at 00:00 UTC unless noted.
 | Workers | 100,000 requests/day; **10 ms CPU per request**; 128 MB memory; **50 subrequests per request** (1,000 to Cloudflare services); 6 simultaneous outgoing connections | [limits](https://developers.cloudflare.com/workers/platform/limits/) |
 | Workflows | **10 ms compute per step**; step duration unlimited; step result 1 MiB; **1,024 steps per Workflow**; 100,000 executions/day (shared with Workers requests); 100 concurrent instances; 100 MB state per instance; completed-instance retention 3 days; subrequests 50 per instance | [limits](https://developers.cloudflare.com/workflows/reference/limits/) |
 | Durable Objects | **SQLite-backed only**; 100,000 requests/day; 13,000 GB-s/day; 5 million rows read/day; 100,000 rows written/day; 5 GB total | [limits](https://developers.cloudflare.com/durable-objects/platform/limits/), [pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) |
-| D1 | 10 databases; **500 MB per database**; 5 GB per account; **5 million rows read/day**; **100,000 rows written/day**; **50 queries per Worker invocation**; 7-day Time Travel | [limits](https://developers.cloudflare.com/d1/platform/limits/), [pricing](https://developers.cloudflare.com/d1/platform/pricing/) |
-| R2 | 10 GB-month storage; 1 million Class A and 10 million Class B requests/month; free egress; Standard storage only | [pricing](https://developers.cloudflare.com/r2/pricing/) |
+| D1 | 10 databases; **500 MB per database** and 5 GB per account (tables and indexes both count); **2,000,000 bytes per string, BLOB or row**; 100 KB per SQL statement; 100 bound parameters per query; 100 columns per table; **5 million rows read/day**; **100,000 rows written/day** (a row counts once whatever its size; an index adds one more written row); **50 queries per Worker invocation**; 50 MB max query result; 7-day Time Travel | [limits](https://developers.cloudflare.com/d1/platform/limits/), [pricing](https://developers.cloudflare.com/d1/platform/pricing/) |
 | KV | 100,000 reads/day; **1,000 writes/day**; 1,000 deletes/day; 1,000 lists/day; 1 write per second to the same key; 1 GB storage; 1,000 operations per invocation | [limits](https://developers.cloudflare.com/kv/platform/limits/), [pricing](https://developers.cloudflare.com/kv/platform/pricing/) |
 | Vectorize | 100 indexes; **5 million stored vector dimensions** (about 6,500 vectors at 768); 30 million queried dimensions/month; max 1,536 dimensions per vector | [limits](https://developers.cloudflare.com/vectorize/platform/limits/), [pricing](https://developers.cloudflare.com/vectorize/platform/pricing/) |
 | Workers AI | **10,000 Neurons/day**, then calls fail until reset; text generation 300 requests/minute for free-plan models; `bge-base-en-v1.5` costs 6,058 Neurons per million input tokens; ten large models need a paid billing method | [limits](https://developers.cloudflare.com/workers-ai/platform/limits/), [pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) |
@@ -107,16 +111,20 @@ needs a measurement or a check at the ticket named.
 | # | Flag | Why it matters | When we find out |
 | --- | --- | --- | --- |
 | F1 | **10 ms CPU per request and per Workflow step.** | unpdf parsing, span merging, grounding, Hungarian matching and parsing large model JSON all burn CPU. My understanding (not confirmed in the pages above) is that time spent waiting on a model call or D1 does not count as CPU. | T-16 (parse) and T-19 (match): measure CPU per step on the largest layout. If a step needs more, it needs Workers Paid. |
-| F2 | **50 subrequests per request or Workflow instance; 50 D1 queries per invocation.** | One invoice makes an extract call, maybe a repair call, up to 6 agent steps plus tool calls, plus D1, KV and R2 operations. The match step writes many rows. The pages do not say whether each Workflow step gets its own budget. | T-18. Mitigation: batch D1 writes, keep steps small. If budgets are per instance, a 50-invoice batch cannot fit, and we need Workers Paid or smaller batches. |
+| F2 | **50 subrequests per request or Workflow instance; 50 D1 queries per invocation.** | One invoice makes an extract call, maybe a repair call, up to 6 agent steps plus tool calls, plus D1 and KV operations. The match step writes many rows. The pages do not say whether each Workflow step gets its own budget. | T-18. Mitigation: batch D1 writes, keep steps small. If budgets are per instance, a 50-invoice batch cannot fit, and we need Workers Paid or smaller batches. |
 | F3 | **KV: 1,000 writes/day.** | The per-model daily usage counters, embedding cache entries and config writes all write to KV. About 170 model calls per test run plus first-time embeddings fits, but a heavy day will not. | T-17. Fallback: keep usage counters in D1 (100,000 writes/day) and leave KV for config and the embedding cache. I will ask before moving them. |
 | F4 | **Workflows: 1,024 steps per Workflow on Free.** | The PRD estimates about 350 steps for 50 invoices, but retries and per-PO steps add to it. | T-18. Batches of about 50 should fit. |
-| F5 | **R2: payment method not stated.** | The R2 pricing page lists free amounts but says nothing about a card. Cloudflare has asked for a payment method to enable R2 before. If it does, R2 breaks your no-card rule. | Now, at step 2. If R2 asks for a card, stop. The options are D1 BLOB storage (500 MB cap) or a smaller sample set; I will write up the trade-offs. |
+| F5 | ~~R2: payment method~~ **Resolved.** R2 required a card, so it is not used. | Files now live in D1 as BLOBs behind a `BlobStore` interface (decision 0008). | Done. Changing back to R2 later is a config change behind the interface. |
 | F6 | **Rate-limit binding on Free: not stated.** | Used on `/v1/batches/sample` and `/v1/ask`. | T-15. Fallback is a counter in a Durable Object. |
 | F7 | **Workers AI: 10,000 Neurons/day is shared.** | Embeddings and the gpt-oss-20b fallback draw from the same pool. A failed call after the limit is an error, not a slowdown. | T-17 and T-20. Embeddings are cached in KV by text hash so we never embed the same text twice. |
 | F8 | **D1: 5 million rows read/day, 500 MB per database.** | Metrics queries that scan tables, and running totals computed by summing earlier invoices, read many rows. | T-19 and T-23. Keep the indexes in the PRD. |
 | F9 | **Workers CPU limit on Durable Objects is unclear.** | The Durable Objects page says 30 seconds by default and defers to the Workers page, which says 10 ms on Free. | T-18. |
 | F10 | **Workers Logs and Logpush limits on Free: not checked.** | `observability` is enabled in `wrangler.jsonc`. | T-02. |
 | F11 | **AI Gateway logs for gateways created after 2026-09-24** use Workers Logs limits, which I did not read. | Your new gateway falls in this group. | T-02. |
+| F12 | **D1 row limit: 2,000,000 bytes per BLOB or row.** | A PDF or span JSON over this cannot be stored. We cap blobs at 1,900,000 bytes and reject a bigger upload with 413 `PAYLOAD_TOO_LARGE` naming both sizes. The PRD's 10 MB upload limit is now 1.9 MB. Hashing and copying a 1.9 MB file also spends CPU (F1). | T-05 (largest rendered invoice must fit), T-15. |
+| F13 | **D1 storage: 500 MB per database.** | Tables and indexes both count. Each eval run uploads its documents again (deduplication is per batch), so repeated runs fill the database. | T-05 measures the dataset size. Proposal, not yet built: delete the blobs of finished eval batches. |
+| F14 | **Binding a BLOB to a query.** | The pages do not say whether a bound BLOB counts toward the 100 KB statement limit (they cap bound parameters at 100), or what the largest value a Worker can read back is. | T-08: write and read a 1.9 MB blob locally, then once on staging. If it fails, the cap drops or blobs are split into chunk rows. |
+| F15 | **D1 rows written: 100,000/day.** | A blob insert is one row plus one per index. Batch inserts with `db.batch()` (F2). | T-15, T-18. |
 
 ## 8. Gemini free tier (outside Cloudflare)
 
