@@ -389,16 +389,16 @@ Fifteen exception codes, every one a pure function in `packages/core/rules/` tha
 | --- | --- | --- | --- |
 | `FIELD_UNVERIFIED` | A critical field failed grounding or has confidence under 0.80 | review | 0 (unknown) |
 | `GSTIN_INVALID` | Supplier or buyer GSTIN fails `^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$`, has an unknown state code, or fails the check digit | block | Total GST (input credit at risk) |
-| `VENDOR_MISMATCH` | Supplier GSTIN is not in the vendor master, or differs from the PO’s vendor | block | Invoice total |
-| `NO_PO` | PO number missing, or not found in the master | block | Invoice total |
-| `TAX_TYPE_MISMATCH` | Supplier state (GSTIN digits 1–2) equals place of supply but IGST > 0 or CGST/SGST = 0; or the states differ but CGST/SGST > 0 | block | Total GST |
-| `GST_RATE_INVALID` | A line rate is outside the set valid on the invoice date ({0, 5, 18, 40}% from 22 Sep 2025; {0, 5, 12, 18, 28}% before), or differs from the PO line’s rate | review | Tax difference at the PO rate |
+| `VENDOR_MISMATCH` | Supplier GSTIN is not in the vendor master, or (when the invoice has a PO) differs from the PO’s vendor | block | Invoice total |
+| `NO_PO` | PO number missing, or not found in the master. Matching is then skipped (see Suppression rules) | block | Invoice total |
+| `TAX_TYPE_MISMATCH` | Supplier state (GSTIN digits 1–2) equals place of supply but IGST > 0 or CGST/SGST = 0; or the states differ but CGST/SGST > 0. Only when the invoice carries tax above zero | block | Total GST |
+| `GST_RATE_INVALID` | A line rate is outside the set valid on the invoice date ({0, 5, 18, 40}% from 22 Sep 2025; {0, 5, 12, 18, 28}% before), or (when the invoice has a PO) differs from the PO line’s rate | review | Tax difference at the PO rate |
 | `TAX_MATH_ERROR` | Any check is off by more than ₹1: qty × price vs line taxable; sum of lines vs taxable total; taxable × rate vs tax; CGST vs SGST; taxable + taxes vs grand total | block | Absolute difference |
 | `UNMATCHED_LINE` | An invoice line has no PO line above the match floor | review | Line total incl. tax |
 | `PRICE_VARIANCE` | A matched line’s unit price differs from the PO price by more than ±2% | review | (invoice − PO price) × qty, plus tax |
 | `QTY_OVER_RECEIVED` | Billed-to-date + this line’s qty > accepted-to-date (received − rejected) | block | Excess qty × invoice price, plus tax |
 | `QTY_OVER_ORDERED` | Billed-to-date + this line’s qty > ordered qty | block | Excess qty × invoice price, plus tax |
-| `NO_RECEIPT` | A matched PO line has nothing received yet | review (routes to `on_hold`) | 0 |
+| `NO_RECEIPT` | A matched PO line has nothing received yet (suppresses `QTY_OVER_RECEIVED` on that line; `QTY_OVER_ORDERED` still runs) | review (routes to `on_hold`) | 0 |
 | `DUPLICATE_INVOICE` | Same vendor and same normalised number on an earlier non-rejected invoice; or same vendor, total within ±1%, dates within 30 days and line-set Jaccard ≥ 0.8 | block | Invoice total |
 | `BANK_CHANGED` | Invoice bank account hash differs from the vendor master | block, manager or above | Invoice total |
 | `AGENT_UNVERIFIED` | The exception agent failed number verification twice (see Exception agent) | review | Unchanged |
@@ -426,6 +426,9 @@ export function gstinCheckChar(first14: string): string {
 - `FIELD_UNVERIFIED` on a line’s quantity or price suppresses that line’s `PRICE_VARIANCE`, `QTY_OVER_RECEIVED` and `QTY_OVER_ORDERED`.
 - `QTY_OVER_RECEIVED` suppresses `QTY_OVER_ORDERED` on the same line.
 - `DUPLICATE_INVOICE` suppresses quantity codes on the duplicate (its lines were already billed).
+- `NO_PO` skips matching for that invoice: no `PRICE_VARIANCE`, `UNMATCHED_LINE`, `NO_RECEIPT`, `QTY_OVER_RECEIVED` or `QTY_OVER_ORDERED`, no PO-rate comparison for `GST_RATE_INVALID`, and not the “differs from the PO’s vendor” half of `VENDOR_MISMATCH`. The slab check, the arithmetic checks (`TAX_MATH_ERROR`), `GSTIN_INVALID`, `BANK_CHANGED`, `TAX_TYPE_MISMATCH` and the vendor-master half of `VENDOR_MISMATCH` still run.
+- `NO_RECEIPT` suppresses `QTY_OVER_RECEIVED` on the same line, because nothing accepted would make every billed unit an excess. `QTY_OVER_ORDERED` still runs; if it fires, the invoice routes to `exception`, not `on_hold`, since `on_hold` needs every code to be `NO_RECEIPT`.
+- `TAX_TYPE_MISMATCH` needs tax above zero on the invoice, so an all-0% invoice (CGST = SGST = 0) never fires it.
 
 **Invoice amount at risk** = min(invoice total, sum of its exceptions’ amounts). The queue sorts on this.
 
@@ -822,13 +825,13 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
   Done when every row of the normalisation table has positive and negative tests and the idempotence property passes.
 - [ ] T-11 GSTIN, tax type, rate validity and tax math rules
 
-  Done when each of those catalogue codes has firing and non-firing tests, including invoices dated either side of 22 Sep 2025.
+  Done when each of those catalogue codes has firing and non-firing tests, including invoices dated either side of 22 Sep 2025. Include the confirmed rules (decision 0012): `GST_RATE_INVALID` runs the slab check with no PO and skips the PO-rate comparison; `TAX_TYPE_MISMATCH` does not fire on an all-0% invoice; `VENDOR_MISMATCH` with no PO fires only for a supplier missing from the master.
 - [ ] T-12 Hungarian assignment, scoring and unit conversion
 
   Done when every property test in Line matching passes, including brute-force equality up to 6×6.
 - [ ] T-13 Receipts, running totals, duplicates, bank change and suppression
 
-  Done when the 20 golden invoices produce exactly their expected exceptions.
+  Done when the 20 golden invoices produce exactly their expected exceptions. Include firing and non-firing tests for the confirmed rules (decision 0012): `NO_PO` skips matching; `NO_RECEIPT` suppresses `QTY_OVER_RECEIVED` but not `QTY_OVER_ORDERED` (nothing received, billed above ordered gives `exception`, not `on_hold`).
 - [ ] T-14 Routing and required role
 
   Done when table-driven tests cover every status and every role outcome, including bank change and waived blocks.

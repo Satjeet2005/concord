@@ -4,10 +4,11 @@
 data alone: the PO, the GRNs, the vendor master and the invoice as printed. It never reads
 `plan.injections` or `invoice.expected`, so a label that disagrees points at a bug in one of them.
 
-Assumptions the PRD leaves open (decision 0012):
-- NO_PO skips PO matching: no price, quantity, receipt or unmatched-line checks, but the GST slab
-  check and the arithmetic checks still run.
-- NO_RECEIPT on a line skips that line's quantity checks.
+Rules confirmed in decision 0012:
+- NO_PO skips PO matching (no price, quantity, receipt or unmatched-line checks, no PO-rate
+  comparison, no "differs from the PO's vendor" half of VENDOR_MISMATCH). The GST slab check, the
+  arithmetic checks and the vendor-master half of VENDOR_MISMATCH still run.
+- NO_RECEIPT suppresses QTY_OVER_RECEIVED on that line; QTY_OVER_ORDERED still runs.
 - TAX_TYPE_MISMATCH needs tax above zero on the invoice.
 """
 
@@ -64,7 +65,7 @@ def _arithmetic_off(inv) -> bool:
     return abs(h["taxable_paise"] + taxes - h["total_paise"]) > 100
 
 
-def expected_exceptions(plan: CasePlan) -> dict[str, dict]:
+def expected_exceptions(plan: CasePlan, vendor_gstins: set[str]) -> dict[str, dict]:
     """doc_file -> {"exceptions": sorted [(code, subject)], "route": str}."""
     po, vendor = plan.po, plan.po.vendor
     po_lines = {x["line_no"]: x for x in po.lines}
@@ -85,9 +86,12 @@ def expected_exceptions(plan: CasePlan) -> dict[str, dict]:
         found: set[tuple[str, str]] = set()
         if not check_gstin(h["supplier_gstin"])[0]:
             found.add(("GSTIN_INVALID", "field:supplier_gstin"))
-        elif h["supplier_gstin"] != vendor["gstin"]:
-            found.add(("VENDOR_MISMATCH", "invoice"))
         has_po = h["po_number"] == po.po_number
+        if check_gstin(h["supplier_gstin"])[0] and (
+            h["supplier_gstin"] not in vendor_gstins
+            or (has_po and h["supplier_gstin"] != vendor["gstin"])
+        ):
+            found.add(("VENDOR_MISMATCH", "invoice"))
         if not has_po:
             found.add(("NO_PO", "invoice"))
         if h["bank_account"] != vendor["bank_account"]:
@@ -130,11 +134,13 @@ def expected_exceptions(plan: CasePlan) -> dict[str, dict]:
             if dup:
                 billed[n] += qty
                 continue
+            over_received = False
             if accepted[n] == 0:
                 found.add(("NO_RECEIPT", subject))
             elif billed[n] + qty > accepted[n]:
                 found.add(("QTY_OVER_RECEIVED", subject))
-            elif billed[n] + qty > pl["qty_milli"]:
+                over_received = True
+            if not over_received and billed[n] + qty > pl["qty_milli"]:
                 found.add(("QTY_OVER_ORDERED", subject))
             billed[n] += qty
         earlier.append(inv)
