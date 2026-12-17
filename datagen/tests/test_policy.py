@@ -32,6 +32,7 @@ def test_json_values_equal_the_prd_defaults():
         "qtyOverReceivedMilli": {"value": 0, "source": "AP-4.3"},
         "taxRoundingPaise": {"value": 100, "source": "AP-5.1"},
         "duplicateWindowDays": {"value": 30, "source": "AP-6.1"},
+        "receiptHoldDays": {"value": 15, "source": "AP-7.3"},
         "approvalMatrix": {
             "source": "AP-7.1",
             "tiers": [
@@ -54,7 +55,8 @@ def test_every_json_rule_source_is_a_clause_in_the_markdown():
     ids = {c[0] for c in clauses(MD)}
     assert _sources(POLICY) == {
         "AP-4.2",
-        "AP-4.3",
+        "AP-7.1",
+        "AP-7.3",
         "AP-5.1",
         "AP-6.1",
         "AP-7.1",
@@ -71,7 +73,9 @@ def test_clause_ids_are_unique_stable_and_ordered():
     nums = [tuple(int(x) for x in i[3:].split(".")) for i in ids]
     assert nums == sorted(nums)
     # Pinned: later tickets cite these ids, so they must never be renumbered.
-    assert {"AP-4.2", "AP-4.3", "AP-5.1", "AP-6.1", "AP-7.1", "AP-7.4", "AP-8.2"} <= set(ids)
+    assert {"AP-4.2", "AP-4.3", "AP-5.1", "AP-6.1", "AP-7.1", "AP-7.3", "AP-7.4", "AP-8.2"} <= set(
+        ids
+    )
 
 
 def test_each_clause_is_its_own_heading_with_text_and_a_section_heading_above_it():
@@ -101,7 +105,7 @@ def test_markdown_states_the_same_numbers_as_the_json():
     assert "30 days" in by_id["AP-6.1"]
     assert "₹1,00,000" in by_id["AP-7.1"] and "₹10,00,000" in by_id["AP-7.1"]
     assert "manager" in by_id["AP-8.2"].lower() and "call-back" in by_id["AP-8.2"]
-    assert "15 days" in by_id["AP-7.3"]
+    assert f"{POLICY['receiptHoldDays']['value']} days" in by_id["AP-7.3"]
     assert "no invoice is approved automatically" in by_id["AP-7.4"].lower()
 
 

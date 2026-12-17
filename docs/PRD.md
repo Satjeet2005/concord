@@ -487,6 +487,7 @@ Routing is a deterministic function of exceptions, amounts and the approval matr
   "qtyOverReceivedMilli": { "value": 0, "source": "AP-4.3" },
   "taxRoundingPaise": { "value": 100, "source": "AP-5.1" },
   "duplicateWindowDays": { "value": 30, "source": "AP-6.1" },
+  "receiptHoldDays": { "value": 15, "source": "AP-7.3" },
   "approvalMatrix": { "source": "AP-7.1", "tiers": [
     { "role": "clerk", "maxPaise": 10000000 },
     { "role": "manager", "maxPaise": 100000000 },
@@ -498,7 +499,7 @@ Routing is a deterministic function of exceptions, amounts and the approval matr
 
 **Indexing**
 
-1. Chunk each markdown file by heading, one numbered clause per chunk (for example “4.2 Price tolerance”), at most about 400 tokens.
+1. Chunk each markdown file by heading, one numbered clause per chunk (for example “4.2 Price tolerance”), at most 400 estimated tokens. Estimate conservatively at 3 characters per token. A clause over budget is split into row groups that each repeat the table header and keep the same `clauseId`; the chunk id gets a part suffix (`CT-3.2#1`, `CT-3.2#2`). A test fails if any chunk exceeds the budget (decision 0014).
 2. Metadata: `{ docType: 'policy' | 'contract', vendorId?, clauseId, title, validFrom?, validTo?, text }`.
 3. Embed with `@cf/baai/bge-base-en-v1.5` (768 dimensions) into a Vectorize index `concord-policy` with cosine metric.
 4. Create metadata indexes on `docType` and `vendorId` before inserting any vectors; filters only apply to vectors inserted after the index exists.

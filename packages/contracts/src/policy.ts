@@ -28,6 +28,8 @@ export const PolicyConfig = z.strictObject({
   qtyOverReceivedMilli: rule(z.number().int().nonnegative()),
   taxRoundingPaise: rule(z.number().int().nonnegative()),
   duplicateWindowDays: rule(z.number().int().positive()),
+  /** How long an invoice whose only exception is NO_RECEIPT waits for its goods receipt. */
+  receiptHoldDays: rule(z.number().int().positive()),
   approvalMatrix: z
     .strictObject({ source: ClauseId, tiers: z.array(Tier).min(1) })
     .superRefine((m, ctx) => {
@@ -60,6 +62,7 @@ export function policySources(p: PolicyConfig): string[] {
     p.qtyOverReceivedMilli.source,
     p.taxRoundingPaise.source,
     p.duplicateWindowDays.source,
+    p.receiptHoldDays.source,
     p.approvalMatrix.source,
     p.bankChangeMinRole.source,
     p.autoApproveBelowPaise.source,

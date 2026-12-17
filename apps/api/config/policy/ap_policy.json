@@ -16,6 +16,10 @@
     "value": 30,
     "source": "AP-6.1"
   },
+  "receiptHoldDays": {
+    "value": 15,
+    "source": "AP-7.3"
+  },
   "approvalMatrix": {
     "source": "AP-7.1",
     "tiers": [

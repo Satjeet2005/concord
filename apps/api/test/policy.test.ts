@@ -30,6 +30,7 @@ describe('policy config (T-07 integration)', () => {
     expect(p.qtyOverReceivedMilli.value).toBe(0);
     expect(p.taxRoundingPaise.value).toBe(100);
     expect(p.duplicateWindowDays.value).toBe(30);
+    expect(p.receiptHoldDays).toEqual({ value: 15, source: 'AP-7.3' });
     expect(p.approvalMatrix.tiers).toEqual([
       { role: 'clerk', maxPaise: 10_000_000 },
       { role: 'manager', maxPaise: 100_000_000 },
