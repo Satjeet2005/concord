@@ -88,6 +88,9 @@ At my request, you may run these git commands **without asking**:
 - Treat `.dev.vars` (Wrangler's local secrets file) the same way: never read it; use `.dev.vars.example`.
 - Never print, log or commit a secret. I set secrets myself with `wrangler secret put`; tell me which ones are needed and why.
 - Ask before any command that touches my Cloudflare account: `wrangler login`, `deploy`, `secret`, creating D1, R2, KV or Vectorize resources, or anything with `--remote`. Show me the exact command first. Local `wrangler dev` and `--local` migrations are fine.
+- Remote migrations: show me the SQL and wait for my OK *before* applying it. An additive-only migration (only `CREATE TABLE` / `CREATE INDEX`, nothing that drops, alters or rewrites data) against `concord-staging-db` is pre-approved once I have seen the SQL. Anything destructive, or any other database, needs my explicit OK. After a staging migration, report the result.
+- Staging deploys: standing approval to run `wrangler deploy --env staging` after a ticket is merged and green. Never deploy to production without asking. Report the deployed version id each time, check `/v1/health` is 200, and check that a protected route returns 401 without a token.
+- Importing masters into staging needs my `CI_TOKEN`; I run those commands myself. Never open `.env` or `.dev.vars`.
 
 ## AI_REVIEW.md
 
