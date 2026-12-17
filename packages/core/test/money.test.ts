@@ -22,8 +22,8 @@ describe('divRoundHalfUp', () => {
     expect(() => divRoundHalfUp(1, 2.5)).toThrow();
   });
 
-  it('matches exact BigInt arithmetic and never drifts more than half a unit', () => {
-    fc.assert(
+  it('matches exact BigInt arithmetic and never drifts more than half a unit', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 4_000_000_000_000 }),
         fc.integer({ min: 1, max: 1_000_000 }),

@@ -36,9 +36,9 @@ describe('pacificDate (the day Gemini quotas count in)', () => {
     expect(pacificDate(new Date('2026-12-17T12:00:00Z'))).toBe('2026-12-17');
   });
 
-  it('is always a valid YYYY-MM-DD and never goes backwards as time moves forward', () => {
+  it('is always a valid YYYY-MM-DD and never goes backwards as time moves forward', async () => {
     const t = (n: number) => Date.UTC(2020, 0, 1) + n * 60_000;
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 5_000_000 }),
         fc.integer({ min: 0, max: 3000 }),
