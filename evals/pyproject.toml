@@ -3,7 +3,7 @@ name = "evals"
 version = "0.0.0"
 description = "Concord eval runner: scores an API against generated labels and applies the CI gate"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["httpx"]
 
 [project.scripts]
 evals = "evals.cli:main"

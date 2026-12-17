@@ -114,3 +114,19 @@ Copy this block to the top of the list below.
 - what the code did: the first versions of the API and core tests used `node:fs`, `import.meta.url` and a default import of `fast-check`, none of which type-check in this project (no `@types/node`, ESM-only `fast-check`).
 - how it was caught: `tsc -b` inside `pnpm check` failed with TS1192, TS2591 and TS2339.
 - test added: no new test; the tests were rewritten to import JSON and `?raw` files and to use `import * as fc`, and `pnpm check` now stays green.
+
+### 2026-12-17 · T-08 · error envelope did not follow the PRD
+
+- status: draft
+- ticket: T-08
+- what the code did: the API returned a custom `{ error: { code, message } }` body with codes `VALIDATION_ERROR`, `CONFLICT` and `IMPORT_TOO_LARGE`. The PRD API section specifies RFC 9457 `application/problem+json` with `VALIDATION_FAILED`, `INVALID_STATE` and `PAYLOAD_TOO_LARGE`.
+- how it was caught: a read of the PRD API section against the shipped route code before starting T-09, not by a test.
+- test added: `apps/api/test/masters.test.ts` now asserts the content type, `status` and `code` for 400, 401, 409 and 413; `apps/api/src/problem.ts` is the single place that builds errors.
+
+### 2026-12-17 · T-09 · metric test expected the wrong false-approval number
+
+- status: draft
+- ticket: T-09
+- what the code did: my first runner and metrics tests asserted that an everything-`ready` stub scores a false approval rate equal to the share of problem invoices (problems ÷ all invoices). The Goals table defines the rate as problems routed `ready` ÷ invoices with a problem, which is 1.0 for that stub. The ticket text and the Goals definition disagree.
+- how it was caught: the new tests failed (`1.0 == 0.5`) when run.
+- test added: the metrics tests now pin the Goals definition (1.0) and a separate `false_approvals_per_invoice` that equals the problem share; the PRD conflict is raised with the user.

@@ -1,0 +1,140 @@
+"""Labels in, Goals metrics out. Pure functions: no network, no files except `load_labels`."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+# Gates from the PRD Goals table. `None` means the metric only reports.
+GATES: dict[str, tuple[str, float]] = {
+    "false_approval_rate": ("<=", 0.0),
+    "exception_recall": (">=", 0.95),
+    "min_recall_by_code": (">=", 0.85),
+    "exception_precision": (">=", 0.85),
+    "field_accuracy": (">=", 0.97),
+    "grounded_rate": (">=", 1.0),
+    "line_match_f1": (">=", 0.95),
+}
+
+
+@dataclass(frozen=True)
+class CaseLabel:
+    case_id: str
+    route: str
+    codes: frozenset[str]
+    fields: Mapping[str, Any] = field(default_factory=dict)
+    line_matches: frozenset[tuple[int, int]] = frozenset()
+    doc_file: str | None = None
+
+    @property
+    def key(self) -> str:
+        """Matches the upload name `{caseId}__{docFile}`; a case can hold several invoices."""
+        return self.case_id if self.doc_file is None else f"{self.case_id}__{self.doc_file}"
+
+    @property
+    def is_problem(self) -> bool:
+        return bool(self.codes)
+
+
+@dataclass(frozen=True)
+class InvoiceOutcome:
+    status: str
+    codes: frozenset[str] = frozenset()
+    fields: Mapping[str, Any] = field(default_factory=dict)
+    line_matches: frozenset[tuple[int, int]] = frozenset()
+    grounded: int = 0
+    cited: int = 0
+
+
+def load_labels(split_dir: Path) -> list[CaseLabel]:
+    """One `CaseLabel` per generated invoice (every case has one invoice today)."""
+    out: list[CaseLabel] = []
+    for path in sorted((split_dir / "labels").glob("*.json")):
+        data = json.loads(path.read_text())
+        for inv in data["invoices"]:
+            lines = inv.get("lines", [])
+            out.append(
+                CaseLabel(
+                    case_id=data["caseId"],
+                    doc_file=inv["docFile"],
+                    route=inv["expectedRoute"],
+                    codes=frozenset(e["code"] for e in inv["expectedExceptions"]),
+                    fields=inv.get("fields", {}),
+                    line_matches=frozenset(
+                        (ln["lineNo"], ln["poLineNo"]) for ln in lines if ln.get("poLineNo")
+                    ),
+                )
+            )
+    return out
+
+
+def _ratio(num: int | float, den: int | float) -> float | None:
+    return None if den == 0 else num / den
+
+
+def score(labels: Sequence[CaseLabel], results: Mapping[str, InvoiceOutcome]) -> dict[str, Any]:
+    """A case with no result counts as a miss, never a skip; see `missing_results`."""
+    missing = [lab.key for lab in labels if lab.key not in results]
+    empty = InvoiceOutcome(status="missing")
+    got = {lab.key: results.get(lab.key, empty) for lab in labels}
+
+    problems = [lab for lab in labels if lab.is_problem]
+    false_approvals = [lab.key for lab in problems if got[lab.key].status == "ready"]
+
+    labelled = sum(len(lab.codes) for lab in labels)
+    hit = sum(len(lab.codes & got[lab.key].codes) for lab in labels)
+    detected = sum(len(got[lab.key].codes) for lab in labels)
+
+    by_code: dict[str, list[int]] = {}
+    for lab in labels:
+        for code in lab.codes:
+            tally = by_code.setdefault(code, [0, 0])
+            tally[1] += 1
+            tally[0] += code in got[lab.key].codes
+    recall_by_code = {c: t[0] / t[1] for c, t in sorted(by_code.items())}
+
+    field_total = sum(len(lab.fields) for lab in labels)
+    field_ok = sum(
+        1 for lab in labels for k, v in lab.fields.items() if got[lab.key].fields.get(k) == v
+    )
+
+    tp = sum(len(lab.line_matches & got[lab.key].line_matches) for lab in labels)
+    predicted = sum(len(got[lab.key].line_matches) for lab in labels)
+    expected = sum(len(lab.line_matches) for lab in labels)
+    precision, recall = _ratio(tp, predicted), _ratio(tp, expected)
+    f1 = (
+        None if not expected else (0.0 if not tp else 2 * precision * recall / (precision + recall))
+    )  # type: ignore[operator]
+
+    ready = [got[lab.key] for lab in labels if got[lab.key].status == "ready"]
+    metrics: dict[str, Any] = {
+        "invoices": len(labels),
+        "problem_invoices": len(problems),
+        "missing_results": len(missing),
+        "false_approval_rate": _ratio(len(false_approvals), len(problems)),
+        "false_approval_cases": false_approvals,
+        "false_approvals_per_invoice": _ratio(len(false_approvals), len(labels)),
+        "exception_recall": _ratio(hit, labelled),
+        "exception_precision": _ratio(hit, detected) if detected else (0.0 if labelled else None),
+        "recall_by_code": recall_by_code,
+        "min_recall_by_code": min(recall_by_code.values()) if recall_by_code else None,
+        "route_accuracy": _ratio(
+            sum(got[lab.key].status == lab.route for lab in labels), len(labels)
+        ),
+        "field_accuracy": _ratio(field_ok, field_total),
+        "line_match_f1": f1,
+        "grounded_rate": _ratio(sum(r.grounded for r in ready), sum(r.cited for r in ready)),
+    }
+    metrics["gates"] = {
+        name: _passes(metrics[name], op, bound) for name, (op, bound) in GATES.items()
+    }
+    return metrics
+
+
+def _passes(value: float | None, op: str, bound: float) -> bool | None:
+    if value is None:
+        return None
+    return value <= bound if op == "<=" else value >= bound

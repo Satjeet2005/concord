@@ -119,7 +119,8 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 - `node scripts/check-text-layer.mjs datagen/out/dev`: the text-layer check on its own
 - `uv run python -m datagen.gstin_fixture --write`: regenerate the cross-language GSTIN fixture
 - `uv run python -m datagen.policy --write`: regenerate `apps/api/config/policy/` (policy markdown and JSON)
-- `uv run evals --split dev --base-url <url>`: run evals (flags `--rpm`, `--max-requests`, `--slice` parse; runner planned for T-09)
+- `uv run evals --split dev --stub`: score the built-in everything-`ready` stub and write `evals/reports/` (T-09)
+- `uv run evals --split dev --base-url <url>`: score a real API (needs `CONCORD_CI_TOKEN`; `--rpm` parses but is not applied until the pipeline makes model calls)
 - `pnpm export-corrections`: turn reviewer corrections into dev-split cases (planned)
 
 ## Repo map
@@ -152,3 +153,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0013 | 2026-12-17 | T-07 policy markdown and JSON from one source, AP-N.M clause ids, per-vendor contracts with dated rate cards | `docs/decisions/0013-t07-policy-and-contracts.md`            |
 | 0014 | 2026-12-17 | `receiptHoldDays` in the policy JSON; chunker budget 400 tokens at 3 chars per token, split by row groups | `docs/decisions/0014-receipt-hold-and-chunk-budget.md`       |
 | 0015 | 2026-12-17 | T-08 schema: 21 tables, usage counters and embedding cache in D1, micro-USD costs, deterministic ids, masters import | `docs/decisions/0015-t08-d1-schema.md`                       |
+| 0016 | 2026-12-17 | T-09 eval runner: polling not WebSocket, per-invoice keys, in-process stub, false-approval definition open | `docs/decisions/0016-t09-eval-runner-choices.md`            |

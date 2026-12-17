@@ -1,6 +1,9 @@
 """Entry point for `uv run evals ...`. Scoring starts at T-09; today this only parses and guards."""
 
 import argparse
+import json
+import os
+from pathlib import Path
 
 # 50% of Gemini 3.5 Flash-Lite's 500 requests/day (decision 0006).
 DEFAULT_MAX_REQUESTS = 250
@@ -11,7 +14,10 @@ DEFAULT_RPM = 12
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="evals", description="Run the Concord evals against an API.")
     p.add_argument("--split", choices=["dev", "test"], required=True)
-    p.add_argument("--base-url", required=True)
+    p.add_argument("--base-url", help="API to score. Omit with --stub.")
+    p.add_argument("--stub", action="store_true", help="Score the built-in everything-ready stub.")
+    p.add_argument("--data-dir", default="datagen/out", help="Where `uv run datagen` wrote splits.")
+    p.add_argument("--out-dir", default="evals/reports")
     p.add_argument("--ci", action="store_true", help="Required for --split test; only CI sets it.")
     p.add_argument(
         "--rpm", type=int, default=DEFAULT_RPM, help="Max model-driven requests per minute."
@@ -29,10 +35,39 @@ def build_parser() -> argparse.ArgumentParser:
 def validate(args: argparse.Namespace) -> None:
     if args.split == "test" and not args.ci:
         raise SystemExit("refusing --split test without --ci: only CI runs the test split")
+    if not args.stub and not args.base_url:
+        raise SystemExit("give --base-url, or --stub to score the built-in stub")
 
 
 def main(argv: list[str] | None = None) -> int:
+    from .runner import REQUESTS_PER_CASE, markdown, run
+    from .stub import serve_stub
+
     args = build_parser().parse_args(argv)
     validate(args)
-    print("evals: the runner arrives in T-09.")
-    return 0
+    split_dir = Path(args.data_dir) / args.split
+    token = os.environ.get("CONCORD_CI_TOKEN")
+
+    def go(url: str) -> dict:
+        return run(
+            split_dir,
+            base_url=url,
+            ci_token=token,
+            slice_n=args.slice,
+            max_requests=args.max_requests,
+            requests_per_case=0 if args.stub else REQUESTS_PER_CASE,
+            placeholder_pdfs=args.stub,
+        )
+
+    if args.stub:
+        with serve_stub() as url:
+            report = go(url)
+    else:
+        report = go(args.base_url)
+    out = Path(args.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    stem = f"{report['at']}_{report['sha']}"
+    (out / f"{stem}.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    (out / f"{stem}.md").write_text(markdown(report))
+    print(markdown(report))
+    return 0 if report["gates_passed"] else 1
