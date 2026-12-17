@@ -11,7 +11,8 @@
       "!evals/reports",
       "!pnpm-lock.yaml",
       "!uv.lock",
-      "!**/*.md"
+      "!**/*.md",
+      "!**/fixtures/*.json"
     ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },

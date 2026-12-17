@@ -1,0 +1,4644 @@
+{
+  "stateCodes": [
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07",
+    "08",
+    "09",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18",
+    "19",
+    "20",
+    "21",
+    "22",
+    "23",
+    "24",
+    "26",
+    "27",
+    "29",
+    "30",
+    "31",
+    "32",
+    "33",
+    "34",
+    "35",
+    "36",
+    "37",
+    "38",
+    "97",
+    "99"
+  ],
+  "gstins": [
+    {
+      "gstin": "29AABCN4821K1ZA",
+      "valid": true
+    },
+    {
+      "gstin": "27AAFCV9134M1ZQ",
+      "valid": true
+    },
+    {
+      "gstin": "07AACCS2207P1Z8",
+      "valid": true
+    },
+    {
+      "gstin": "27AAPFU0939F1ZV",
+      "valid": true
+    },
+    {
+      "gstin": "29AAGCB7383J1Z4",
+      "valid": true
+    },
+    {
+      "gstin": "18JMHIA2715B3ZT",
+      "valid": true
+    },
+    {
+      "gstin": "19SOZHY8642MZZE",
+      "valid": true
+    },
+    {
+      "gstin": "15XVBCR5806NFZY",
+      "valid": true
+    },
+    {
+      "gstin": "03LUFOW6359AEZ1",
+      "valid": true
+    },
+    {
+      "gstin": "32UNPQW4520JLZI",
+      "valid": true
+    },
+    {
+      "gstin": "21PEKTO7953PFZR",
+      "valid": true
+    },
+    {
+      "gstin": "15WDZSK4391NMZ9",
+      "valid": true
+    },
+    {
+      "gstin": "34TGBUE7463VAZP",
+      "valid": true
+    },
+    {
+      "gstin": "17IGVLD4947HUZ5",
+      "valid": true
+    },
+    {
+      "gstin": "08WNHFJ6112T1ZF",
+      "valid": true
+    },
+    {
+      "gstin": "06MUIAN9626ZRZ1",
+      "valid": true
+    },
+    {
+      "gstin": "30OJWKZ9560BMZ0",
+      "valid": true
+    },
+    {
+      "gstin": "32KSZWE5197BBZM",
+      "valid": true
+    },
+    {
+      "gstin": "10YIELY6403Z6ZU",
+      "valid": true
+    },
+    {
+      "gstin": "31BZMXQ8174O3Z0",
+      "valid": true
+    },
+    {
+      "gstin": "34GAGJQ3911NWZS",
+      "valid": true
+    },
+    {
+      "gstin": "15BEORC1232OJZW",
+      "valid": true
+    },
+    {
+      "gstin": "04LHXUE7906TFZF",
+      "valid": true
+    },
+    {
+      "gstin": "21OIFBP7119IJZ8",
+      "valid": true
+    },
+    {
+      "gstin": "18DOXDO3858F5ZO",
+      "valid": true
+    },
+    {
+      "gstin": "20ICGNF1370WHZU",
+      "valid": true
+    },
+    {
+      "gstin": "27BQLCN4567P4ZI",
+      "valid": true
+    },
+    {
+      "gstin": "26QAGTB8181TVZJ",
+      "valid": true
+    },
+    {
+      "gstin": "18QKPBC5992EXZA",
+      "valid": true
+    },
+    {
+      "gstin": "12ZLAGJ8886P9Z3",
+      "valid": true
+    },
+    {
+      "gstin": "11RLUKQ1725TCZU",
+      "valid": true
+    },
+    {
+      "gstin": "37DKPWH4265L4Z1",
+      "valid": true
+    },
+    {
+      "gstin": "11TJNOC3724R5ZH",
+      "valid": true
+    },
+    {
+      "gstin": "32YNYEM6612OKZQ",
+      "valid": true
+    },
+    {
+      "gstin": "17CNETX2816LSZI",
+      "valid": true
+    },
+    {
+      "gstin": "33ZUNEQ4290XDZZ",
+      "valid": true
+    },
+    {
+      "gstin": "35OOFNK3130NNZ2",
+      "valid": true
+    },
+    {
+      "gstin": "24FDKTY0042NQZ6",
+      "valid": true
+    },
+    {
+      "gstin": "17YEFPA4875Q3Z9",
+      "valid": true
+    },
+    {
+      "gstin": "09KKZAV8647Y8ZA",
+      "valid": true
+    },
+    {
+      "gstin": "04NNHJM8650ZMZ8",
+      "valid": true
+    },
+    {
+      "gstin": "21XYSKQ5998QWZU",
+      "valid": true
+    },
+    {
+      "gstin": "12DZHVM1210F9ZH",
+      "valid": true
+    },
+    {
+      "gstin": "97WJJFO3016FIZO",
+      "valid": true
+    },
+    {
+      "gstin": "23HNMBP9211S8ZO",
+      "valid": true
+    },
+    {
+      "gstin": "35QVFDB6882CMZF",
+      "valid": true
+    },
+    {
+      "gstin": "06URRZV5925ZSZ8",
+      "valid": true
+    },
+    {
+      "gstin": "36UUCEG3919UZZ5",
+      "valid": true
+    },
+    {
+      "gstin": "31SRWBX9495DAZX",
+      "valid": true
+    },
+    {
+      "gstin": "34LZNSW9748ITZ3",
+      "valid": true
+    },
+    {
+      "gstin": "27JILYX3259CKZN",
+      "valid": true
+    },
+    {
+      "gstin": "38NIZNF9553DVZK",
+      "valid": true
+    },
+    {
+      "gstin": "26PTUMZ8715I3ZB",
+      "valid": true
+    },
+    {
+      "gstin": "14SCWYF6453FPZS",
+      "valid": true
+    },
+    {
+      "gstin": "27PDXJO5854KVZM",
+      "valid": true
+    },
+    {
+      "gstin": "18ZUZXW4050MRZO",
+      "valid": true
+    },
+    {
+      "gstin": "19QFCDT5947TQZS",
+      "valid": true
+    },
+    {
+      "gstin": "19RXJSN9153GXZG",
+      "valid": true
+    },
+    {
+      "gstin": "35UTOMC1296GNZN",
+      "valid": true
+    },
+    {
+      "gstin": "18JBIDK3989OSZE",
+      "valid": true
+    },
+    {
+      "gstin": "32SKLHJ3053W4ZF",
+      "valid": true
+    },
+    {
+      "gstin": "05WMAUF3232K2ZL",
+      "valid": true
+    },
+    {
+      "gstin": "04PHECD4275VMZL",
+      "valid": true
+    },
+    {
+      "gstin": "14MUQFQ6347VKZ2",
+      "valid": true
+    },
+    {
+      "gstin": "19QRBCJ6073VAZX",
+      "valid": true
+    },
+    {
+      "gstin": "05HRETF3718YTZY",
+      "valid": true
+    },
+    {
+      "gstin": "36GYAXL6345XHZF",
+      "valid": true
+    },
+    {
+      "gstin": "08RZGLF6789ALZG",
+      "valid": true
+    },
+    {
+      "gstin": "33SDOCH6304GTZ9",
+      "valid": true
+    },
+    {
+      "gstin": "32KOCIU1619JVZ9",
+      "valid": true
+    },
+    {
+      "gstin": "02JVDBS7562U7Z3",
+      "valid": true
+    },
+    {
+      "gstin": "24ZBWQJ6299CUZN",
+      "valid": true
+    },
+    {
+      "gstin": "18JJKID5545WXZI",
+      "valid": true
+    },
+    {
+      "gstin": "19ZOJKW9052CQZE",
+      "valid": true
+    },
+    {
+      "gstin": "02RHPBG5680F2ZP",
+      "valid": true
+    },
+    {
+      "gstin": "14QLEWU7614N5ZO",
+      "valid": true
+    },
+    {
+      "gstin": "11UOTOZ4534O9ZD",
+      "valid": true
+    },
+    {
+      "gstin": "26XRAOZ0422RFZD",
+      "valid": true
+    },
+    {
+      "gstin": "21AELJY3240RUZG",
+      "valid": true
+    },
+    {
+      "gstin": "17QOOQI5414PEZJ",
+      "valid": true
+    },
+    {
+      "gstin": "03RRQCP3954VDZL",
+      "valid": true
+    },
+    {
+      "gstin": "10GQXZC9095LHZ2",
+      "valid": true
+    },
+    {
+      "gstin": "12FVHLH8599J4Z2",
+      "valid": true
+    },
+    {
+      "gstin": "21ITLMA3078JMZ7",
+      "valid": true
+    },
+    {
+      "gstin": "08KGDHD1236GXZ8",
+      "valid": true
+    },
+    {
+      "gstin": "33YRIHC3207FDZX",
+      "valid": true
+    },
+    {
+      "gstin": "20RQJIO6435M8ZB",
+      "valid": true
+    },
+    {
+      "gstin": "23IZSZG8545OTZ1",
+      "valid": true
+    },
+    {
+      "gstin": "97OBCPX1669IMZ0",
+      "valid": true
+    },
+    {
+      "gstin": "29GIVDH1985J4ZV",
+      "valid": true
+    },
+    {
+      "gstin": "11IRSXO7100A4ZJ",
+      "valid": true
+    },
+    {
+      "gstin": "14OXXMU5506N9Z4",
+      "valid": true
+    },
+    {
+      "gstin": "14MJECF8597W5ZE",
+      "valid": true
+    },
+    {
+      "gstin": "14OBTLG9215K8ZY",
+      "valid": true
+    },
+    {
+      "gstin": "20NQBJG3393IQZG",
+      "valid": true
+    },
+    {
+      "gstin": "01CORTF9512FPZ7",
+      "valid": true
+    },
+    {
+      "gstin": "14CSWUY4117GKZE",
+      "valid": true
+    },
+    {
+      "gstin": "11EBKNO7361MGZW",
+      "valid": true
+    },
+    {
+      "gstin": "15YKYRA2188MJZB",
+      "valid": true
+    },
+    {
+      "gstin": "08WXGVY6456XPZ9",
+      "valid": true
+    },
+    {
+      "gstin": "18WXTLE9408JEZ4",
+      "valid": true
+    },
+    {
+      "gstin": "22TVHIN6937BJZ3",
+      "valid": true
+    },
+    {
+      "gstin": "05LTHFC7472W5Z0",
+      "valid": true
+    },
+    {
+      "gstin": "09QNPHI2353ZCZI",
+      "valid": true
+    },
+    {
+      "gstin": "08KZXTD3613HDZD",
+      "valid": true
+    },
+    {
+      "gstin": "97CWSYS4351WPZO",
+      "valid": true
+    },
+    {
+      "gstin": "06ACWDX2003QGZ4",
+      "valid": true
+    },
+    {
+      "gstin": "31WFKUN3933H2ZM",
+      "valid": true
+    },
+    {
+      "gstin": "12QOVUP0686MJZ0",
+      "valid": true
+    },
+    {
+      "gstin": "11EPZHL6754LWZN",
+      "valid": true
+    },
+    {
+      "gstin": "26BWKOC7121S7ZY",
+      "valid": true
+    },
+    {
+      "gstin": "97CRNHK0454EGZO",
+      "valid": true
+    },
+    {
+      "gstin": "97WRMBE0467QDZW",
+      "valid": true
+    },
+    {
+      "gstin": "24HSEWT9014HNZG",
+      "valid": true
+    },
+    {
+      "gstin": "15XOBMH2196ZMZ1",
+      "valid": true
+    },
+    {
+      "gstin": "02SOBXR6249HAZS",
+      "valid": true
+    },
+    {
+      "gstin": "12DOTUI5916HWZL",
+      "valid": true
+    },
+    {
+      "gstin": "02XHRSM3575BQZY",
+      "valid": true
+    },
+    {
+      "gstin": "20JIKLU9745PSZL",
+      "valid": true
+    },
+    {
+      "gstin": "01MWLHZ1380UOZ4",
+      "valid": true
+    },
+    {
+      "gstin": "09ZTIDO9148MMZ7",
+      "valid": true
+    },
+    {
+      "gstin": "19KUUUD7934MNZK",
+      "valid": true
+    },
+    {
+      "gstin": "07BAYNK7765P8ZA",
+      "valid": true
+    },
+    {
+      "gstin": "05IJAGC2618RAZB",
+      "valid": true
+    },
+    {
+      "gstin": "26LRLBP8080WWZ2",
+      "valid": true
+    },
+    {
+      "gstin": "29YINVI3980TRZD",
+      "valid": true
+    },
+    {
+      "gstin": "08AFEOT0443JHZY",
+      "valid": true
+    },
+    {
+      "gstin": "15IXPOT5903CEZU",
+      "valid": true
+    },
+    {
+      "gstin": "09RGVCG3407BSZ2",
+      "valid": true
+    },
+    {
+      "gstin": "11PVDRM1814NZZA",
+      "valid": true
+    },
+    {
+      "gstin": "13LXRWM1844ERZ3",
+      "valid": true
+    },
+    {
+      "gstin": "18RXFZZ7234EBZS",
+      "valid": true
+    },
+    {
+      "gstin": "23PJOPP6542B8ZO",
+      "valid": true
+    },
+    {
+      "gstin": "31IZTES1892EVZL",
+      "valid": true
+    },
+    {
+      "gstin": "09MZYCB9232DQZT",
+      "valid": true
+    },
+    {
+      "gstin": "33EUZHY6913S8ZB",
+      "valid": true
+    },
+    {
+      "gstin": "16RUJKK8412CIZ6",
+      "valid": true
+    },
+    {
+      "gstin": "04XZSUR5418JQZ8",
+      "valid": true
+    },
+    {
+      "gstin": "15VTZRU0886FLZN",
+      "valid": true
+    },
+    {
+      "gstin": "34KLUHP8084DZZT",
+      "valid": true
+    },
+    {
+      "gstin": "18VIJXE3470ALZ3",
+      "valid": true
+    },
+    {
+      "gstin": "02OHPYB9323GOZ2",
+      "valid": true
+    },
+    {
+      "gstin": "04IKLIZ3863LEZ7",
+      "valid": true
+    },
+    {
+      "gstin": "19YUWPY1320LDZT",
+      "valid": true
+    },
+    {
+      "gstin": "19PFWTR4200CXZU",
+      "valid": true
+    },
+    {
+      "gstin": "99GPCAV5731J7ZQ",
+      "valid": true
+    },
+    {
+      "gstin": "29QKQXA8325ZTZ7",
+      "valid": true
+    },
+    {
+      "gstin": "19YXXCJ1397LNZX",
+      "valid": true
+    },
+    {
+      "gstin": "33UIOJL6577H1ZK",
+      "valid": true
+    },
+    {
+      "gstin": "02LCKHU6501AFZV",
+      "valid": true
+    },
+    {
+      "gstin": "09HFGIR7520N5ZX",
+      "valid": true
+    },
+    {
+      "gstin": "08ZUVGP3937UCZO",
+      "valid": true
+    },
+    {
+      "gstin": "16XQLWW2299GAZX",
+      "valid": true
+    },
+    {
+      "gstin": "22NDXZG7404TBZM",
+      "valid": true
+    },
+    {
+      "gstin": "37EJRPA1867H7ZP",
+      "valid": true
+    },
+    {
+      "gstin": "14MUYNR4006CCZ3",
+      "valid": true
+    },
+    {
+      "gstin": "13WCJJU7736B8Z3",
+      "valid": true
+    },
+    {
+      "gstin": "02UTEGT2944V1ZW",
+      "valid": true
+    },
+    {
+      "gstin": "08EUIXR0041OYZU",
+      "valid": true
+    },
+    {
+      "gstin": "31XQYVY1694KOZ8",
+      "valid": true
+    },
+    {
+      "gstin": "37JJGSL1058Y3ZS",
+      "valid": true
+    },
+    {
+      "gstin": "10LORQS5501A4ZY",
+      "valid": true
+    },
+    {
+      "gstin": "27UVOBL5830DTZY",
+      "valid": true
+    },
+    {
+      "gstin": "03UQUGT4193RCZC",
+      "valid": true
+    },
+    {
+      "gstin": "19ZGWFS8292PAZE",
+      "valid": true
+    },
+    {
+      "gstin": "21BLUKF4509RHZF",
+      "valid": true
+    },
+    {
+      "gstin": "23MKNHR1671IGZM",
+      "valid": true
+    },
+    {
+      "gstin": "21RYBVN8295E2ZL",
+      "valid": true
+    },
+    {
+      "gstin": "38UIBNR7208KGZ1",
+      "valid": true
+    },
+    {
+      "gstin": "11BFNVS3565DBZU",
+      "valid": true
+    },
+    {
+      "gstin": "20XEPZZ3230C6ZF",
+      "valid": true
+    },
+    {
+      "gstin": "07RGDCM0820NCZE",
+      "valid": true
+    },
+    {
+      "gstin": "13BEDRG0368YHZE",
+      "valid": true
+    },
+    {
+      "gstin": "38WZDSP2060KVZK",
+      "valid": true
+    },
+    {
+      "gstin": "99IFQML9452ZGZ1",
+      "valid": true
+    },
+    {
+      "gstin": "13TTAQF1743F6ZO",
+      "valid": true
+    },
+    {
+      "gstin": "30YYAUK1629S8Z6",
+      "valid": true
+    },
+    {
+      "gstin": "29CFQSW3173YSZR",
+      "valid": true
+    },
+    {
+      "gstin": "32EVCRS4941TFZA",
+      "valid": true
+    },
+    {
+      "gstin": "06WFEKB9912HSZK",
+      "valid": true
+    },
+    {
+      "gstin": "34FJULP1210XSZP",
+      "valid": true
+    },
+    {
+      "gstin": "35XAWFB4343IIZ1",
+      "valid": true
+    },
+    {
+      "gstin": "29LQKMX2220CIZ9",
+      "valid": true
+    },
+    {
+      "gstin": "14KNQOV6675JGZF",
+      "valid": true
+    },
+    {
+      "gstin": "32UWBZD7411TYZE",
+      "valid": true
+    },
+    {
+      "gstin": "07PBWSA0173BYZJ",
+      "valid": true
+    },
+    {
+      "gstin": "04PIZQX7099ZKZ2",
+      "valid": true
+    },
+    {
+      "gstin": "30IQIBH5385OPZE",
+      "valid": true
+    },
+    {
+      "gstin": "02IIDQB6833AQZ6",
+      "valid": true
+    },
+    {
+      "gstin": "05UUVKV7178IMZP",
+      "valid": true
+    },
+    {
+      "gstin": "18NOOEF1007WDZA",
+      "valid": true
+    },
+    {
+      "gstin": "06TNNDQ5229NLZX",
+      "valid": true
+    },
+    {
+      "gstin": "18RPNZJ0679LAZZ",
+      "valid": true
+    },
+    {
+      "gstin": "16QTUTL0370DKZI",
+      "valid": true
+    },
+    {
+      "gstin": "11FUOYJ7100MIZK",
+      "valid": true
+    },
+    {
+      "gstin": "22BLZZO6671GVZ3",
+      "valid": true
+    },
+    {
+      "gstin": "97FVBTJ2499Y1ZU",
+      "valid": true
+    },
+    {
+      "gstin": "19CYWGA7810I2ZG",
+      "valid": true
+    },
+    {
+      "gstin": "33VSZVS9066IQZ3",
+      "valid": true
+    },
+    {
+      "gstin": "10FXMAH0720WUZ5",
+      "valid": true
+    },
+    {
+      "gstin": "12PHZSC6663V2ZN",
+      "valid": true
+    },
+    {
+      "gstin": "11MMYRA5870TRZ2",
+      "valid": true
+    },
+    {
+      "gstin": "29GZXQI2690W8ZD",
+      "valid": true
+    },
+    {
+      "gstin": "37PNBBN5711BGZE",
+      "valid": true
+    },
+    {
+      "gstin": "33TFMRG3506K8ZQ",
+      "valid": true
+    },
+    {
+      "gstin": "35CZMDR3214EYZ6",
+      "valid": true
+    },
+    {
+      "gstin": "34DREFX9574MNZO",
+      "valid": true
+    },
+    {
+      "gstin": "11HCUPS0677MCZG",
+      "valid": true
+    },
+    {
+      "gstin": "97MKFPL4431ZTZX",
+      "valid": true
+    },
+    {
+      "gstin": "16BPGRA7359PAZ0",
+      "valid": true
+    },
+    {
+      "gstin": "06OAVHZ5523Q2ZK",
+      "valid": true
+    },
+    {
+      "gstin": "34GZUZH7050MYZ6",
+      "valid": true
+    },
+    {
+      "gstin": "18CUJWY1615GUZ4",
+      "valid": true
+    },
+    {
+      "gstin": "11LAWHL9026EBZJ",
+      "valid": true
+    },
+    {
+      "gstin": "15TEMAM5691JFZW",
+      "valid": true
+    },
+    {
+      "gstin": "21QLIHU4971OAZ7",
+      "valid": true
+    },
+    {
+      "gstin": "27ZFJLP8542UUZZ",
+      "valid": true
+    },
+    {
+      "gstin": "03XEHTD6048BRZK",
+      "valid": true
+    },
+    {
+      "gstin": "17GZATC2533SYZX",
+      "valid": true
+    },
+    {
+      "gstin": "23NYYCI2164ZPZW",
+      "valid": true
+    },
+    {
+      "gstin": "27PSIAC9947T5ZZ",
+      "valid": true
+    },
+    {
+      "gstin": "23DIPCP5298RBZH",
+      "valid": true
+    },
+    {
+      "gstin": "16ISMIG0125A5ZJ",
+      "valid": true
+    },
+    {
+      "gstin": "31BVOBL5148IAZX",
+      "valid": true
+    },
+    {
+      "gstin": "18ZCBCC5239EPZE",
+      "valid": true
+    },
+    {
+      "gstin": "11TJEEE6551SHZO",
+      "valid": true
+    },
+    {
+      "gstin": "05GNAED8798CPZV",
+      "valid": true
+    },
+    {
+      "gstin": "05IOCJE3407OMZN",
+      "valid": true
+    },
+    {
+      "gstin": "06IFEBM0169AVZQ",
+      "valid": true
+    },
+    {
+      "gstin": "04FRPIU8509Z9Z9",
+      "valid": true
+    },
+    {
+      "gstin": "36VWMUV4262ZMZJ",
+      "valid": true
+    },
+    {
+      "gstin": "36CTSIX5838XHZP",
+      "valid": true
+    },
+    {
+      "gstin": "08NNFQL0546B5ZW",
+      "valid": true
+    },
+    {
+      "gstin": "24FVYXU0017AAZV",
+      "valid": true
+    },
+    {
+      "gstin": "04NYPIT2798ZUZW",
+      "valid": true
+    },
+    {
+      "gstin": "04GRLGP8451QDZZ",
+      "valid": true
+    },
+    {
+      "gstin": "16DQPRL2445HYZK",
+      "valid": true
+    },
+    {
+      "gstin": "11GBCFO0162BEZN",
+      "valid": true
+    },
+    {
+      "gstin": "08UCSBV3341P1ZW",
+      "valid": true
+    },
+    {
+      "gstin": "24LMGVX9459YEZD",
+      "valid": true
+    },
+    {
+      "gstin": "18EWQNE7293PIZ0",
+      "valid": true
+    },
+    {
+      "gstin": "32QYBWE4490BLZO",
+      "valid": true
+    },
+    {
+      "gstin": "11SQZKM4131JXZJ",
+      "valid": true
+    },
+    {
+      "gstin": "29JSCKS0046OWZH",
+      "valid": true
+    },
+    {
+      "gstin": "27HPKFQ2788QPZG",
+      "valid": true
+    },
+    {
+      "gstin": "26ATBNV6759ZMZM",
+      "valid": true
+    },
+    {
+      "gstin": "06ICXTC2096SSZI",
+      "valid": true
+    },
+    {
+      "gstin": "08EDRKZ0752TYZI",
+      "valid": true
+    },
+    {
+      "gstin": "16OPRPH7362WHZT",
+      "valid": true
+    },
+    {
+      "gstin": "17WDTOD3423U9Z2",
+      "valid": true
+    },
+    {
+      "gstin": "03TLXNY7580BYZ6",
+      "valid": true
+    },
+    {
+      "gstin": "38EHHQR9613TAZR",
+      "valid": true
+    },
+    {
+      "gstin": "09XURYS2745FOZB",
+      "valid": true
+    },
+    {
+      "gstin": "97NVFVM7716SAZK",
+      "valid": true
+    },
+    {
+      "gstin": "15KHGFQ4017SZZ7",
+      "valid": true
+    },
+    {
+      "gstin": "26AQFVN8655BGZ0",
+      "valid": true
+    },
+    {
+      "gstin": "12YPGWV8147IYZK",
+      "valid": true
+    },
+    {
+      "gstin": "19LXAYJ4226O7Z8",
+      "valid": true
+    },
+    {
+      "gstin": "15YUSKC8258HUZ2",
+      "valid": true
+    },
+    {
+      "gstin": "99MMNXT2594ZVZF",
+      "valid": true
+    },
+    {
+      "gstin": "05GOCVQ2524YUZX",
+      "valid": true
+    },
+    {
+      "gstin": "34BKMCU6886S8Z7",
+      "valid": true
+    },
+    {
+      "gstin": "19OWNPV4288TGZ3",
+      "valid": true
+    },
+    {
+      "gstin": "05GMVDJ6125SMZ5",
+      "valid": true
+    },
+    {
+      "gstin": "32QLAXS0536QXZ5",
+      "valid": true
+    },
+    {
+      "gstin": "30JOIKG1619U7ZK",
+      "valid": true
+    },
+    {
+      "gstin": "22JEQCM0242JWZ9",
+      "valid": true
+    },
+    {
+      "gstin": "03WFWNU8748U3Z9",
+      "valid": true
+    },
+    {
+      "gstin": "18WHUEZ9364MSZ3",
+      "valid": true
+    },
+    {
+      "gstin": "20CSKIC1979SEZ8",
+      "valid": true
+    },
+    {
+      "gstin": "05OIDZG8978KEZG",
+      "valid": true
+    },
+    {
+      "gstin": "06OWAKU0806O9ZZ",
+      "valid": true
+    },
+    {
+      "gstin": "34VQZUG9603HVZQ",
+      "valid": true
+    },
+    {
+      "gstin": "13HMOCM9866GTZ9",
+      "valid": true
+    },
+    {
+      "gstin": "24TTMVE2701JMZJ",
+      "valid": true
+    },
+    {
+      "gstin": "37WJKYI1588WGZI",
+      "valid": true
+    },
+    {
+      "gstin": "37DCTKW2552R5ZG",
+      "valid": true
+    },
+    {
+      "gstin": "11HOGQO5257P2Z9",
+      "valid": true
+    },
+    {
+      "gstin": "11QBKNO8848HGZL",
+      "valid": true
+    },
+    {
+      "gstin": "99IXAPP6502WRZG",
+      "valid": true
+    },
+    {
+      "gstin": "37MFEMQ2789IPZ1",
+      "valid": true
+    },
+    {
+      "gstin": "26HKBMZ5678O1Z2",
+      "valid": true
+    },
+    {
+      "gstin": "04PSBUG1702R1Z8",
+      "valid": true
+    },
+    {
+      "gstin": "16WKQNA6923O7Z0",
+      "valid": true
+    },
+    {
+      "gstin": "13CULKH2218MNZA",
+      "valid": true
+    },
+    {
+      "gstin": "22NNBWV1264CYZS",
+      "valid": true
+    },
+    {
+      "gstin": "29POLVD4244DKZU",
+      "valid": true
+    },
+    {
+      "gstin": "06TISOU8138YHZN",
+      "valid": true
+    },
+    {
+      "gstin": "20YMQZV2873XQZU",
+      "valid": true
+    },
+    {
+      "gstin": "26HYRAC7516ZRZ5",
+      "valid": true
+    },
+    {
+      "gstin": "01HUAAU1995HKZP",
+      "valid": true
+    },
+    {
+      "gstin": "27LGQHZ0831H7ZX",
+      "valid": true
+    },
+    {
+      "gstin": "38UMYMR7455T8ZP",
+      "valid": true
+    },
+    {
+      "gstin": "32QPCNN6379BUZX",
+      "valid": true
+    },
+    {
+      "gstin": "23ZSBYB2914EYZH",
+      "valid": true
+    },
+    {
+      "gstin": "07UHCOC6517VBZ2",
+      "valid": true
+    },
+    {
+      "gstin": "02DYJPI9345TLZ1",
+      "valid": true
+    },
+    {
+      "gstin": "07QAUWW7787BWZ4",
+      "valid": true
+    },
+    {
+      "gstin": "23NVHEV9788FEZQ",
+      "valid": true
+    },
+    {
+      "gstin": "11AJZIN7037K5ZX",
+      "valid": true
+    },
+    {
+      "gstin": "37HFWUG7411JHZ3",
+      "valid": true
+    },
+    {
+      "gstin": "29ATMTK4991ROZK",
+      "valid": true
+    },
+    {
+      "gstin": "14RUHPK9943ILZ8",
+      "valid": true
+    },
+    {
+      "gstin": "13DNBAA9152VSZN",
+      "valid": true
+    },
+    {
+      "gstin": "99GNFWZ0369MAZ5",
+      "valid": true
+    },
+    {
+      "gstin": "36TGMDF4333BWZ4",
+      "valid": true
+    },
+    {
+      "gstin": "27PQHJF5363GUZY",
+      "valid": true
+    },
+    {
+      "gstin": "05STZZE6250T5ZK",
+      "valid": true
+    },
+    {
+      "gstin": "37JRIOP6102SEZK",
+      "valid": true
+    },
+    {
+      "gstin": "35NBLVB6206COZW",
+      "valid": true
+    },
+    {
+      "gstin": "16DFCQH5437UZZS",
+      "valid": true
+    },
+    {
+      "gstin": "21MVRMG8165DOZS",
+      "valid": true
+    },
+    {
+      "gstin": "20FDLWI6465KIZE",
+      "valid": true
+    },
+    {
+      "gstin": "35LVJQD4119CTZY",
+      "valid": true
+    },
+    {
+      "gstin": "30MUZJR6200QOZB",
+      "valid": true
+    },
+    {
+      "gstin": "03FCNVY7315UYZ5",
+      "valid": true
+    },
+    {
+      "gstin": "23DFHHD0359PCZH",
+      "valid": true
+    },
+    {
+      "gstin": "17PIXRO2591MQZ1",
+      "valid": true
+    },
+    {
+      "gstin": "14WTFBA8558YNZB",
+      "valid": true
+    },
+    {
+      "gstin": "38ZUIJT6380FQZ1",
+      "valid": true
+    },
+    {
+      "gstin": "12KNVBR3352GUZI",
+      "valid": true
+    },
+    {
+      "gstin": "31NJAOH7311TZZW",
+      "valid": true
+    },
+    {
+      "gstin": "37FQYJB2127OIZ1",
+      "valid": true
+    },
+    {
+      "gstin": "32WVYND6429N6ZB",
+      "valid": true
+    },
+    {
+      "gstin": "02IMTAR0144GFZE",
+      "valid": true
+    },
+    {
+      "gstin": "15NUGHS4633JIZ0",
+      "valid": true
+    },
+    {
+      "gstin": "12MTNRV9748IOZS",
+      "valid": true
+    },
+    {
+      "gstin": "17DMDXW6986EIZF",
+      "valid": true
+    },
+    {
+      "gstin": "24ZMSMQ7541RQZR",
+      "valid": true
+    },
+    {
+      "gstin": "07XRDXP0434HDZL",
+      "valid": true
+    },
+    {
+      "gstin": "13TMURX8406A8Z0",
+      "valid": true
+    },
+    {
+      "gstin": "34QEWSU1346ATZ1",
+      "valid": true
+    },
+    {
+      "gstin": "35CPNKD8504DXZG",
+      "valid": true
+    },
+    {
+      "gstin": "14XWVFE3859R7ZC",
+      "valid": true
+    },
+    {
+      "gstin": "05MJDYE2648YJZ8",
+      "valid": true
+    },
+    {
+      "gstin": "09IPXZZ4092HLZG",
+      "valid": true
+    },
+    {
+      "gstin": "11QPGXQ0501TYZ1",
+      "valid": true
+    },
+    {
+      "gstin": "38TIAJX7709CTZ3",
+      "valid": true
+    },
+    {
+      "gstin": "14HPBAV8947EFZV",
+      "valid": true
+    },
+    {
+      "gstin": "32UFZUD3838NEZO",
+      "valid": true
+    },
+    {
+      "gstin": "97VOJIP8932OTZU",
+      "valid": true
+    },
+    {
+      "gstin": "27UGJKM2081N1ZO",
+      "valid": true
+    },
+    {
+      "gstin": "31DZEXE2707JKZS",
+      "valid": true
+    },
+    {
+      "gstin": "36DKFFX3636SLZ4",
+      "valid": true
+    },
+    {
+      "gstin": "12NNZHN7847TGZA",
+      "valid": true
+    },
+    {
+      "gstin": "05VLIAL7206NZZ6",
+      "valid": true
+    },
+    {
+      "gstin": "10SPAUM7079GMZP",
+      "valid": true
+    },
+    {
+      "gstin": "01ZTLNA6306R9ZU",
+      "valid": true
+    },
+    {
+      "gstin": "08MFCOQ6637IIZC",
+      "valid": true
+    },
+    {
+      "gstin": "20LMMLF4155YDZZ",
+      "valid": true
+    },
+    {
+      "gstin": "01EJQMS0805CEZC",
+      "valid": true
+    },
+    {
+      "gstin": "04SKHJC7987HKZ8",
+      "valid": true
+    },
+    {
+      "gstin": "97OLQHP5570F9ZA",
+      "valid": true
+    },
+    {
+      "gstin": "05ZRSFF3697YZZB",
+      "valid": true
+    },
+    {
+      "gstin": "04LHRAB0527APZZ",
+      "valid": true
+    },
+    {
+      "gstin": "33QFRMR9546WIZ5",
+      "valid": true
+    },
+    {
+      "gstin": "97IRLJP4437PFZH",
+      "valid": true
+    },
+    {
+      "gstin": "07BGYGF6016YIZ8",
+      "valid": true
+    },
+    {
+      "gstin": "02SPNUJ4753R6ZE",
+      "valid": true
+    },
+    {
+      "gstin": "32TNGFS2613CRZU",
+      "valid": true
+    },
+    {
+      "gstin": "32MYIXH5570HKZ6",
+      "valid": true
+    },
+    {
+      "gstin": "35LVOOI6584J6ZJ",
+      "valid": true
+    },
+    {
+      "gstin": "27JVESA4796LXZV",
+      "valid": true
+    },
+    {
+      "gstin": "04YPSQC9915ZWZ2",
+      "valid": true
+    },
+    {
+      "gstin": "30XOJCV9695FNZU",
+      "valid": true
+    },
+    {
+      "gstin": "12CJNJP4055RMZA",
+      "valid": true
+    },
+    {
+      "gstin": "23QNCIL9364ZNZ7",
+      "valid": true
+    },
+    {
+      "gstin": "09PSTRS7368OUZX",
+      "valid": true
+    },
+    {
+      "gstin": "36FMJMD1282VCZ4",
+      "valid": true
+    },
+    {
+      "gstin": "01HPYUC9540G8Z5",
+      "valid": true
+    },
+    {
+      "gstin": "03XVGID5498EXZK",
+      "valid": true
+    },
+    {
+      "gstin": "07RAVMI6976I9ZB",
+      "valid": true
+    },
+    {
+      "gstin": "16UNOWS1836GGZC",
+      "valid": true
+    },
+    {
+      "gstin": "19BBOAJ6426N8ZL",
+      "valid": true
+    },
+    {
+      "gstin": "32NUMTS6140JSZ1",
+      "valid": true
+    },
+    {
+      "gstin": "17QAAQQ4699RIZP",
+      "valid": true
+    },
+    {
+      "gstin": "33AXVMW6651TZZ8",
+      "valid": true
+    },
+    {
+      "gstin": "35UQSPS6265WYZS",
+      "valid": true
+    },
+    {
+      "gstin": "10WURJN3909W2ZF",
+      "valid": true
+    },
+    {
+      "gstin": "24EMXGR8069Q1Z1",
+      "valid": true
+    },
+    {
+      "gstin": "09IKUHO6775BHZB",
+      "valid": true
+    },
+    {
+      "gstin": "26LJANG2535SAZJ",
+      "valid": true
+    },
+    {
+      "gstin": "33UWWCE5466MGZM",
+      "valid": true
+    },
+    {
+      "gstin": "14APNHE3803DXZ0",
+      "valid": true
+    },
+    {
+      "gstin": "18AOVIT9689KIZ8",
+      "valid": true
+    },
+    {
+      "gstin": "10CTSTZ2982XGZH",
+      "valid": true
+    },
+    {
+      "gstin": "08VIXFH0541DXZG",
+      "valid": true
+    },
+    {
+      "gstin": "32TAUPV0403T8ZB",
+      "valid": true
+    },
+    {
+      "gstin": "37RGDYR6896KFZ4",
+      "valid": true
+    },
+    {
+      "gstin": "01LXRJZ3260OGZD",
+      "valid": true
+    },
+    {
+      "gstin": "23BIVXO7071TPZY",
+      "valid": true
+    },
+    {
+      "gstin": "15LNWDW4433KSZU",
+      "valid": true
+    },
+    {
+      "gstin": "21LPYOO0831CEZH",
+      "valid": true
+    },
+    {
+      "gstin": "19GLMDD4736O1Z1",
+      "valid": true
+    },
+    {
+      "gstin": "07ZNPDF9354XGZ9",
+      "valid": true
+    },
+    {
+      "gstin": "13UQYHK1054PFZT",
+      "valid": true
+    },
+    {
+      "gstin": "24JISSA5823G8ZR",
+      "valid": true
+    },
+    {
+      "gstin": "17RDRAL4461I3ZG",
+      "valid": true
+    },
+    {
+      "gstin": "18RAYLX8177QQZY",
+      "valid": true
+    },
+    {
+      "gstin": "20HHPVL1909ASZN",
+      "valid": true
+    },
+    {
+      "gstin": "29LWBNH9890H9ZF",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "26VIKGB4158KDZ9",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "98IDLMU0364J8Z9",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "04ZCCIN6959DPZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "33ZELFW7261NEZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "05VVDGK5473NLZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "31ZFUUB2029GMZN",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "91KJQKS8779SYZJ",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "27CRDDA9445AR43",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "52GJYMY8549B9Z7",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "17ccscw5550ghz8",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "46LUHTA4387HLZN",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "991RUVA4698W7ZU",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "05 LPUVH3141V7ZB",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "29OSMEL7393XTZ6",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "357MEFF8443U1ZR",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "25DHHNG4387ECZF",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "29KMFGH1581MPZH",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "17HINQU8376JWZN",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "19BMIDF1762DYZ0Q",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "14miiib9871e4za",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "81ODAPM5017OTZG",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "11AWHRB6852MGZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "87HICHS7070X5ZF",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "28MNLPS7306VTZ3",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "53NSQDZ3321YQZ5",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "91IGMGK8544Q9ZH",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "36 QXPMN8621FPZ6",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "37PVMSA7012XEZWF",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "60TMSUJ7904UYZA",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "105DVOV2470ILZE",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "33MLMSN3641ALZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "16HTRFB3940CGZJ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "48BIQHK7123ZUZN",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "39DUREV8485GQZT",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "97PHJYS9521WDZK",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "15SROKM1926UHZO",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "01FUQRF0608TBZV0",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "57HEHCM6611SGZA",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "04WQTNK5942PZZL3",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "13HLPTN9967GUZ8",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "18JIOTW3581JMZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "02FTQOW9816KHZT",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "04IDITO7808K4MP",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "30QTJLJ7831FQZJ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "97MREZZ0523Z0Z9",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "00KLUUL2962C5Z6",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "12JVEVZ0767FTZ4",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "11KWWMB8142JQZLD",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "11LGEZS9666SBZZ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "17GQAIW2160O0ZZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "19AOFAB1890A8ZV",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "55QDHZQ4518ZHZT",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "20CRDHK9625TNZI",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "18XZOQS9268IOXY",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "09SJKTV1156WKZS",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "31NNFUS0355BX51",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "28PRUGD3602CWZN",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "15DSDIF3988LAZ1",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "01ughoy5654hnz2",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "31xejol7514nrzz",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "02 RQFWW4346BAZ0",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "37XSZYF8275V1ZM",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "03KOCCA0808YSOJ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "066VUAE9246YNZV",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "11ZIJAS3954FRZPG",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "83VUUIG0915XNZU",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "45YVQKL0531HHZV",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "12XXOFW8737WQZY",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "11FHAKG9170FAZE",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "07TKZXO3235ENZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "28QPWAK9002PEZZ",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "79KCFCL4874CFZV",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "220LBXA4900XTZ9",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "35UPFUN4221BTZ6",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "03DMUMV3669YNZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "07HSLQU1695L5ZL",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "10IQZFF3349IOZM",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "70NJPAC3978B2ZP",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "09RUEWR6123COZ9G",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "37IMDKU1007V6ZI",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "34UFWTU8592I6ZK",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "36 SOPMV7487D7ZM",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "34XFMAH0935A7ZX",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "12PNSKO2901MUZI",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "88NCPFL3939H2ZH",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "366FDCP1611LVZZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "04SPSRO1229T3ZGS",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "99KOFUI8297V9Z0",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "68LVAVI2226B4ZW",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "065SDPU4035S6ZW",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "29FXGOR1029YQZLV",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "89YRSEX9695ZDZF",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "11INRXL8208KHZU",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "34OXHVE7928TLZ5",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "07RPTJT7720DZZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "33WYLTE9798W0ZZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "35HUOSK4185XXZ5",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "191KFAN0783VRZU",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "42WNTIX9423QYZQ",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "89WJJBY9179S3ZZ",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "11DWFXD2616T5ZV2",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "27BNGUA9355UNZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "06IRGWC1269SOZ55",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "02LWLVS3008X5Z1J",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "29HNOLR5298MAZZ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "99yehxx1382t7zu",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "98QNPCZ5850RWZ8",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "32EVIIW1848DYZY",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "10AUAWA3166Y4ZG",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "35ZURXT2198HPZB",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "29CUYID3118R0Z9",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "04MOZKG1481C5Z8",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "17PWTUU1866WGZZ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "07CHJAN5811VMZ9",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "80IQXQF2504A6ZW",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "05OYBQF8564TLZH",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "15VNRYZ5524Z833",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "26HQZPT4827J4ZR",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "35NCQRT1025H7Z6",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "31CWAQO6885M5ZY",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "15WQDFJ9143VRZS",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "20TZTMJ9281SMZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "79YVPJB5653LNZA",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "18leskn5793ufzh",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "15OJKXD3947R8ZN",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "11LVVJA7446ZVZV",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "01ZFGXA3281GVZE",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "18 LSKHW7686EEZO",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "71DODJQ7976VCZE",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "72AKKBH6575KYZJ",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "78CIYEL0018R5ZE",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "44FERSW9032JYZQ",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "22TLMFG5219HCZF",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "81OSCXL7267XAZR",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "35SSDNO1132LPZA",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "99ODALJ9550Q8ZZ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "99YBXTB2922OGZ6",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "17DRZHZ0850DFZZ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "94CHTAM5232J6ZY",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "31VSPZG5418EDZG",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "21PNMVH4069H2Z0",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "07 GQQKO3900RHZS",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "23kwmrx0594mdz1",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "72ANDEL6565VYZK",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "03rfcit9094qxzm",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "16PYAPO1924V9M6",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "99XRIPB2166HTZK",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "99 LSTQB4400DPZS",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "26anhgq6453d5zb",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "38IFFVB4006M5ZI",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "06MHLCM7234HHZ6",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "02DUOKX3566XKZS",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "09UNPIH5722DBZJ8",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "17phrtg4107gpz4",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "33ICOWS9899AJZTY",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "80XNGNV7014DAZM",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "65HLGWE3387EIZD",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "10UPXUD3973TSZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "15QXMGA0496N8ZP",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "07HGIVO9533MKZL",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "02VROYC9590P1Z4",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "04MPVQE7180YBZB",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "37NEQPC5427S4Z",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "02JHQSB4327B8Z",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "98WTKCP3544GGZG",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "01ZNNJF5312KQZH",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "36hornk4723qkzj",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "97VTNVW7012VKZI",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "32PZHOK9466HMZ3",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "16FEAYR9882DGX5",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "02CBDWE5755QXO5",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "21VXSCX5741TJZW",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "06TPWEX9239DSZS",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "91KRGCV0340LWZB",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "33YRUEV6232FZZ0",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "05RWMBO2290K8Z0",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "13PBNCM8894IOZ9",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "17LLQEB1147F2ZG",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "26EKIEP9517U7Z0",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "33KTTSA9089H0ZL",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "15XRAXQ2725W0ZM",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "99IWMJY1199Q9ZM",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "16IRJSO9118WPZL",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "067MONC7681HIZR",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "32OBTDN4804HPZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "02AERSI2049FGM6",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "26MTRVV5668KPZS",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "52DAREN3646V2ZB",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "24WNARU4929KTC5",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "99TLKNN6057K4Z",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "97RFWYV4705R0ZW",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "316JMKF4893W4ZQ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "27RDGKO9031FMZ8",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "62MROFQ0575QNZL",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "97 IJPEI6346D9Z2",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "36ODUZI5825O0ZS",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "92DKCHF2091WZZ6",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "30JZVCO7716COZR",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "20 VQPKU2825TGZB",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "75HLRGL4792LRZL",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "68TBTKU0412CXZK",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "23YUVSY6056A6IA",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "29IMERV1824M1ZY",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "11NEUGQ0299MWZ53",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "50EBFIT9165AGZO",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "00VHSOY2303XEZ4",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "38BFWIQ6318CWZW",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "22TNXCB5557VKZOG",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "31 RQHNA0257MBZJ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "93BCVJQ4296VZZC",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "120MTQP2028M2Z2",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "62CHOKK5147JGZU",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "166QELM0037S5ZD",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "02YVMQS3089LLZ9",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "89ONVPL6492Y7ZU",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "26fvgyz8457d9z5",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "06fmypn6575o3zl",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "23NKUEW5948GZZA",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "18LSVAF6854RIZK",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "38TXGJP5906ELZKR",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "37dsdqh9260g8zb",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "19qjret4668apz6",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "08wmoqj2397o7zc",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "13yuwla7538bizt",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "90PEBWO1448B6ZX",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "16QJNNX0205WQZ1",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "20UKSNE5197K4Z1",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "08EHUPU6200M4ZZ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "91QYVEQ4722W1ZK",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "15DUXRI5926G1E0",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "50XAWRV7983B5ZQ",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "30 TSYSZ7912CZZO",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "20TFDGL7557OJZMM",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "40NRLHQ2886EYZB",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "19PKOWK2384A0ZG",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "26gxkbe9416awzi",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "03BZMSF1177ELZ6",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "19TMBHB6852YJZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "97 IPQVF6137E3Z0",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "54VCHOU1056HOZB",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "34PSLCG9736HBZF",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "32YKPND8542FOZD",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "09QPDJG3983WRZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "16zysoj6345fhz1",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "23CQLOK1641UTZ5",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "13FDKDN3726GCYX",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "40CLFOC7159JJZL",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "171IFGN4748WQZM",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "32OPAJV6358X7ZU",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "17 PEWQD4994NVZ6",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "97RNBTB0208LVZB",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "33OTORT1973DXZW",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "35fvkac0854gbz9",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "17FWDJZ1721I0ZF",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "22 UCHKQ5517DEZ9",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "017WGRB5122T5Z9",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "06emxfh0467f7z6",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "368WXJA1915J6ZY",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "97WJIAR1592M1ZF",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "04NJGBA7499RAZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "32UHLRN9627KFZL",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "093TNDB9376A7Z1",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "97SXWAY3549EQ43",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "02 JGBRJ9544M3ZU",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "334WZNC5564B5ZW",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "11QRZZB3038R5Z89",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "06JJDNH0652FBZW",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "70PGWOD9292T3ZP",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "377BXLC5081IWZI",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "38ISJPY1154P9ZZ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "55MFAGO3693KQZO",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "16USZRE6062WZZM",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "84XNIDZ6698DOZO",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "36CCBYL2588Y7ZC",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "12 WUYXY7443EYZ1",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "33XOUGT2563VUZQQ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "34ILJUN0818D5ZJ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "17SBCLO6706SWZ1",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "63CERIJ2111S4ZM",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "02fltnl5000zzze",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "67CLZHT0227U6ZH",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "67IECQO7596X4ZW",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "21CEDVQ4133YWZ4",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "06QWJUK2119IJZEL",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "84AFNOC9026V3ZJ",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "17nppcp0203tbzf",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "11 UDYLC9357T2Z6",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "32VYARO1738M1ZG",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "27RSCYX0551XEZU",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "36MWPLI4727N6UM",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "27VQCRB9593YUZ7",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "26UAPXI9702WVZ2",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "11LFGLE4712DXZCM",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "11ARCNS1036XOZS",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "80UIRUS9438SUZI",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "29MKDEP6411K4ZK",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "99OETYO2104I0ZX",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "21OMEXJ8023GMZY",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "27CLNMN6490YOZC",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "14 LIVNX7251GEZ2",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "32POHIZ9731LXZBI",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "11LJPZG7657WFZ0",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "81CUDME3770BGZ0",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "26DSLCO8356EQZQ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "45XVIQB5061OTZ9",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "90WVJGJ6352K4Z3",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "58UFXRS6894HYZV",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "032BFKW4140CTZ5",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "124BKHU5913J3ZC",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "09JAPPW5831XGZI",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "05ATYWY8140ITZU",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "14QSAVV8050C1ZG",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "72XKBPM6212BSZ4",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "38OEFGI0261XZZN",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "49NUHAY5636TWZ0",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "11LPLAQ4933SFZ1",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "19LGMBG1203N7Z",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "46DYFKP4125YTZ4",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "33BHJQP9738W7ZT",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "19OUAIH1044MNZ4",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "11NUHVB6260NJZV",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "22TKFIW6349TFZX",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "21OJFDK0510E0ZU",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "10VEWHG7937L7YP",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "05zqbqt4657naza",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "38VNEUU5175M1ZZ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "23QOHOB0796XVZY",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "07AQHQM8529M0Z6",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "37YFAHF3075BTZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "21 GKHBG9509ELZK",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "12ipmgo2600q6zw",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "23OMTZY6873EHZ8",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "00KGZXF3205RNZH",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "22YHEWX9949DEZB",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "26GIWMD3908B2Z",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "08 UJISM6042WAZA",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "38MKGHK5219ALZY",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "22QLNCV8164LRZT",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "10FHZQI6338U3ZK",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "27WFWBU7922X0Z4",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "09xuiky7828u7zi",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "05PSECL6540SIZY",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "14DNTQE3098L2ZBO",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "22SWQWR1264CWZD",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "33UFDDZ1477DHZE",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "73RMMKZ7808J6ZY",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "97KHWIO5862I0ZF",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "04KLYAU6470SHZ1",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "63DGDVV1713T3Z5",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "30ZKPLG7897W0Z3",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "34KQGHQ7543Y8Z",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "223QNDV3009NWZL",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "32GEONH3525TPZW",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "51FTVJR1212BKZH",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "27MEPLT2565T8ZH",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "35JAGDR7479BIZI",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "71NGUNT4197KZZE",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "31SFTRO0488L9ZX",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "04TSCPW6409P8ZGH",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "75BNPIY4740WGZN",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "19 JLRSU7868ROZ9",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "83INPUV3361FSZO",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "05YFPYG9658D5ZZ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "88EGTBW0567ZJZ6",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "93OUUWB9291OHZ2",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "33ZKDLP5320I8ZW",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "038IGPE5041RDZG",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "49DQNNC2974QHZV",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "35CYGKT7411TDZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "22ETIUW9849GCZ1",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "14JMLQC9037H0ZO",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "07RVIPK1781NCZK",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "44RWSWC4698NQZX",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "30HQLTL3682W2ZC",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "18XDFHM7938CYZQ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "32WYEXW7097TMZW",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "03ZJFVH9992ECKR",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "10LNYHW5243ICZM",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "35IWGHU2084YYZI",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "74JHETK3878ZDZ7",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "381JYGG1245MNZG",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "57NKFWS5419VYZL",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "16CNGWR6524YEZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "33ZRFFW8095UTZK7",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "10OWLLL9102MBZY",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "14SIDUI6974E0ZN",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "03ZTIQY1429ZMZJ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "20QKSTJ5540JB25",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "85DQVNT8249Z1ZP",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "03AMECE9386XFZA",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "17PZDNE0452F7Z",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "88YWXEI5279U2Z7",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "80JQBUW1310CSZZ",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "26MIDKZ7603SRZA",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "12GIZZV8542ZNZ5X",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "56IEBVM6623PFZC",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "22PDWWL7349Y714",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "08VJLRA8390ZFZN",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "16LVRCC4209IPZCU",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "16YXTHA4287OKZ2",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "33TNCXB1168EJZ7",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "79UYPJV9302CSZT",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "38VVXYN3964UVZU",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "28OGFKE8377U7Z7",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "13AJYVZ4736UDZF",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "85RDUTV6840NRZU",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "24GQTFE7743K7ZK",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "278NZUS2718WIZ4",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "07HHZLC3413ZUZX",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "36NIHLF7986GIZK",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "08QNSCA0994R0Z1",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "12BSNWD9927GPZ7",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "20BXAZH3362A3ZS",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "04VPHEN2736PYZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "156OTNX6516JKZJ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "38DMNCO3364YDZ9",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "33TLQUG9609B8Z60",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "02DOLEO0461X4ZV",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "33 TLFRJ5114BTZF",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "97oizor5607hizj",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "10CBZXN9564HGZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "27CVBJW1010DIZV",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "47RANDS4040XCZ7",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "15eenyt5182h8z8",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "36UOPOW7597SKZS",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "331PTVV7384RHZ4",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "01KQRCP5282LT60",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "99GGAKU2709GCZXL",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "99GNAZY8774Y0Z8",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "14JTUDG9677JNZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "09ODGZK4256LCZ8",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "13RHKJV5162IFZW",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "60MYCIU0269PYZW",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "98PGETM6499GEZB",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "11NZQTZ9803I0Z5",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "22ELMDJ5499GMZM",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "35LHHNZ1199TUZP",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "12YHIDG1834KYZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "01XTOZY1431NJZ1",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "12gjjmv7247rqzm",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "24gvftr7405rfz6",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "11QYUNC2174GEZ9",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "20NUXAQ4714C6Z9",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "74OQRGL4499QRZW",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "78MLBUA9331YKZI",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "10 DZUUK4744AKZQ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "43BRNIK1445NCZI",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "29NZSHA2984R0ZE",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "28MHOXP9802VKZZ",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "29VPYCO5597ENZY",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "27JOSUD3184FDZF",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "09KTSYM2603PYZI",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "50FJQMO3675YAZJ",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "12MQZPG0667QYZF",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "60IRHRF8864RGZA",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "09 VVPWB4776P3ZN",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "31JQEGJ9920XSZT",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "38TUVHX0373Q1ZQ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "07 ACSDJ1693KLZ5",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "997UKYE6608O2ZN",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "09TUYAC5070PBZ5",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "33KTOBK3841N0ZL",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "10MWSTP4687J2Z1",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "34PFSXW6617GVZJ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "00HGQXT2703XHZ4",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "22BZQFN7477PBZF",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "20NYOVA8109T6Z7Y",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "38OKZXI0048FCOR",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "82UGOAZ0365FOZO",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "04VKIHA2255V9ZD",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "99NJTZP5264JZZF",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "50NWRDT7428Q1ZS",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "99DEVIA5227PWZR",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "11CWSRE4026WBZU",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "08PLYIR7102RSZB",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "05jrwmz5658qjzn",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "39QPLNF0663SSZL",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "33DQAJI6042X2ZL",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "12ivdwc6328rkzb",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "15UBURT9118GXZL",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "061XFFY2777CTZN",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "33FZEZQ3223IMZ0",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "56MUSAJ9575YXZP",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "24HQZNV1370DJ7W",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "46NYOMK4119JKZM",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "32EWJSM1499ATZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "388UWWM3318TLZ4",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "08KJLCS7809NWZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "29BPSIM6874IEZ8",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "33WVERF8314W3Z",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "15ZVGHV4500EWZS",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "11UDADM0594HWZM",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "25HNJRL2111ZCZT",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "26QZCXO7929Y1ZI",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "11 CMOXX5737J1ZZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "97WFHVM5969RAZX9",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "35LXSJJ1246D1ZW",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "82VNUXB6909QTZG",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "08RROLL7994S4ZA",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "18vimlv4959cqzm",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "17ZONSW7350X0ZF",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "13wvubg1965x7zh",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "33 JJMBN5397XRZN",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "48KLLCS1581XQZK",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "01LKFRD3442T8ZQ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "10kosga3612f3zs",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "18BHPYZ8341AS2M",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "70MNOAN5007B3ZK",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "19zdpol1463ffzc",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "274LMSB0624JAZD",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "64TCIMN9236D7Z2",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "12AHKOS6601HQZB",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "14WLBJM5259CNZJH",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "319SVGF9447EIZ3",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "19XILLM2821LWZ8",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "16FUXIL2290FES5",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "36BPYBC2740KQZG",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "26IVXUE8821R1Z5",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "99GNGJA8337TLZ3",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "23ZGEBG0589FFFF",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "18FWRPM2029WJZL",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "06RZEYP5346FVZ4",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "01ZGHND5159Q5Z3",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "12DMVTT5059IEAR",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "91AAPUL3552QKZ5",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "09HWDPT5716F0ZW",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "24VJDDY8976UEZA",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "10TDLLR4615H8ZE",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "36HUITS6418OOZH",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "97XFEVC0038ICZD",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "14IEGUS7718XGZO",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "187PSMO2223VHZ4",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "69APWBQ5029W5ZG",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "58UPQXW4460QIZI",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "33OHMEC4901EAZU",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "91OJGJC6456MAZX",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "24WTZUK3193SCPB",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "22GODNS6136U6ZD",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "06LAJXB4922CNZO",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "11DIAYB8269B8Z",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "99VLUQW9644WGZ3",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "10NKTSQ6674KQ29",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "48YXCBV2988DHZZ",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "46NKXPP3039WWZW",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "172AANV9347IAZZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "05ATVNK1682K0ZE",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "14SKILG3926QPZI",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "66YEHUL3471CKZ4",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "17GLJKH0799MZZE",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "02jebgo3669kxzs",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "38HFXQN7188JTZ",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "10VGYGP9538WLZG",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "74RGHTM9368DUZM",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "996UDPZ9766E4Z9",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "01MQXXT6887VDC0",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "08HQIKX8993JVZVS",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "18AQSCO6667GZZTM",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "97NCEEY0255C5Z",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "85EQIHR2480GKZN",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "01DREXQ9952HHZ1",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "06BDEZQ7122R7ZM",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "22YQPSL3669O8ZQ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "57ABHUW5982J6ZP",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "20 VBKYV6820EGZA",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "24dybln4055u8zs",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "33JMJOK4694LPZM",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "89OBQBP4540QKZY",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "10TXUKJ1116KP9P",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "24 FCZCD9217OUZO",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "38ZYXVP8552XLZG",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "15EVRFX3405M9ZV",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "11AGORI9638PGZD",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "24PPCMS4871ZWZKT",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "21OVTYS7293N8ZT",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "23ROQES7597WRZNR",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "362HPDP3031VIZ4",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "23BSOJI0983LEZA",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "37TYRFP6675FCZN",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "16NEHSP3110KAZY",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "23CHHON0646UEZA",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "28ABKVS8414EWZ8",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "13CNOBV2289T4SG",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "18WGPAJ4003L6ZV",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "07IXWMO3198SYZW",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "09CXYVN2805R0Z4",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "89HOGCA3727ZHZ9",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "24IMILQ0254DTZJ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "91QGXLQ2668EMZ5",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "24EWETU6733CQZJR",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "05HBRUO0688BUZZ",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "97WWFCF1599U2ZS",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "08XLKTA6174EDZ4",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "44RODWI1269Q8ZN",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "47CDSBJ3006ESZY",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "03ZWSXL9990IRZB",
+      "valid": false,
+      "reason": "CHECK_DIGIT"
+    },
+    {
+      "gstin": "31czust2072etz8",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "90VKECR5872GBZK",
+      "valid": false,
+      "reason": "STATE"
+    },
+    {
+      "gstin": "01VKWVC2735G6Z",
+      "valid": false,
+      "reason": "FORMAT"
+    },
+    {
+      "gstin": "28DWFXP7543UIZJ",
+      "valid": false,
+      "reason": "STATE"
+    }
+  ]
+}
