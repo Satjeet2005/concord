@@ -2,7 +2,9 @@ import { Hono } from 'hono';
 import type { Env } from './env';
 import { ImportTooLargeError } from './masters/import';
 import { problem } from './problem';
+import { batchRoutes } from './routes/batches';
 import { masters } from './routes/masters';
+import { samples } from './routes/samples';
 import { BlobTooLargeError } from './storage';
 
 export const app = new Hono<{ Bindings: Env }>();
@@ -10,6 +12,8 @@ export const app = new Hono<{ Bindings: Env }>();
 // Liveness only for now. Binding checks (D1, KV, Vectorize) arrive with T-15.
 app.get('/v1/health', (c) => c.json({ status: 'ok' }));
 app.route('/v1/masters', masters);
+app.route('/v1/batches', batchRoutes);
+app.route('/v1/samples', samples);
 
 // One error shape for the whole API: RFC 9457 problem+json with a stable `code`.
 app.onError((err, c) => {

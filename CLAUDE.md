@@ -112,6 +112,8 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 - `pnpm --filter @concord/api db:generate`: drizzle-kit writes a new SQL migration into `apps/api/migrations/` (commit it; never edit an applied one)
 - `pnpm --filter @concord/api db:migrate:local`: apply migrations to the local D1 (`wrangler d1 migrations apply DB --local`)
 - `pnpm tsx scripts/import-masters.ts --split dev`: load a generated split's masters through `POST /v1/masters/import` and check the counts against `manifest.json` (needs `CONCORD_BASE_URL` and `CONCORD_CI_TOKEN` in the environment)
+- `node --env-file=.env --import tsx scripts/load-samples.ts`: load the sample batch's PDFs into `blobs` through `PUT /v1/samples` (needs rendered dev PDFs, `CONCORD_BASE_URL`, `CONCORD_CI_TOKEN`)
+- `node --env-file=.env --import tsx scripts/check-blob-limit.ts`: finding F14 on a deployed API (uploads 1,900,000 and 1,900,001 bytes; needs `CONCORD_TOKEN_CLERK`)
 - `pnpm tsx scripts/seed-auth.ts --target local|staging`: seed the demo users and token hashes (needs `CONCORD_TOKEN_CLERK`, `CONCORD_TOKEN_MANAGER`, `CONCORD_TOKEN_CFO`; never prints them)
 - `uv run python -m datagen.masters_fixture --write`: regenerate the masters sample that the API tests read
 - `pnpm e2e`: end-to-end smoke test against a running API (planned)
@@ -163,3 +165,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0019 | 2026-12-17 | T-12 matching: integer scores, exact lexicographic tie-break, injected similarity, dev fixture, second pass not covered by the generator | `docs/decisions/0019-t12-line-matching.md`                  |
 | 0020 | 2026-12-17 | T-13 evaluator: s_qty scores on ordered quantity, duplicates suppress receipt codes too, golden invoices, amount-at-risk formulas | `docs/decisions/0020-t13-evaluator.md`                      |
 | 0021 | 2026-12-18 | T-14 routing: asOf passed in, hold counts from received date, waived exceptions never make an invoice ready; hold-expiry mechanism proposed, not chosen | `docs/decisions/0021-t14-routing.md`                        |
+| 0022 | 2026-12-18 | T-15 batches: public rate-limited sample, `created` status, 50-file cap, idempotent start, sample loader | `docs/decisions/0022-t15-batch-upload-sample.md`              |

@@ -1,0 +1,248 @@
+import {
+  type Batch,
+  CreateBatchBody,
+  InvoiceStatus,
+  MAX_BLOB_BYTES,
+  MAX_FILES_PER_BATCH,
+} from '@concord/contracts';
+import { and, count, eq, like } from 'drizzle-orm';
+import { Hono } from 'hono';
+import { requireUser, type UserVars } from '../auth';
+import { makeDb } from '../db/client';
+import { detId } from '../db/ids';
+import { batches, blobs, documents, invoices } from '../db/schema';
+import { problem } from '../problem';
+import { rateLimit } from '../rate-limit';
+import { sha256HexBytes } from '../security';
+import { D1BlobStore, readLimited } from '../storage';
+
+export const batchRoutes = new Hono<UserVars>();
+
+/** Key prefix of the pre-loaded sample files in `blobs` (loaded by PUT /v1/samples). */
+export const SAMPLE_PREFIX = 'samples/';
+const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d]; // %PDF-
+
+const fmt = (n: number) => n.toLocaleString('en-US');
+
+/** A filename from the X-Filename header: no path, no control characters, at most 200 characters. */
+export function cleanFilename(raw: string | undefined): string {
+  let name = raw ?? '';
+  try {
+    name = decodeURIComponent(name);
+  } catch {
+    // Not percent-encoded: use it as sent.
+  }
+  // Drop control characters by code point, then keep only the last path segment.
+  name = [...name].filter((ch) => ch.charCodeAt(0) > 0x1f && ch.charCodeAt(0) !== 0x7f).join('');
+  name = name.split(/[\\/]/).pop()?.trim() ?? '';
+  return name.slice(0, 200) || 'upload.pdf';
+}
+
+/** Moves a batch to `processing` and starts its Workflow. Safe to call twice (decision: idempotent). */
+export async function startBatch(
+  env: UserVars['Bindings'],
+  batchId: string,
+): Promise<{ workflowId: string }> {
+  const db = makeDb(env.DB);
+  // The Workflow instance id is the batch id, so a second start finds the same instance.
+  try {
+    await env.RECONCILE.create({ id: batchId, params: { batchId, mode: 'full' } });
+  } catch (e) {
+    if (!/already.*exist|exist.*already|duplicate/i.test(e instanceof Error ? e.message : '')) {
+      throw e;
+    }
+  }
+  const [{ n } = { n: 0 }] = await db
+    .select({ n: count() })
+    .from(documents)
+    .where(eq(documents.batchId, batchId));
+  await db
+    .update(batches)
+    .set({ status: 'processing', workflowId: batchId, docCount: n })
+    .where(eq(batches.id, batchId));
+  return { workflowId: batchId };
+}
+
+batchRoutes.post('/', requireUser, async (c) => {
+  const parsed = CreateBatchBody.safeParse(await c.req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return problem(c, 400, 'VALIDATION_FAILED', 'The batch name must be 1 to 120 characters.');
+  }
+  const id = await detId('bat', crypto.randomUUID());
+  await makeDb(c.env.DB)
+    .insert(batches)
+    .values({
+      id,
+      name: parsed.data.name ?? null,
+      source: 'upload',
+      status: null,
+      docCount: 0,
+      createdAt: Date.now(),
+    });
+  return c.json({ batchId: id }, 201);
+});
+
+batchRoutes.put('/:id/files', requireUser, async (c) => {
+  const db = makeDb(c.env.DB);
+  const batchId = c.req.param('id');
+  const [batch] = await db.select().from(batches).where(eq(batches.id, batchId));
+  if (!batch) return problem(c, 404, 'NOT_FOUND', 'No such batch.');
+  if (batch.status !== null) {
+    return problem(c, 409, 'INVALID_STATE', 'Files can only be added before the batch is started.');
+  }
+  const type = (c.req.header('content-type') ?? '').split(';')[0]?.trim().toLowerCase();
+  if (type !== 'application/pdf') {
+    return problem(c, 400, 'VALIDATION_FAILED', 'The Content-Type must be application/pdf.');
+  }
+  const declared = Number(c.req.header('content-length') ?? Number.NaN);
+  const tooLarge = (size: number) =>
+    problem(
+      c,
+      413,
+      'PAYLOAD_TOO_LARGE',
+      `File is ${fmt(size)} bytes; the limit is ${fmt(MAX_BLOB_BYTES)} bytes.`,
+      { size, limit: MAX_BLOB_BYTES },
+    );
+  if (declared > MAX_BLOB_BYTES) return tooLarge(declared);
+  const read = await readLimited(c.req.raw.body, MAX_BLOB_BYTES);
+  if ('tooLarge' in read) return tooLarge(read.seen);
+  const bytes = read.bytes;
+  if (bytes.byteLength < PDF_MAGIC.length || !PDF_MAGIC.every((b, i) => bytes[i] === b)) {
+    return problem(
+      c,
+      400,
+      'VALIDATION_FAILED',
+      'The file is not a PDF (it must start with %PDF-).',
+    );
+  }
+
+  const sha = await sha256HexBytes(bytes);
+  const docId = await detId('doc', batchId, sha);
+  const [existing] = await db
+    .select({ id: documents.id })
+    .from(documents)
+    .where(and(eq(documents.batchId, batchId), eq(documents.sha256, sha)));
+  if (existing) return c.json({ docId: existing.id, deduped: true }, 201);
+
+  const [{ n } = { n: 0 }] = await db
+    .select({ n: count() })
+    .from(documents)
+    .where(eq(documents.batchId, batchId));
+  if (n >= MAX_FILES_PER_BATCH) {
+    return problem(c, 409, 'INVALID_STATE', `A batch holds at most ${MAX_FILES_PER_BATCH} files.`);
+  }
+
+  const blobKey = `pdf/${docId}`;
+  await new D1BlobStore(c.env.DB).put(blobKey, bytes, { kind: 'pdf' });
+  // Upsert on the deterministic id: a retried upload never adds a second row.
+  await db
+    .insert(documents)
+    .values({
+      id: docId,
+      batchId,
+      filename: cleanFilename(c.req.header('x-filename')),
+      sha256: sha,
+      kind: null,
+      blobKey,
+      createdAt: Date.now(),
+    })
+    .onConflictDoNothing();
+  return c.json({ docId, deduped: false }, 201);
+});
+
+batchRoutes.post('/:id/start', requireUser, async (c) => {
+  const db = makeDb(c.env.DB);
+  const batchId = c.req.param('id');
+  const [batch] = await db.select().from(batches).where(eq(batches.id, batchId));
+  if (!batch) return problem(c, 404, 'NOT_FOUND', 'No such batch.');
+  if (batch.status === 'processing') {
+    return c.json({ batchId, workflowId: batch.workflowId ?? batchId }, 202);
+  }
+  if (batch.status !== null) {
+    return problem(c, 409, 'INVALID_STATE', `The batch is already ${batch.status}.`);
+  }
+  const [{ n } = { n: 0 }] = await db
+    .select({ n: count() })
+    .from(documents)
+    .where(eq(documents.batchId, batchId));
+  if (n === 0) return problem(c, 409, 'INVALID_STATE', 'Upload at least one file before starting.');
+  const { workflowId } = await startBatch(c.env, batchId);
+  return c.json({ batchId, workflowId }, 202);
+});
+
+/** Public: a demo visitor loads the sample batch with one call (US-01). Limited per IP. */
+batchRoutes.post('/sample', rateLimit, async (c) => {
+  const db = makeDb(c.env.DB);
+  const samples = await db
+    .select({ key: blobs.key, sha256: blobs.sha256 })
+    .from(blobs)
+    .where(like(blobs.key, `${SAMPLE_PREFIX}%`))
+    .orderBy(blobs.key);
+  if (samples.length === 0) {
+    return problem(c, 409, 'INVALID_STATE', 'The sample files are not loaded on this server.');
+  }
+  const batchId = await detId('bat', crypto.randomUUID());
+  const now = Date.now();
+  await db.insert(batches).values({
+    id: batchId,
+    name: 'Sample batch',
+    source: 'sample',
+    status: null,
+    docCount: 0,
+    createdAt: now,
+  });
+  // Documents point at the pre-loaded rows (no copy). Equal files in the set collapse on sha256.
+  const rows = await Promise.all(
+    samples.map(async (s) => ({
+      id: await detId('doc', batchId, s.sha256 ?? s.key),
+      batchId,
+      filename: s.key.slice(SAMPLE_PREFIX.length).replaceAll('/', '__'),
+      sha256: s.sha256,
+      kind: null,
+      blobKey: s.key,
+      createdAt: now,
+    })),
+  );
+  for (let i = 0; i < rows.length; i += 10) {
+    await db
+      .insert(documents)
+      .values(rows.slice(i, i + 10))
+      .onConflictDoNothing();
+  }
+  await startBatch(c.env, batchId);
+  return c.json({ batchId }, 202);
+});
+
+batchRoutes.get('/:id', requireUser, async (c) => {
+  const db = makeDb(c.env.DB);
+  const id = c.req.param('id');
+  const [b] = await db.select().from(batches).where(eq(batches.id, id));
+  if (!b) return problem(c, 404, 'NOT_FOUND', 'No such batch.');
+  const [{ n: docs } = { n: 0 }] = await db
+    .select({ n: count() })
+    .from(documents)
+    .where(eq(documents.batchId, id));
+  const perStatus = await db
+    .select({ status: invoices.status, n: count() })
+    .from(invoices)
+    .where(eq(invoices.batchId, id))
+    .groupBy(invoices.status);
+  const byStatus = Object.fromEntries(
+    InvoiceStatus.options.map((s) => [s, 0]),
+  ) as Batch['counts']['invoices'];
+  for (const r of perStatus) {
+    if (InvoiceStatus.safeParse(r.status).success)
+      byStatus[r.status as keyof typeof byStatus] = r.n;
+  }
+  const body: Batch = {
+    id: b.id,
+    name: b.name,
+    source: b.source as Batch['source'],
+    status: (b.status ?? 'created') as Batch['status'],
+    workflowId: b.workflowId,
+    createdAt: b.createdAt,
+    completedAt: b.completedAt,
+    counts: { documents: docs, invoices: byStatus },
+  };
+  return c.json(body);
+});

@@ -1,3 +1,4 @@
+export * from './batches';
 export * from './config';
 export * from './invoices';
 export * from './limits';
