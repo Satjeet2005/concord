@@ -49,4 +49,6 @@ export {
 } from './rules/gst';
 export type { NormInvoice, NormLine, RuleException, Severity } from './rules/types';
 export { totalGstPaise } from './rules/types';
+export type { ParsedDocument, RawPage, RawTextItem, Span } from './spans';
+export { buildSpans, MAX_SPAN_CHARS, noTextLayerPages, spanText } from './spans';
 export { pacificDate } from './time';
