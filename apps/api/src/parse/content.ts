@@ -208,7 +208,10 @@ export function runContent(
   const glyphs = new Map<Type0Font, Map<number, Glyph>>();
   const glyphOf = (f: Type0Font, code: number): Glyph => {
     let m = glyphs.get(f);
-    if (!m) glyphs.set(f, (m = new Map()));
+    if (!m) {
+      m = new Map();
+      glyphs.set(f, m);
+    }
     let g = m.get(code);
     if (!g) {
       const uni = f.toUnicode.get(code);
