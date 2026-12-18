@@ -194,3 +194,11 @@ Copy this block to the top of the list below.
 - what the code did: in `scripts/eval-extract.ts` an `--oracle` line was inserted by a replace script between a one-line `if` (reflowed by Biome onto two lines) and its body, so `entry.rpm` became `NaN` on every run; the throttle's `live.length < NaN` is never true, so the first model call waited forever.
 - how it was caught: the oracle run printed its header and then hung; a debug script that called `extractInvoice` directly worked, which pointed at the script's own setup.
 - test added: none yet for the script. Follow-up: `Throttle.acquire` should reject a non-finite or non-positive `rpm` instead of waiting forever (test added with this entry's fix), and edits to scripts are made on content with braces, as for the earlier slip.
+
+### 2026-12-18 · T-17 · the scorer crashed on a null `sku` in a label
+
+- status: draft
+- ticket: T-17
+- what the code did: `scoreInvoice` typed label `sku` and `hsn` as strings and called `tidy(l.sku)`; some dev labels have `sku: null` (the invoice prints no item code), so 6 of 30 invoices threw `Cannot read properties of null (reading 'replace')` and were dropped from the run.
+- how it was caught: the first `--oracle --slice 30` run listed 6 failed invoices.
+- test added: `apps/api/test/extract-accuracy.test.ts` ("expects a null sku to stay null") and the null-sku line in the five-layout oracle test (`extract-oracle.test.ts`).

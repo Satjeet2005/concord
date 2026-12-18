@@ -6,7 +6,7 @@ import {
   type InvoiceLabel,
   type InvoiceResult,
   scoreInvoice,
-  ungroundedNonCritical,
+  ungroundedWithoutException,
 } from '../src/extract/accuracy';
 
 const label = (over: Partial<InvoiceLabel['fields']> = {}): InvoiceLabel => ({
@@ -131,14 +131,22 @@ describe('scoreInvoice', () => {
   });
 });
 
-describe('ungroundedNonCritical', () => {
-  it('flags an ungrounded field that is not critical and ignores a critical one', () => {
+describe('ungroundedWithoutException', () => {
+  it('lets an ungrounded critical field through (it raises FIELD_UNVERIFIED) and flags any other', () => {
     const fields = [
       f('header.invoiceNumber', 'X', { grounded: false, critical: true }),
       f('header.supplierName', 'Y', { grounded: false, critical: false }),
+      f('line.1.quantity', 5, { grounded: false, critical: false }),
       f('header.ifsc', 'Z'),
     ];
-    expect(ungroundedNonCritical(fields).map((x) => x.key)).toEqual(['header.supplierName']);
+    expect(ungroundedWithoutException(fields).map((x) => x.key)).toEqual([
+      'header.supplierName',
+      'line.1.quantity',
+    ]);
+  });
+
+  it('treats a nulled (dropped) field as grounded', () => {
+    expect(ungroundedWithoutException([f('header.ifsc', null, { dropped: true })])).toEqual([]);
   });
 });
 
@@ -168,6 +176,7 @@ const result = (layout: string, oks: boolean[], o: Partial<InvoiceResult> = {}):
   })),
   stats: stats(),
   unverified: [],
+  ungrounded: [],
   invariantViolations: [],
   ...o,
 });
@@ -221,6 +230,55 @@ describe('buildReport and the gate', () => {
     ]);
     expect(r.overall.accuracy).toBe(1);
     expect(gatePassed(r)).toBe(false);
+  });
+
+  it('fails the gate when an invoice with no FIELD_UNVERIFIED still has an ungrounded field', () => {
+    const r = buildReport([result('classic', [true, true], { ungrounded: ['header.ifsc'] })]);
+    expect(r.readyInvoices).toEqual({ count: 1, ungroundedFields: 1 });
+    expect(gatePassed(r)).toBe(false);
+  });
+
+  it('does not count an ungrounded critical field on an invoice that raises FIELD_UNVERIFIED', () => {
+    const r = buildReport([
+      result('classic', [true, true], {
+        unverified: ['header.invoiceNumber'],
+        ungrounded: ['header.invoiceNumber'],
+      }),
+    ]);
+    expect(r.readyInvoices).toEqual({ count: 0, ungroundedFields: 0 });
+    expect(gatePassed(r)).toBe(true);
+  });
+
+  it('leaves a field the layout never prints out of every figure and lists it', () => {
+    const tally = result('tally', [true], {
+      scores: [
+        { key: 'header.a', name: 'header.a', expected: 1, actual: 1, ok: true },
+        {
+          key: 'line.1.gstRate',
+          name: 'line.gstRate',
+          expected: 1800,
+          actual: null,
+          ok: false,
+          excluded: true,
+        },
+      ],
+    });
+    const r = buildReport([tally]);
+    expect(r.overall).toMatchObject({ correct: 1, total: 1, accuracy: 1 });
+    expect(r.perField.map((x) => x.name)).toEqual(['header.a']);
+    expect(r.excluded).toEqual([
+      expect.objectContaining({ layout: 'tally', name: 'line.gstRate', count: 1 }),
+    ]);
+  });
+
+  it('marks only the listed layout and field as not printed', () => {
+    const l = label();
+    const miss = perfect().filter((x) => x.key !== 'line.1.gstRate');
+    const tally = scoreInvoice(miss, l, 'tally').find((x) => x.key === 'line.1.gstRate');
+    const classic = scoreInvoice(miss, l, 'classic').find((x) => x.key === 'line.1.gstRate');
+    expect(tally).toMatchObject({ ok: false, excluded: true });
+    expect(classic?.excluded).toBeUndefined();
+    expect(scoreInvoice(miss, l, 'tally').filter((x) => x.excluded)).toHaveLength(1);
   });
 
   it('reports an empty run as accuracy 1 with no invoices, not NaN', () => {

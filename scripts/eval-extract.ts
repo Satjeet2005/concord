@@ -18,7 +18,7 @@
  *   --slice N          N invoices, picked so every layout and every injection type appears
  *   --rpm 12           requests per minute (default 80% of the model's 15)
  *   --max-requests N   stop after N provider requests (default: the model's throttled daily cap)
- *   --oracle           answer from the labels instead of calling a model (plumbing check)
+ *   --oracle           answer from the labels instead of calling a model; must score 100%, exit 2 otherwise
  *   --dir PATH         generated split folder (default datagen/out/dev)
  *   --out PATH         report folder (default evals/reports)
  *
@@ -280,7 +280,15 @@ console.log(
 console.log(
   `invoices with an unverified critical field (FIELD_UNVERIFIED): ${report.unverifiedInvoices}`,
 );
-console.log(`ungrounded non-critical fields (must be 0): ${report.invariantViolations.length}`);
+console.log(
+  `ready invoices (no FIELD_UNVERIFIED): ${report.readyInvoices.count}; ungrounded fields on them (must be 0): ${report.readyInvoices.ungroundedFields}`,
+);
+console.log(
+  `ungrounded fields that raise no FIELD_UNVERIFIED and were not nulled (must be 0): ${report.invariantViolations.length}`,
+);
+for (const e of report.excluded) {
+  console.log(`excluded from accuracy: ${e.layout} ${e.name} (${e.count} values): ${e.why}`);
+}
 console.log('top failing fields:');
 for (const t of report.topFailing) {
   console.log(`  ${t.name}: ${t.wrong} wrong`);
@@ -309,7 +317,17 @@ writeFileSync(
   JSON.stringify({ split, oracle, slice: sliceN, stopped, failures, report, results }, null, 1),
 );
 console.log(`\nreport: ${file}`);
-const passed =
-  !stopped && failures.length === 0 && gatePassed(report) && results.length === work.length;
-console.log(`GATE: ${oracle ? 'n/a for the oracle' : passed ? 'PASS' : 'NOT MET'}`);
-process.exit(oracle || passed ? 0 : 2);
+const clean = !stopped && failures.length === 0 && results.length === work.length;
+const invariantsHold =
+  report.invariantViolations.length === 0 && report.readyInvoices.ungroundedFields === 0;
+if (oracle) {
+  // The oracle reads the answers from the labels: anything under 100% is a scorer bug.
+  const ok = clean && report.overall.accuracy === 1 && invariantsHold;
+  console.log(
+    `ORACLE: ${ok ? 'PASS (100% on every counted field)' : 'FAIL (scorer, grounding or normalisation bug)'}`,
+  );
+  process.exit(ok ? 0 : 2);
+}
+const passed = clean && gatePassed(report);
+console.log(`GATE: ${passed ? 'PASS' : 'NOT MET'}`);
+process.exit(passed ? 0 : 2);

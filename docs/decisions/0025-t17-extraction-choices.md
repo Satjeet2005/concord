@@ -10,3 +10,10 @@ Date: 2026-12-18 · Status: accepted (user decisions)
 - **`landscape_hsn` tax totals:** the model extracts the HSN summary rows as cited fields; `packages/core` sums a column into the invoice-level CGST, SGST or IGST only when that total came back null. The field carries `derived: true`, its citation is the union of the summed rows' spans, and it is grounded only if every summed row is grounded. `CitedValue.derived` is part of the API contract.
 - **`NULL_WITH_SPANS`** is a third grounding failure: a null value that still cites spans.
 - **Critical fields:** invoice number and date, supplier GSTIN, the five header totals (taxable, CGST, SGST, IGST, grand total; the PRD says "the four totals" and lists five fields, so all five), and each line's quantity and unit price.
+
+## Addendum 2026-12-18: oracle at 100%, one exclusion, gate wording
+
+- `eval-extract --oracle` answers from the labels and must score 100% on every counted field (exit 2 otherwise); `apps/api/test/extract-oracle.test.ts` runs it on the five layout fixtures. Any miss is a scoring, normalisation or grounding bug. All 160 dev invoices score 100% (7,726 values).
+- One exclusion, shown in every report: `line.gstRate` on the `tally` layout (146 values). None of the 31 dev tally invoices prints a per-line GST rate (`parse-dataset.test.ts` checks this), so no reader can extract it.
+- Gate wording: the script exits 0 only when accuracy is at least 0.95, no fields are missing from the run, and every field that failed grounding either raises FIELD_UNVERIFIED (critical) or was nulled, on any field of any invoice; invoices with no FIELD_UNVERIFIED must have zero ungrounded fields.
+- Open: the tally exclusion is a product gap, not only a scoring one; see the T-17 report.

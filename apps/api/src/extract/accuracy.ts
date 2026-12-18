@@ -38,6 +38,21 @@ export interface InvoiceLabel {
   }>;
 }
 
+/**
+ * Labelled values the layout never prints, so no reader can extract them. They are left out of the
+ * accuracy denominator and listed in the report. Each entry is backed by a test over every dev
+ * invoice of the layout (`parse-dataset.test.ts`).
+ */
+export const NOT_PRINTED: ReadonlyArray<{ layout: string; name: string; why: string }> = [
+  {
+    layout: 'tally',
+    name: 'line.gstRate',
+    why: 'the tally layout prints no GST rate per line; tax appears only as invoice-level Output CGST/SGST/IGST',
+  },
+];
+export const isNotPrinted = (layout: string, name: string): boolean =>
+  NOT_PRINTED.some((n) => n.layout === layout && n.name === name);
+
 export interface FieldScore {
   /** `header.invoiceNumber` or `line.2.quantity`. */
   key: string;
@@ -46,6 +61,8 @@ export interface FieldScore {
   expected: string | number | null;
   actual: string | number | null;
   ok: boolean;
+  /** Not printed by this layout: not counted (see NOT_PRINTED). */
+  excluded?: boolean;
 }
 
 const compact = (s: string): string => s.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
@@ -88,7 +105,11 @@ const actualText = (name: string, v: string | number | null): string | number | 
  * invoice does not print it (null). Fields in the extraction that the label does not have (extra
  * lines, HSN rows) are not scored.
  */
-export function scoreInvoice(fields: GroundedField[], label: InvoiceLabel): FieldScore[] {
+export function scoreInvoice(
+  fields: GroundedField[],
+  label: InvoiceLabel,
+  layout = '',
+): FieldScore[] {
   const byKey = new Map(fields.map((f) => [f.key, f]));
   const out: FieldScore[] = [];
   const get = (key: string) => byKey.get(key)?.norm ?? null;
@@ -122,19 +143,30 @@ export function scoreInvoice(fields: GroundedField[], label: InvoiceLabel): Fiel
         name === 'hsn' && typeof act === 'string' && exp !== null
           ? compact(act) === compact(String(exp))
           : same(exp, act);
-      out.push({ key: `line.${n}.${name}`, name: `line.${name}`, expected: exp, actual: act, ok });
+      out.push({
+        key: `line.${n}.${name}`,
+        name: `line.${name}`,
+        expected: exp,
+        actual: act,
+        ok,
+        ...(isNotPrinted(layout, `line.${name}`) ? { excluded: true } : {}),
+      });
     }
   });
   return out;
 }
 
 /**
- * The T-17 invariant: after the policy, no field that is not grounded may be a non-critical one
- * (those were nulled). A failing critical field is allowed because it raises FIELD_UNVERIFIED and
- * keeps the invoice out of `ready`.
+ * The T-17 invariant, word for word from the PRD: every field that failed grounding is either a
+ * critical field that raises FIELD_UNVERIFIED (so the invoice is not `ready`) or was set to null
+ * (and then reads as grounded). This returns the keys of fields that are neither, any field and
+ * any invoice. An invoice with none of these and no unverified field is `ready` with every field
+ * grounded.
  */
-export const ungroundedNonCritical = (fields: GroundedField[]): GroundedField[] =>
-  fields.filter((f) => !f.grounded && !f.critical);
+export const ungroundedWithoutException = (fields: GroundedField[]): GroundedField[] => {
+  const raised = new Set(unverifiedFields(fields).map((f) => f.key));
+  return fields.filter((f) => !f.grounded && !raised.has(f.key));
+};
 
 export interface InvoiceResult {
   caseId: string;
@@ -143,7 +175,11 @@ export interface InvoiceResult {
   injections: string[];
   scores: FieldScore[];
   stats: ExtractStats;
+  /** Critical fields that are not verified: each raises FIELD_UNVERIFIED. */
   unverified: string[];
+  /** Every field with grounded = false after the policy. */
+  ungrounded: string[];
+  /** Ungrounded fields that raise no FIELD_UNVERIFIED and were not nulled: must be empty. */
   invariantViolations: string[];
 }
 
@@ -155,10 +191,11 @@ export function resultOf(
 ): InvoiceResult {
   return {
     ...where,
-    scores: scoreInvoice(extraction.fields, label),
+    scores: scoreInvoice(extraction.fields, label, where.layout),
     stats: extraction.stats,
     unverified: unverifiedFields(extraction.fields).map((f) => f.key),
-    invariantViolations: ungroundedNonCritical(extraction.fields).map((f) => f.key),
+    invariantViolations: ungroundedWithoutException(extraction.fields).map((f) => f.key),
+    ungrounded: extraction.fields.filter((f) => !f.grounded).map((f) => f.key),
   };
 }
 
@@ -181,7 +218,11 @@ export interface Report {
     fieldsStillFailed: number;
   };
   unverifiedInvoices: number;
+  /** Invoices with no FIELD_UNVERIFIED (they would be `ready`) and how many ungrounded fields sit on them. */
+  readyInvoices: { count: number; ungroundedFields: number };
   invariantViolations: string[];
+  /** Fields left out of every accuracy figure above, with how many were skipped and why. */
+  excluded: Array<{ layout: string; name: string; count: number; why: string }>;
   requests: { calls: number; cacheHits: number; inputTokens: number; outputTokens: number };
   topFailing: Array<{
     name: string;
@@ -209,11 +250,18 @@ export function buildReport(results: InvoiceResult[], topN = 8): Report {
   const requests = { calls: 0, cacheHits: 0, inputTokens: 0, outputTokens: 0 };
   const violations: string[] = [];
   let unverifiedInvoices = 0;
+  const skipped = new Map<string, number>();
+  const ready = { count: 0, ungroundedFields: 0 };
 
   for (const r of results) {
     const lay = perLayout.get(r.layout) ?? { correct: 0, total: 0, invoices: 0 };
     lay.invoices++;
     for (const s of r.scores) {
+      if (s.excluded) {
+        const k = `${r.layout}|${s.name}`;
+        skipped.set(k, (skipped.get(k) ?? 0) + 1);
+        continue;
+      }
       overall.total++;
       lay.total++;
       if (s.ok) {
@@ -243,6 +291,10 @@ export function buildReport(results: InvoiceResult[], topN = 8): Report {
     requests.inputTokens += r.stats.inputTokens;
     requests.outputTokens += r.stats.outputTokens;
     if (r.unverified.length > 0) unverifiedInvoices++;
+    else {
+      ready.count++;
+      ready.ungroundedFields += r.ungrounded.length;
+    }
     for (const v of r.invariantViolations) violations.push(`${r.caseId}/${r.docFile}: ${v}`);
   }
 
@@ -261,7 +313,17 @@ export function buildReport(results: InvoiceResult[], topN = 8): Report {
     },
     repair,
     unverifiedInvoices,
+    readyInvoices: ready,
     invariantViolations: violations,
+    excluded: [...skipped].map(([k, count]) => {
+      const [layout = '', name = ''] = k.split('|');
+      return {
+        layout,
+        name,
+        count,
+        why: NOT_PRINTED.find((n) => n.layout === layout && n.name === name)?.why ?? '',
+      };
+    }),
     requests,
     topFailing: [...wrong]
       .map(([name, list]) => ({ name, wrong: list.length, examples: list.slice(0, 3) }))
@@ -270,7 +332,12 @@ export function buildReport(results: InvoiceResult[], topN = 8): Report {
   };
 }
 
-/** The T-17 gate: accuracy at least 0.95 overall and no ungrounded field that could sit on a ready invoice. */
+/**
+ * The T-17 gate (PRD Done-when): field accuracy at least 0.95, and no ungrounded field on a `ready`
+ * invoice: every field that failed grounding either raises FIELD_UNVERIFIED or was nulled.
+ */
 export const GATE_ACCURACY = 0.95;
 export const gatePassed = (r: Report): boolean =>
-  r.overall.accuracy >= GATE_ACCURACY && r.invariantViolations.length === 0;
+  r.overall.accuracy >= GATE_ACCURACY &&
+  r.invariantViolations.length === 0 &&
+  r.readyInvoices.ungroundedFields === 0;
