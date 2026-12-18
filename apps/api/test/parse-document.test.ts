@@ -45,6 +45,7 @@ describe('parseBytes', () => {
       ok: false,
       reason: 'NO_TEXT_LAYER',
       detail: 'Page 2 has under 20 characters of text.',
+      extractor: 'fake',
     });
   });
 
@@ -57,7 +58,12 @@ describe('parseBytes', () => {
 
   it('turns a PdfReadError into PDF_UNREADABLE and lets any other error through', async () => {
     const r = await parseBytes('d', bytes, fake(new PdfReadError('InvalidPDFException')));
-    expect(r).toEqual({ ok: false, reason: 'PDF_UNREADABLE', detail: 'InvalidPDFException' });
+    expect(r).toEqual({
+      ok: false,
+      reason: 'PDF_UNREADABLE',
+      detail: 'InvalidPDFException',
+      extractor: 'fake',
+    });
     await expect(parseBytes('d', bytes, fake(new Error('boom')))).rejects.toThrow('boom');
   });
 });
