@@ -418,6 +418,25 @@ describe('evaluateSequence', () => {
     const b = invoice('B', [ln(1, { qty: 6_000 })], { date: '2026-03-10' });
     expect(codes(evaluateSequence(env(), [a, b]).get('B') ?? { exceptions: [] })).toEqual([]);
   });
+  it('a duplicate counts toward billed-to-date and blocks a later genuine invoice; rejecting the duplicate clears it', () => {
+    const e = env({ po: po([{ lineNo: 1, qty: 10_000, accepted: 10_000 }]) });
+    const original = invoice('A', [ln(1, { qty: 6_000 })], { number: 'INV7', date: '2026-01-05' });
+    const makeDuplicate = (rejected: boolean) =>
+      invoice('A2', [ln(1, { qty: 6_000 })], { number: 'INV7', date: '2026-01-10', rejected });
+    const genuine = invoice('B', [ln(1, { qty: 4_000 })], { number: 'INV8', date: '2026-03-20' });
+    const forB = (dupRejected: boolean) => {
+      const out = evaluateSequence(e, [original, makeDuplicate(dupRejected), genuine]);
+      return {
+        b: codes(out.get('B') ?? { exceptions: [] }),
+        dup: codes(out.get('A2') ?? { exceptions: [] }),
+      };
+    };
+    // 6 (A) + 6 (A2, billed again) + 4 (B) = 16 against 10 accepted
+    expect(forB(false).b).toEqual(['QTY_OVER_RECEIVED|line:1']);
+    expect(forB(false).dup).toEqual(['DUPLICATE_INVOICE|invoice']);
+    // once the duplicate is rejected it no longer counts: 6 + 4 = 10, nothing raised
+    expect(forB(true).b).toEqual([]);
+  });
   it('a rejected earlier invoice is not a duplicate source either', () => {
     const a = invoice('A', [ln(1)], { date: '2026-01-10', rejected: true, number: 'INV7' });
     const b = invoice('B', [ln(1)], { date: '2026-01-12', number: 'INV7' });

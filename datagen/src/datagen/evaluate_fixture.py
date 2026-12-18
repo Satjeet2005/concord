@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from .catalogue import generate_catalogue
-from .inject import build_dataset
+from .inject import build_dataset, route_of
 from .vendors import generate_vendors
 
 SEED = 42
@@ -80,6 +80,7 @@ def fixture_data() -> dict[str, Any]:
                         "totalPaise": h["total_paise"],
                         "lines": [_invoice_line(x) for x in inv.lines],
                     },
+                    "expectedRoute": route_of(inv.expected),
                     "expected": sorted(
                         [e["code"], e["subject"]]
                         for e in inv.expected
