@@ -13,6 +13,8 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const PUBLISHED: Record<string, string> = {
   'extract.invoice@v1': '28fe8168728630b04751ca3b46309d2b25fc22c33b9dfe4184ec5fad28a92ac1',
   'extract.repair@v1': '24743eda2aa3cd2f0e9aed7db42b9abad7263a2a487d944aca8dd52472f0525d',
+  'extract.invoice@v2': '9f29442d1d9de68e9233947b1fe5f60122897f55387b81d1e044ff74e9365390',
+  'extract.repair@v2': '4ebb32aa4951fe64ec4d47ac7bafa7c13556f8b8e7f11484bf1bd0dea3b3507f',
 };
 
 describe('prompts', () => {

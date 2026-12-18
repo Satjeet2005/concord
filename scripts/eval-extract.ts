@@ -17,7 +17,9 @@
  *   --split dev        only `dev`; `test` is refused (never tune on the test split)
  *   --slice N          N invoices, picked so every layout and every injection type appears
  *   --rpm 12           requests per minute (default 80% of the model's 15)
- *   --max-requests N   stop after N provider requests (default: the model's throttled daily cap)
+ *   --max-requests N   hard limit on provider requests this run (default: the model's throttled daily cap)
+ *   --already-used N   requests already made today outside this counter (counted once, e.g. an earlier run)
+ *   --schema plain     plain JSON output validated here, instead of a provider-enforced schema
  *   --oracle           answer from the labels instead of calling a model; must score 100%, exit 2 otherwise
  *   --dir PATH         generated split folder (default datagen/out/dev)
  *   --out PATH         report folder (default evals/reports)
@@ -29,15 +31,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  buildReport,
-  gatePassed,
-  type InvoiceLabel,
-  type InvoiceResult,
-  resultOf,
-} from '../apps/api/src/extract/accuracy';
-import { extractInvoice } from '../apps/api/src/extract/extract-invoice';
+import { buildReport, gatePassed, type InvoiceLabel } from '../apps/api/src/extract/accuracy';
 import { oracleModel } from '../apps/api/src/extract/oracle';
+import { type BatchItem, runExtractBatch } from '../apps/api/src/extract/run-batch';
 import {
   googleModel,
   type LlmDeps,
@@ -45,7 +41,6 @@ import {
   type LlmSink,
   QuotaExhaustedError,
 } from '../apps/api/src/llm';
-import { parseBytes } from '../apps/api/src/parse/parse-document';
 import { UnpdfExtractor } from '../apps/api/src/parse/unpdf-extractor';
 import { ModelsConfig, PricesConfig } from '../packages/contracts/src/index';
 import type { ParsedDocument } from '../packages/core/src/index';
@@ -149,6 +144,7 @@ const maxRequests = arg('--max-requests')
 const sink: LlmSink = {
   log: async (r) => void rows.push(r),
   requestsOn: async (m, day) => usage[m]?.[day] ?? 0,
+  // Every request sent to the provider counts, whatever came back (also 4xx, 5xx and 429).
   recordRequest: async (m, at) => {
     if (oracle) return; // the oracle makes no provider request: no quota, no usage file
     const day = pacificDate(at);
@@ -156,8 +152,6 @@ const sink: LlmSink = {
     providerRequests++;
     mkdirSync('.cache', { recursive: true });
     writeFileSync(usagePath, JSON.stringify(usage, null, 1));
-    if (providerRequests >= maxRequests)
-      throw new QuotaExhaustedError(`--max-requests ${maxRequests} reached`);
   },
 };
 
@@ -193,11 +187,33 @@ function resolve(key: string) {
     },
   });
 }
-const deps: LlmDeps = { models, prices, resolve, sink };
+// Plain JSON output instead of a provider-enforced schema: only if Gemini rejects the schema.
+const schemaMode = arg('--schema') === 'plain' ? 'json' : 'schema';
+const deps: LlmDeps = {
+  models,
+  prices,
+  resolve,
+  sink,
+  outputMode: schemaMode,
+  // Checked right before each send, so --max-requests is a hard limit and never discards an answer.
+  beforeRequest: () => {
+    if (providerRequests >= maxRequests)
+      throw new QuotaExhaustedError(`--max-requests ${maxRequests} reached`);
+  },
+};
 const handle = resolve(primary); // fail fast on missing variables before any parsing
 void handle;
 
 const cap = entry && 'rpd' in entry ? Math.floor((entry.rpd * entry.throttlePct) / 100) : 0;
+// Requests made today outside this counter (an earlier run that was not counted): `--already-used N`.
+const alreadyUsed = arg('--already-used') ? Number(arg('--already-used')) : 0;
+if (alreadyUsed > 0 && !oracle) {
+  const day = pacificDate(Date.now());
+  usage[primary] = {
+    ...(usage[primary] ?? {}),
+    [day]: Math.max(usage[primary]?.[day] ?? 0, alreadyUsed),
+  };
+}
 const usedToday = usage[primary]?.[pacificDate(Date.now())] ?? 0;
 console.log(
   `${oracle ? 'ORACLE (no model calls)' : `model ${primary} via AI Gateway`}; split ${split}; ${work.length} of ${all.length} invoices`,
@@ -208,6 +224,13 @@ console.log(
 );
 if (!oracle) {
   console.log(
+    `schema: ${schemaMode === 'json' ? 'plain JSON, validated here (--schema plain)' : 'enforced by the provider'}`,
+  );
+  console.log(
+    "fallback workers-ai/gpt-oss-20b: not used in this script (it needs the Worker's AI binding); the run uses only " +
+      primary,
+  );
+  console.log(
     `daily cap ${cap} (80% of ${entry && 'rpd' in entry ? entry.rpd : '?'}), used today ${usedToday}, rate ${entry && 'rpm' in entry ? Math.floor((entry.rpm * entry.throttlePct) / 100) : '?'} per minute`,
   );
 }
@@ -216,51 +239,47 @@ const policy = readJson('apps/api/config/policy/ap_policy.json') as {
   taxRoundingPaise: { value: number };
 };
 const extractor = new UnpdfExtractor();
-const results: InvoiceResult[] = [];
-const failures: Array<{ id: string; why: string }> = [];
-let stopped: string | null = null;
 const started = Date.now();
-for (const [n, it] of work.entries()) {
-  const id = `${it.caseId}/${it.inv.docFile}`;
+const items: BatchItem[] = work.map((it) => {
   const bytes = new Uint8Array(readFileSync(join(dir, 'docs', it.caseId, it.inv.docFile)));
-  const parsed = await parseBytes(id, bytes, extractor);
-  if (!parsed.ok) {
-    failures.push({ id, why: `parse ${parsed.reason}` });
-    continue;
-  }
-  current = it;
-  parseCache.set(it, parsed.doc);
-  const contentId = `sha256:${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}`;
-  try {
-    const ex = await extractInvoice(deps, parsed.doc, {
-      contentId,
-      stepKey: `eval:${id}`,
-      policy: { taxRoundingPaise: policy.taxRoundingPaise.value },
-    });
-    results.push(
-      resultOf(
-        {
-          caseId: it.caseId,
-          docFile: it.inv.docFile,
-          layout: it.layout,
-          injections: it.injections,
-        },
-        it.inv,
-        ex,
-      ),
-    );
-  } catch (e) {
-    if (e instanceof QuotaExhaustedError) {
-      stopped = e.detail;
-      break;
+  return {
+    caseId: it.caseId,
+    docFile: it.inv.docFile,
+    layout: it.layout,
+    injections: it.injections,
+    label: it.inv,
+    bytes,
+    contentId: `sha256:${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}`,
+  };
+});
+const byItem = new Map(items.map((b, k) => [b, work[k]]));
+const outcome = await runExtractBatch({
+  items,
+  deps,
+  extractor,
+  policy: { taxRoundingPaise: policy.taxRoundingPaise.value },
+  onParsed: (item, doc) => {
+    current = byItem.get(item);
+    if (current) parseCache.set(current, doc);
+  },
+  onProgress: (done, total) => {
+    if (done % 5 === 0 || done === total) {
+      console.log(
+        `  ${done}/${total}  provider requests ${providerRequests}  calls logged ${rows.length}`,
+      );
     }
-    failures.push({ id, why: e instanceof Error ? e.message.slice(0, 200) : String(e) });
-  }
-  if ((n + 1) % 5 === 0 || n + 1 === work.length) {
-    console.log(
-      `  ${n + 1}/${work.length}  provider requests ${providerRequests}  calls logged ${rows.length}`,
-    );
-  }
+  },
+});
+const { results, failures, stopped, fatal } = outcome;
+if (fatal) {
+  console.error(
+    `\nPROVIDER REJECTED THE REQUEST on ${fatal.id}: HTTP ${fatal.status}: ${fatal.message}`,
+  );
+  if (fatal.body) console.error(fatal.body);
+  console.error(
+    `Stopped at once: ${providerRequests} provider request(s) sent (schema: ${schemaMode === 'json' ? 'plain JSON' : 'provider-enforced'}). No invoice was scored.`,
+  );
+  process.exit(3);
 }
 
 const report = buildReport(results);
@@ -304,8 +323,13 @@ for (const t of report.topFailing) {
       `    ${e.caseId} ${e.key}: expected ${JSON.stringify(e.expected)}, got ${JSON.stringify(e.actual)}`,
     );
 }
+const entryIssues = results.reduce((n, r) => n + r.stats.entryIssues.length, 0);
+if (entryIssues > 0)
+  console.log(
+    `unusable entries in the model's answers (duplicates, unknown fields, bad values): ${entryIssues}`,
+  );
 console.log(
-  `requests: planned at most ${work.length * 2}; actual provider requests ${providerRequests}; model calls ${report.requests.calls}; gateway cache hits ${report.requests.cacheHits}`,
+  `requests: planned at most ${work.length * 2}; actual provider requests ${providerRequests} (every request sent counts, failures too); model calls ${report.requests.calls}; gateway cache hits ${report.requests.cacheHits}`,
 );
 console.log(
   `tokens: ${report.requests.inputTokens} in, ${report.requests.outputTokens} out; ${((Date.now() - started) / 1000).toFixed(0)} s`,
@@ -321,7 +345,21 @@ const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const file = join(outDir, `extract-${split}${oracle ? '-oracle' : ''}-${stamp}.json`);
 writeFileSync(
   file,
-  JSON.stringify({ split, oracle, slice: sliceN, stopped, failures, report, results }, null, 1),
+  JSON.stringify(
+    {
+      split,
+      oracle,
+      slice: sliceN,
+      schemaMode,
+      providerRequests,
+      stopped,
+      failures,
+      report,
+      results,
+    },
+    null,
+    1,
+  ),
 );
 console.log(`\nreport: ${file}`);
 const clean = !stopped && failures.length === 0 && results.length === work.length;

@@ -202,3 +202,11 @@ Copy this block to the top of the list below.
 - what the code did: `scoreInvoice` typed label `sku` and `hsn` as strings and called `tidy(l.sku)`; some dev labels have `sku: null` (the invoice prints no item code), so 6 of 30 invoices threw `Cannot read properties of null (reading 'replace')` and were dropped from the run.
 - how it was caught: the first `--oracle --slice 30` run listed 6 failed invoices.
 - test added: `apps/api/test/extract-accuracy.test.ts` ("expects a null sku to stay null") and the null-sku line in the five-layout oracle test (`extract-oracle.test.ts`).
+
+### 2026-12-18 · T-17 · the nested schema was too big for Gemini, and failed requests were not counted
+
+- status: draft
+- ticket: T-17
+- what the code did: the extraction schema sent to Gemini was the nested `InvoiceExtraction` (nullable unions, bounded arrays, long names); Gemini answered HTTP 400 "too many states for serving" on every call. `callLlm` recorded a request only after a successful reply, and refunded the RPM slot after any error, so the script reported 0 provider requests while 15 had been sent, and a retry or the next document could exceed the real limit. The script also treated the 400 as a per-invoice failure and went on to send 29 more doomed requests.
+- how it was caught: the first real 30-invoice slice (0 of 30 scored) against the AI Studio request count. The mock model could not show it: it accepts any schema.
+- tests added: `llm-call.test.ts` (failed requests count, also in `model_usage`; 4xx never retried; retries and failed requests use RPM slots; budget hook; plain JSON mode), `run-batch.test.ts` (a provider 400 aborts after one request), `extract-invoice.test.ts` (the provider schema has no bounds, unions or long names), `flat.test.ts`. A real one-request check against Gemini confirmed the flat schema is accepted.

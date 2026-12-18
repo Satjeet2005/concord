@@ -154,6 +154,7 @@ const stats = (o: Partial<InvoiceResult['stats']> = {}): InvoiceResult['stats'] 
   returned: 10,
   groundedFirstPass: 10,
   failedBeforeRepair: [],
+  entryIssues: [],
   repaired: 0,
   stillFailed: [],
   calls: 1,

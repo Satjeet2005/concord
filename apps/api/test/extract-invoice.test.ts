@@ -39,26 +39,9 @@ const idOf = (text: string) => {
   return s.id;
 };
 
-const nul = { value: null, spanIds: [] as number[], confidence: 1 };
-const c = (value: string, spanIds: number[], confidence = 0.99) => ({ value, spanIds, confidence });
-const blank = () => ({
-  invoiceNumber: nul,
-  invoiceDate: nul,
-  poNumber: nul,
-  supplierName: nul,
-  supplierGstin: nul,
-  buyerGstin: nul,
-  placeOfSupply: nul,
-  bankAccount: nul,
-  ifsc: nul,
-  taxableTotal: nul,
-  cgstTotal: nul,
-  sgstTotal: nul,
-  igstTotal: nul,
-  grandTotal: nul,
-  lines: [] as unknown[],
-  hsnRows: [] as unknown[],
-});
+/** A flat entry (decision 0027): f field, l line (0 header), v value, s span ids, c confidence. */
+const en = (f: string, l: number, v: string, s: number[] = [], c = 0.99) => ({ f, l, v, s, c });
+const answer = (...entries: ReturnType<typeof en>[]) => ({ entries });
 const reply = (obj: unknown) => ({
   content: [{ type: 'text' as const, text: JSON.stringify(obj) }],
   finishReason: { unified: 'stop' as const, raw: undefined },
@@ -71,10 +54,12 @@ const reply = (obj: unknown) => ({
 
 function harness(...replies: unknown[]) {
   const prompts: string[] = [];
+  const formats: unknown[] = [];
   let n = 0;
   const model = new MockLanguageModelV4({
     doGenerate: async (options) => {
       prompts.push(JSON.stringify(options.prompt));
+      formats.push(options.responseFormat);
       return reply(replies[Math.min(n++, replies.length - 1)]);
     },
   });
@@ -88,7 +73,7 @@ function harness(...replies: unknown[]) {
     sleep: async () => {},
     random: () => 0,
   };
-  return { deps, sink, prompts };
+  return { deps, sink, prompts, formats };
 }
 const opts = {
   contentId: 'sha256:abc',
@@ -103,23 +88,39 @@ const field = (r: Awaited<ReturnType<typeof extractInvoice>>, key: string) => {
 
 describe('extractInvoice', () => {
   it('grounds a correct extraction with one call and no repair', async () => {
-    const h = harness({
-      ...blank(),
-      invoiceNumber: c('INV-77', [idOf('INV-77')]),
-      invoiceDate: c('05/09/2026', [idOf('05/09/2026')]),
-      grandTotal: c('1,180.00', [idOf('1,180.00')]),
-    });
+    const h = harness(
+      answer(
+        en('invoiceNumber', 0, 'INV-77', [idOf('INV-77')]),
+        en('invoiceDate', 0, '05/09/2026', [idOf('05/09/2026')]),
+        en('grandTotal', 0, '1,180.00', [idOf('1,180.00')]),
+      ),
+    );
     const r = await extractInvoice(h.deps, doc, opts);
-    expect(r.stats).toMatchObject({ calls: 1, failedBeforeRepair: [], repaired: 0 });
+    expect(r.stats).toMatchObject({
+      calls: 1,
+      failedBeforeRepair: [],
+      repaired: 0,
+      entryIssues: [],
+    });
     expect(field(r, 'header.invoiceNumber')).toMatchObject({ norm: 'INV77', grounded: true });
     expect(field(r, 'header.invoiceDate').norm).toBe('2026-09-05');
     expect(field(r, 'header.grandTotal').norm).toBe(118000);
+    expect(field(r, 'header.poNumber')).toMatchObject({ norm: null, grounded: true });
     expect(h.sink.rows).toHaveLength(1);
-    expect(h.sink.rows[0]?.promptVersion).toBe('extract.invoice@v1');
+    expect(h.sink.rows[0]?.promptVersion).toBe('extract.invoice@v2');
+  });
+
+  it('sends the provider a flat schema: no nesting, bounds, nullable unions or long names', async () => {
+    const h = harness(answer());
+    await extractInvoice(h.deps, doc, opts);
+    const text = JSON.stringify(h.formats[0]);
+    expect(text).not.toMatch(/"(maxItems|minItems|minimum|maximum|anyOf|nullable)"/);
+    expect(text).not.toContain('invoiceNumber');
+    expect(JSON.stringify(h.formats[0]).length).toBeLessThan(900);
   });
 
   it('wraps the document in a delimited data block with the content id, not the batch doc id', async () => {
-    const h = harness(blank());
+    const h = harness(answer());
     await extractInvoice(h.deps, doc, opts);
     const p = h.prompts[0] ?? '';
     expect(p).toContain('<document id=\\"sha256:abc\\">');
@@ -130,21 +131,11 @@ describe('extractInvoice', () => {
 
   it('repairs a field whose value is not in its cited span, with a second call', async () => {
     const h = harness(
-      {
-        ...blank(),
-        invoiceNumber: c('INV-99', [idOf('INV-77')]),
-        grandTotal: c('1,180.00', [idOf('1,180.00')]),
-      },
-      {
-        fields: [
-          {
-            ref: 'header.invoiceNumber',
-            value: 'INV-77',
-            spanIds: [idOf('INV-77')],
-            confidence: 0.95,
-          },
-        ],
-      },
+      answer(
+        en('invoiceNumber', 0, 'INV-99', [idOf('INV-77')]),
+        en('grandTotal', 0, '1,180.00', [idOf('1,180.00')]),
+      ),
+      answer(en('invoiceNumber', 0, 'INV-77', [idOf('INV-77')], 0.95)),
     );
     const r = await extractInvoice(h.deps, doc, opts);
     expect(r.stats).toMatchObject({
@@ -157,24 +148,17 @@ describe('extractInvoice', () => {
     });
     expect(field(r, 'header.invoiceNumber')).toMatchObject({ norm: 'INV77', grounded: true });
     expect(h.sink.rows.map((x) => x.promptVersion)).toEqual([
-      'extract.invoice@v1',
-      'extract.repair@v1',
+      'extract.invoice@v2',
+      'extract.repair@v2',
     ]);
-    expect(h.prompts[1]).toContain('header.invoiceNumber');
+    expect(h.prompts[1]).toContain('invoiceNumber');
   });
 
   it('makes at most one repair call; a field still wrong stays a critical failure', async () => {
-    const wrong = { ...blank(), invoiceNumber: c('INV-99', [idOf('INV-77')]) };
-    const h = harness(wrong, {
-      fields: [
-        {
-          ref: 'header.invoiceNumber',
-          value: 'INV-98',
-          spanIds: [idOf('INV-77')],
-          confidence: 0.9,
-        },
-      ],
-    });
+    const h = harness(
+      answer(en('invoiceNumber', 0, 'INV-99', [idOf('INV-77')])),
+      answer(en('invoiceNumber', 0, 'INV-98', [idOf('INV-77')], 0.9)),
+    );
     const r = await extractInvoice(h.deps, doc, opts);
     expect(r.stats.calls).toBe(2);
     expect(r.stats.stillFailed).toEqual(['header.invoiceNumber']);
@@ -184,27 +168,14 @@ describe('extractInvoice', () => {
 
   it('ignores a repair entry for a field that was not asked for', async () => {
     const h = harness(
-      {
-        ...blank(),
-        invoiceNumber: c('INV-99', [idOf('INV-77')]),
-        grandTotal: c('1,180.00', [idOf('1,180.00')]),
-      },
-      {
-        fields: [
-          {
-            ref: 'header.invoiceNumber',
-            value: 'INV-77',
-            spanIds: [idOf('INV-77')],
-            confidence: 0.9,
-          },
-          {
-            ref: 'header.grandTotal',
-            value: '9,999.00',
-            spanIds: [idOf('1,180.00')],
-            confidence: 0.9,
-          },
-        ],
-      },
+      answer(
+        en('invoiceNumber', 0, 'INV-99', [idOf('INV-77')]),
+        en('grandTotal', 0, '1,180.00', [idOf('1,180.00')]),
+      ),
+      answer(
+        en('invoiceNumber', 0, 'INV-77', [idOf('INV-77')], 0.9),
+        en('grandTotal', 0, '9,999.00', [idOf('1,180.00')], 0.9),
+      ),
     );
     const r = await extractInvoice(h.deps, doc, opts);
     expect(field(r, 'header.grandTotal').norm).toBe(118000);
@@ -212,17 +183,8 @@ describe('extractInvoice', () => {
 
   it('nulls a failed non-critical field after repair', async () => {
     const h = harness(
-      { ...blank(), supplierName: c('Acme Traders', [idOf('INV-77')]) },
-      {
-        fields: [
-          {
-            ref: 'header.supplierName',
-            value: 'Acme Traders',
-            spanIds: [idOf('INV-77')],
-            confidence: 0.9,
-          },
-        ],
-      },
+      answer(en('supplierName', 0, 'Acme Traders', [idOf('INV-77')])),
+      answer(en('supplierName', 0, 'Acme Traders', [idOf('INV-77')], 0.9)),
     );
     const r = await extractInvoice(h.deps, doc, opts);
     expect(field(r, 'header.supplierName')).toMatchObject({
@@ -233,15 +195,14 @@ describe('extractInvoice', () => {
   });
 
   it('derives absent tax totals from grounded HSN rows and marks them derived', async () => {
-    const row = {
-      hsn: c('1234', [idOf('1234')]),
-      taxable: c('500.00', [idOf('500.00')]),
-      rate: c('18%', [idOf('18%')]),
-      cgst: c('45.00', [idOf('45.00')]),
-      sgst: nul,
-      igst: nul,
-    };
-    const h = harness({ ...blank(), hsnRows: [row] });
+    const h = harness(
+      answer(
+        en('hsn.hsn', 1, '1234', [idOf('1234')]),
+        en('hsn.taxable', 1, '500.00', [idOf('500.00')]),
+        en('hsn.rate', 1, '18%', [idOf('18%')]),
+        en('hsn.cgst', 1, '45.00', [idOf('45.00')]),
+      ),
+    );
     const r = await extractInvoice(h.deps, doc, opts);
     expect(r.stats.calls).toBe(1);
     expect(field(r, 'header.cgstTotal')).toMatchObject({
@@ -251,7 +212,51 @@ describe('extractInvoice', () => {
     });
   });
 
-  it('does not accept model output that breaks the schema', async () => {
+  it('sends a duplicated entry to repair, drops both copies, and uses the repaired value', async () => {
+    const h = harness(
+      answer(
+        en('invoiceNumber', 0, 'INV-77', [idOf('INV-77')]),
+        en('invoiceNumber', 0, 'INV-78', [idOf('INV-77')]),
+        en('grandTotal', 0, '1,180.00', [idOf('1,180.00')]),
+      ),
+      answer(en('invoiceNumber', 0, 'INV-77', [idOf('INV-77')], 0.97)),
+    );
+    const r = await extractInvoice(h.deps, doc, opts);
+    expect(r.stats.entryIssues).toHaveLength(1);
+    expect(r.stats.entryIssues[0]).toContain('DUPLICATE');
+    expect(r.stats).toMatchObject({
+      calls: 2,
+      failedBeforeRepair: ['header.invoiceNumber'],
+      repaired: 1,
+    });
+    expect(field(r, 'header.invoiceNumber')).toMatchObject({ norm: 'INV77', grounded: true });
+    expect(h.prompts[1]).toContain('DUPLICATE');
+  });
+
+  it('counts a duplicated field the repair does not answer as still failed', async () => {
+    const h = harness(
+      answer(en('invoiceNumber', 0, 'A', [1]), en('invoiceNumber', 0, 'B', [1])),
+      answer(),
+    );
+    const r = await extractInvoice(h.deps, doc, opts);
+    expect(r.stats.stillFailed).toEqual(['header.invoiceNumber']);
+    expect(r.stats.repaired).toBe(0);
+  });
+
+  it('ignores an unknown field name without a repair call, and reports it', async () => {
+    const h = harness(
+      answer(
+        en('invoiceNo', 0, 'INV-77', [idOf('INV-77')]),
+        en('invoiceNumber', 0, 'INV-77', [idOf('INV-77')]),
+      ),
+    );
+    const r = await extractInvoice(h.deps, doc, opts);
+    expect(r.stats.calls).toBe(1);
+    expect(r.stats.entryIssues).toEqual([expect.stringContaining('UNKNOWN_FIELD')]);
+    expect(field(r, 'header.invoiceNumber').grounded).toBe(true);
+  });
+
+  it('does not accept an answer that is not a list of entries', async () => {
     const h = harness({ invoiceNumber: 'INV-77' });
     await expect(extractInvoice(h.deps, doc, opts)).rejects.toThrow();
   });

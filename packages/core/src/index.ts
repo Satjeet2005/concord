@@ -19,6 +19,16 @@ export {
   LINE_FIELDS,
   unverifiedFields,
 } from './extraction';
+export type { FlatEntry, FlatIssue, FlatIssueKind } from './flat';
+export {
+  flatName,
+  flatRef,
+  fromFlat,
+  MAX_HSN_ROWS,
+  MAX_LINES,
+  MAX_SPANS,
+  repairFromFlat,
+} from './flat';
 export type { Citation, FieldKind, GroundFailure, GroundInput, GroundResult } from './ground';
 export {
   citationOf,

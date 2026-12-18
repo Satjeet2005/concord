@@ -193,6 +193,28 @@ export function oracleExtraction(doc: ParsedDocument, label: InvoiceLabel): unkn
   };
 }
 
+type NestedCited = { value: string | null; spanIds: number[]; confidence: number };
+type FlatRow = { f: string; l: number; v: string; s: number[]; c: number };
+
+/** The nested extraction as the flat entry list the model answers with (decision 0027). */
+function toFlat(ext: unknown): { entries: FlatRow[] } {
+  const entries: FlatRow[] = [];
+  const push = (f: string, l: number, c: NestedCited) =>
+    entries.push({ f, l, v: c.value ?? '', s: c.spanIds, c: c.confidence });
+  const o = ext as Record<string, unknown>;
+  for (const [k, v] of Object.entries(o)) {
+    if (k === 'lines' || k === 'hsnRows') continue;
+    push(k, 0, v as NestedCited);
+  }
+  (o.lines as Array<Record<string, NestedCited>>).forEach((row, i) => {
+    for (const [k, v] of Object.entries(row)) push(`line.${k}`, i + 1, v);
+  });
+  (o.hsnRows as Array<Record<string, NestedCited>>).forEach((row, i) => {
+    for (const [k, v] of Object.entries(row)) push(`hsn.${k}`, i + 1, v);
+  });
+  return { entries };
+}
+
 /** A mock model that answers an extraction call from `current()`, and a repair call with nothing. */
 export function oracleModel(
   current: () => { doc: ParsedDocument; label: InvoiceLabel } | undefined,
@@ -201,7 +223,8 @@ export function oracleModel(
     doGenerate: async (options) => {
       const isRepair = JSON.stringify(options.prompt).includes('correcting some fields');
       const cur = current();
-      const body = isRepair || !cur ? { fields: [] } : oracleExtraction(cur.doc, cur.label);
+      const body =
+        isRepair || !cur ? { entries: [] } : toFlat(oracleExtraction(cur.doc, cur.label));
       return {
         content: [{ type: 'text' as const, text: JSON.stringify(body) }],
         finishReason: { unified: 'stop' as const, raw: undefined },

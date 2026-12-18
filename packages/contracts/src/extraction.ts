@@ -55,6 +55,29 @@ export const InvoiceExtraction = z.object({
 });
 export type InvoiceExtraction = z.infer<typeof InvoiceExtraction>;
 
+/**
+ * The shape the model is asked for (prompt `extract.invoice@v2`): a flat list of entries, no
+ * bounds, no nullable unions and one-letter names, because Gemini rejects the nested schema above
+ * as "too many states for serving". Plain numbers and strings only; `packages/core/src/flat.ts`
+ * enforces the limits (at most 6 spans, confidence 0 to 1, line numbers) and maps the list back to
+ * `InvoiceExtraction`.
+ */
+export const FlatEntry = z.object({
+  /** `invoiceNumber`, `line.sku`, `hsn.cgst` */
+  f: z.string(),
+  /** 0 for a header field, else the line or HSN row number */
+  l: z.number(),
+  /** the value as printed; "" when the invoice does not show it */
+  v: z.string(),
+  /** span ids it was read from */
+  s: z.array(z.number()),
+  /** confidence 0 to 1 */
+  c: z.number(),
+});
+export type FlatEntry = z.infer<typeof FlatEntry>;
+export const FlatAnswer = z.object({ entries: z.array(FlatEntry) });
+export type FlatAnswer = z.infer<typeof FlatAnswer>;
+
 /** One field the model is asked to read again after it failed grounding (`extract.repair@v1`). */
 export const RepairOutput = z.object({
   fields: z.array(

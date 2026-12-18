@@ -63,6 +63,13 @@ export interface LlmDeps {
   random?: () => number;
   /** Retries on a 429 before failing over to the next model. Default 2. */
   retries?: number;
+  /**
+   * `schema` (default): the provider enforces the response schema. `json`: plain JSON output that
+   * `callLlm` parses and validates with the same zod schema (for a provider that rejects the schema).
+   */
+  outputMode?: 'schema' | 'json';
+  /** Called right before each request is sent (after the RPM slot); throw to stop, e.g. a run budget. */
+  beforeRequest?: () => void;
 }
 
 export interface LlmRequest<T> {
@@ -84,6 +91,48 @@ export interface LlmResult<T> {
   cacheHit: boolean;
   inputTokens: number;
   outputTokens: number;
+}
+
+/** The model answered, but not with JSON that fits the schema (plain JSON mode). */
+export class ModelOutputError extends Error {
+  readonly code = 'MODEL_OUTPUT_INVALID';
+  constructor(detail: string) {
+    super(`Model output is not valid: ${detail}`);
+    this.name = 'ModelOutputError';
+  }
+}
+
+/**
+ * A 4xx other than 429: the provider refused this request itself (a schema it cannot serve, a bad
+ * key, a bad model id). Sending it again, or the next document, fails the same way.
+ */
+export const isFatalProviderError = (e: unknown): e is APICallError =>
+  APICallError.isInstance(e) &&
+  e.statusCode !== undefined &&
+  e.statusCode >= 400 &&
+  e.statusCode < 500 &&
+  e.statusCode !== 429;
+
+function parseJsonText<T>(text: string, schema: ZodType<T>): T {
+  const body = text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '');
+  let raw: unknown;
+  try {
+    raw = JSON.parse(body);
+  } catch {
+    throw new ModelOutputError('the reply is not JSON');
+  }
+  const r = schema.safeParse(raw);
+  if (!r.success)
+    throw new ModelOutputError(
+      r.error.issues
+        .map((i) => i.message)
+        .slice(0, 3)
+        .join('; '),
+    );
+  return r.data;
 }
 
 /** Every model in the chain is over its daily quota or kept answering 429. Stop and tell the person. */
@@ -130,7 +179,7 @@ export async function callLlm<T>(deps: LlmDeps, req: LlmRequest<T>): Promise<Llm
     const entry: ModelEntry | undefined = deps.models.models[key];
     const handle = deps.resolve(key);
     if (!entry || !handle) {
-      skipped.push(`${key}: not available here`);
+      skipped.push(`${key}: not available in this runtime`);
       continue;
     }
     if (entry.rpd !== undefined) {
@@ -143,57 +192,27 @@ export async function callLlm<T>(deps: LlmDeps, req: LlmRequest<T>): Promise<Llm
     }
 
     for (let tryNo = 0; tryNo <= retries; tryNo++) {
+      // Every attempt, first or retry, takes an RPM slot.
       const ticket = await throttle.acquire(key, effectiveRpm(entry));
+      deps.beforeRequest?.();
       const started = now();
       attempt++;
+      const plain = deps.outputMode === 'json';
+      let res: Awaited<ReturnType<typeof generateText>>;
       try {
-        const res = await generateText({
+        res = await generateText({
           model: handle.model,
           temperature: 0,
           // Retries are ours (below): the SDK's own would sleep for real and hide the 429 from the fallback.
           maxRetries: 0,
-          output: Output.object({ schema: req.schema }),
+          ...(plain ? {} : { output: Output.object({ schema: req.schema }) }),
           system: req.system,
           prompt: req.prompt,
         });
-        const cacheHit = handle.cacheHit?.() ?? false;
-        if (cacheHit) throttle.refund(ticket);
-        const input = res.usage.inputTokens ?? 0;
-        const output = res.usage.outputTokens ?? 0;
-        const at = now();
-        const price = deps.prices?.models[key];
-        const paid = priceOn(price?.paidEquivalent, new Date(at).toISOString().slice(0, 10));
-        await deps.sink.log({
-          id: await callId(req.stepKey, attempt),
-          batchId: req.batchId ?? null,
-          invoiceId: req.invoiceId ?? null,
-          purpose: req.purpose,
-          model: key,
-          promptVersion: req.promptVersion,
-          provider: entry.provider,
-          inputTokens: input,
-          outputTokens: output,
-          costMicroUsd: price
-            ? cost(input, price.billed.inputPer1MTokMicroUsd) +
-              cost(output, price.billed.outputPer1MTokMicroUsd)
-            : 0,
-          paidEquivMicroUsd: paid
-            ? cost(input, paid.inputPer1MTokMicroUsd) + cost(output, paid.outputPer1MTokMicroUsd)
-            : null,
-          latencyMs: Math.max(0, at - started),
-          cacheHit,
-          createdAt: at,
-        });
-        if (!cacheHit) await deps.sink.recordRequest(key, at, { input, output });
-        return {
-          output: res.output as T,
-          model: key,
-          cacheHit,
-          inputTokens: input,
-          outputTokens: output,
-        };
       } catch (e) {
-        throttle.refund(ticket);
+        // A request that reached the provider counts against its quota whatever came back (4xx,
+        // 5xx, 429, a body that did not parse) and keeps its RPM slot. Only a gateway cache hit is free.
+        await deps.sink.recordRequest(key, now(), { input: 0, output: 0 });
         if (!APICallError.isInstance(e) || e.statusCode !== 429) throw e;
         if (tryNo === retries) {
           skipped.push(`${key}: still rate limited after ${retries + 1} tries`);
@@ -205,7 +224,44 @@ export async function callLlm<T>(deps: LlmDeps, req: LlmRequest<T>): Promise<Llm
             ? retryAfter * 1000
             : 1000 * 2 ** tryNo + Math.floor(random() * 500);
         await sleep(wait);
+        continue;
       }
+      const cacheHit = handle.cacheHit?.() ?? false;
+      if (cacheHit) throttle.refund(ticket);
+      const input = res.usage.inputTokens ?? 0;
+      const output = res.usage.outputTokens ?? 0;
+      const at = now();
+      const price = deps.prices?.models[key];
+      const paid = priceOn(price?.paidEquivalent, new Date(at).toISOString().slice(0, 10));
+      await deps.sink.log({
+        id: await callId(req.stepKey, attempt),
+        batchId: req.batchId ?? null,
+        invoiceId: req.invoiceId ?? null,
+        purpose: req.purpose,
+        model: key,
+        promptVersion: req.promptVersion,
+        provider: entry.provider,
+        inputTokens: input,
+        outputTokens: output,
+        costMicroUsd: price
+          ? cost(input, price.billed.inputPer1MTokMicroUsd) +
+            cost(output, price.billed.outputPer1MTokMicroUsd)
+          : 0,
+        paidEquivMicroUsd: paid
+          ? cost(input, paid.inputPer1MTokMicroUsd) + cost(output, paid.outputPer1MTokMicroUsd)
+          : null,
+        latencyMs: Math.max(0, at - started),
+        cacheHit,
+        createdAt: at,
+      });
+      if (!cacheHit) await deps.sink.recordRequest(key, at, { input, output });
+      return {
+        output: (plain ? parseJsonText(res.text, req.schema) : res.output) as T,
+        model: key,
+        cacheHit,
+        inputTokens: input,
+        outputTokens: output,
+      };
     }
   }
   throw new QuotaExhaustedError(skipped.join('; ') || 'the model chain is empty');

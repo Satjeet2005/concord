@@ -172,3 +172,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0024 | 2026-12-18 | T-16 parse on unpdf behind `PdfTextExtractor`; T-16b custom fail-closed extractor (unpdf fallback, 10 ms cold median gate); F1 measured | `docs/decisions/0024-t16-parse-on-unpdf-then-custom-extractor.md` |
 | 0025 | 2026-12-18 | T-17: offline accuracy gate via AI Gateway, derived tax totals from HSN rows, `NULL_WITH_SPANS`, critical fields | `docs/decisions/0025-t17-extraction-choices.md` |
 | 0026 | 2026-12-18 | Tally line GST rate: derived from the printed tax total when one slab fits; else invoice-level check against PO rates; no-PO case open | `docs/decisions/0026-tally-implied-gst-rate.md` |
+| 0027 | 2026-12-18 | Flat `{f,l,v,s,c}` extraction schema (Gemini refused the nested one), every provider request counted, 4xx never retried, batch aborts on a provider 4xx | `docs/decisions/0027-flat-extraction-schema-and-request-accounting.md` |

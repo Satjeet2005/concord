@@ -6,7 +6,13 @@ import { z } from 'zod';
 import models from '../config/models.default.json';
 import prices from '../config/prices.default.json';
 import { makeDb } from '../src/db/client';
-import { callLlm, type LlmDeps, QuotaExhaustedError } from '../src/llm/call';
+import {
+  callLlm,
+  isFatalProviderError,
+  type LlmDeps,
+  ModelOutputError,
+  QuotaExhaustedError,
+} from '../src/llm/call';
 import { d1Sink, memorySink } from '../src/llm/sinks';
 import { Throttle } from '../src/llm/throttle';
 import { openDb } from './helpers/d1';
@@ -180,7 +186,8 @@ describe('callLlm', () => {
     expect(r.output.answer).toBe('ok');
     expect(s.sleeps).toEqual([7000]);
     expect(s.sink.rows).toHaveLength(1); // only the success is logged
-    expect(s.sink.counts.get('gemini-3.5-flash-lite|2026-12-18')).toBe(1);
+    // the 429 reached the provider and counts, and so does the success
+    expect(s.sink.counts.get('gemini-3.5-flash-lite|2026-12-18')).toBe(2);
   });
 
   it('backs off exponentially with jitter when there is no retry-after', async () => {
@@ -219,7 +226,7 @@ describe('callLlm', () => {
     const none = setup({ chain: ['workers-ai/gpt-oss-20b'], handles: {} });
     const err = await callLlm(none.deps, request()).catch((e) => e);
     expect(err).toBeInstanceOf(QuotaExhaustedError);
-    expect(err.detail).toContain('not available here');
+    expect(err.detail).toBe('workers-ai/gpt-oss-20b: not available in this runtime');
   });
 
   it('does not retry or hide other errors', async () => {
@@ -240,6 +247,113 @@ describe('callLlm', () => {
     });
     await expect(callLlm(bad.deps, request())).rejects.toThrow();
     expect(bad.sink.rows).toHaveLength(0);
+  });
+
+  const apiError = (status: number) =>
+    new APICallError({
+      message: `status ${status}`,
+      url: 'x',
+      requestBodyValues: {},
+      statusCode: status,
+      isRetryable: false,
+    });
+  const COUNT = 'gemini-3.5-flash-lite|2026-12-18';
+
+  it('counts a request that fails, whatever the status: 400, 429, 500 and a body that does not fit the schema', async () => {
+    for (const failure of [apiError(400), apiError(500), rateLimited('0'), reply('{"wrong":1}')]) {
+      const m = mock(failure);
+      const s = setup({ handles: { 'gemini-3.5-flash-lite': { model: m } } });
+      s.deps.retries = 0;
+      await callLlm(s.deps, request()).catch(() => undefined);
+      expect(m.doGenerateCalls).toHaveLength(1);
+      expect(s.sink.counts.get(COUNT)).toBe(1);
+    }
+  });
+
+  it('counts a failed request in model_usage too (the d1 sink)', async () => {
+    const m = mock(apiError(400));
+    const s = setup({ handles: { 'gemini-3.5-flash-lite': { model: m } } });
+    const o = await openDb();
+    try {
+      s.deps.sink = d1Sink(makeDb(o.d1));
+      await expect(callLlm(s.deps, request())).rejects.toThrow();
+      expect(await s.deps.sink.requestsOn('gemini-3.5-flash-lite', '2026-12-18')).toBe(1);
+    } finally {
+      await o.dispose();
+    }
+  });
+
+  it('never retries a 4xx other than 429: one request, then the error', async () => {
+    for (const status of [400, 401, 403, 404]) {
+      const m = mock(apiError(status), reply('{"answer":"ok"}'));
+      const s = setup({ handles: { 'gemini-3.5-flash-lite': { model: m } } });
+      const err = await callLlm(s.deps, request()).catch((e) => e);
+      expect(isFatalProviderError(err)).toBe(true);
+      expect(m.doGenerateCalls).toHaveLength(1);
+      expect(s.sleeps).toEqual([]);
+    }
+    expect(isFatalProviderError(apiError(429))).toBe(false);
+    expect(isFatalProviderError(apiError(500))).toBe(false);
+    expect(isFatalProviderError(new Error('x'))).toBe(false);
+  });
+
+  it('sends a retry through the same RPM throttle: a 429 and its retry take two slots', async () => {
+    const s = setup({
+      handles: {
+        'gemini-3.5-flash-lite': { model: mock(rateLimited('0'), reply('{"answer":"a"}')) },
+      },
+    });
+    await callLlm(s.deps, request());
+    for (let i = 0; i < 9; i++) await callLlm(s.deps, request());
+    expect(s.sleeps).toEqual([0]); // the retry-after of 0, no wait yet: 11 slots used
+    await callLlm(s.deps, request()); // 12th slot
+    expect(s.sleeps).toEqual([0]);
+    await callLlm(s.deps, request()); // 13th: only waits because the 429 took a slot
+    expect(s.sleeps).toEqual([0, 60000]);
+  });
+
+  it('does not give a failed request its slot back', async () => {
+    const m = mock(apiError(400));
+    const s = setup({ handles: { 'gemini-3.5-flash-lite': { model: m } } });
+    for (let i = 0; i < 12; i++) await callLlm(s.deps, request()).catch(() => undefined);
+    expect(s.sleeps).toEqual([]);
+    await callLlm(s.deps, request()).catch(() => undefined); // the 13th waits for the first to age out
+    expect(s.sleeps).toEqual([60000]);
+  });
+
+  it('calls beforeRequest right before each send and lets it stop the run', async () => {
+    const m = mock(reply('{"answer":"a"}'));
+    const s = setup({ handles: { 'gemini-3.5-flash-lite': { model: m } } });
+    let budget = 1;
+    s.deps.beforeRequest = () => {
+      if (budget-- <= 0) throw new QuotaExhaustedError('budget reached');
+    };
+    await callLlm(s.deps, request());
+    await expect(callLlm(s.deps, request())).rejects.toBeInstanceOf(QuotaExhaustedError);
+    expect(m.doGenerateCalls).toHaveLength(1);
+  });
+
+  it('in plain JSON mode sends no schema, parses fenced JSON and validates it', async () => {
+    const m = mock(reply('```json\n{"answer":"fenced"}\n```'));
+    const s = setup({ handles: { 'gemini-3.5-flash-lite': { model: m } } });
+    s.deps.outputMode = 'json';
+    expect((await callLlm(s.deps, request())).output).toEqual({ answer: 'fenced' });
+    expect(m.doGenerateCalls[0]?.responseFormat).toBeUndefined();
+    const sent = new MockLanguageModelV4({ doGenerate: async () => reply('{"answer":"x"}') });
+    const enforced = setup({ handles: { 'gemini-3.5-flash-lite': { model: sent } } });
+    await callLlm(enforced.deps, request());
+    expect(sent.doGenerateCalls[0]?.responseFormat).toMatchObject({ type: 'json' });
+  });
+
+  it('in plain JSON mode a reply that is not JSON, or does not fit the schema, is a ModelOutputError after one counted request', async () => {
+    for (const text of ['not json at all', '{"wrong":1}']) {
+      const m = mock(reply(text));
+      const s = setup({ handles: { 'gemini-3.5-flash-lite': { model: m } } });
+      s.deps.outputMode = 'json';
+      await expect(callLlm(s.deps, request())).rejects.toBeInstanceOf(ModelOutputError);
+      expect(s.sink.counts.get(COUNT)).toBe(1);
+      expect(m.doGenerateCalls).toHaveLength(1);
+    }
   });
 
   it('gives each call of a step its own deterministic id', async () => {
