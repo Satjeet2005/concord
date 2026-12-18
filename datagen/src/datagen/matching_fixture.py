@@ -37,7 +37,6 @@ def _po_line(x: dict[str, Any]) -> dict[str, Any]:
         "packSizeMilli": x["pack_size_milli"],
         "qtyMilli": x["qty_milli"],
         "unitPricePaise": x["unit_price_paise"],
-        "openQtyMilli": x["qty_milli"],  # running totals arrive with T-13
     }
 
 

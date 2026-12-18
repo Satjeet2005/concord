@@ -154,3 +154,19 @@ Copy this block to the top of the list below.
 - what the code did: fast-check 5's `fc.assert` always returns a Promise. The property tests in `money`, `gstin` and `time` called it without `await`, so a failing property would not fail its own test; it surfaced only as a separate "unhandled rejection" for the whole run.
 - how it was caught: a property in the new normaliser tests (an invalid `Date` from `fc.date`) failed, and Vitest reported "1 error" with every test still green.
 - test added: every `fc.assert` in `packages/core/test` is now awaited inside an `async` test; a deliberate break of `formatPaise` now fails its property test by name.
+
+### 2026-12-17 · T-12 · scoring on open quantity let a fully billed line fall below the match floor
+
+- status: draft
+- ticket: T-12 (found in T-13)
+- what the code did: T-12 followed the PRD and scored `s_qty` against the open quantity (ordered minus billed-to-date), supplied by the caller. Its dataset check passed only because the fixture used the ordered quantity as the open quantity, so the effect of running totals was never exercised. With real running totals, a duplicate invoice's no-SKU line scored 0.47 and came out `UNMATCHED_LINE` instead of staying matched; an over-billed no-SKU line would hide the same way.
+- how it was caught: the T-13 dataset check on all 160 dev invoices (c_0135/invoice_2: expected only `DUPLICATE_INVOICE`, got an extra `UNMATCHED_LINE|line:6`).
+- test added: `packages/core/test/rules/evaluate.test.ts` ("a line with no SKU and a weak description still pairs on a fully billed PO line"); the dataset test stays in the suite; the user chose scoring on ordered quantity (decision 0020).
+
+### 2026-12-17 · T-13 · test data built an invoice that was wrong for the case under test
+
+- status: draft
+- ticket: T-13
+- what the code did: three of my first tests failed for reasons in the test data, not the rules: a known vendor in another state was billed with the wrong tax type (`TAX_TYPE_MISMATCH` appeared), and two same-date invoices with identical lines were genuine duplicates.
+- how it was caught: running the new tests; the evaluator's output was right and the fixtures were not.
+- test added: no new test; the helper now bills intra-state for whatever supplier it is given, and the same-date test uses different quantities.

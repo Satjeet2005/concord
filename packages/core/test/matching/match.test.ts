@@ -29,7 +29,6 @@ const po = (over: Partial<PoLine> = {}): PoLine => ({
   packSizeMilli: null,
   qtyMilli: 10_000,
   unitPricePaise: 10_000,
-  openQtyMilli: 10_000,
   ...over,
 });
 
@@ -168,11 +167,11 @@ describe('pairScore parts', () => {
     expect(parts({ unitPricePaise: 0 }, { unitPricePaise: 0 }).price).toBe(10_000);
     expect(parts({ unitPricePaise: 100 }, { unitPricePaise: 0 }).price).toBe(0);
   });
-  it('s_qty: 1 within the open quantity, else 1 - excess / ordered, floored at 0', () => {
-    expect(parts({ qtyMilli: 10_000 }, { openQtyMilli: 10_000 }).qty).toBe(10_000);
-    expect(parts({ qtyMilli: 15_000 }, { openQtyMilli: 10_000 }).qty).toBe(5_000);
-    expect(parts({ qtyMilli: 30_000 }, { openQtyMilli: 10_000 }).qty).toBe(0);
-    expect(parts({ qtyMilli: 6_000 }, { openQtyMilli: 4_000, qtyMilli: 10_000 }).qty).toBe(8_000);
+  it('s_qty: 1 within the ordered quantity, else 1 - excess / ordered, floored at 0', () => {
+    expect(parts({ qtyMilli: 10_000 }, { qtyMilli: 10_000 }).qty).toBe(10_000);
+    expect(parts({ qtyMilli: 15_000 }, { qtyMilli: 10_000 }).qty).toBe(5_000);
+    expect(parts({ qtyMilli: 30_000 }, { qtyMilli: 10_000 }).qty).toBe(0);
+    expect(parts({ qtyMilli: 9_000 }, { qtyMilli: 10_000 }).qty).toBe(10_000);
   });
   it('weights are 0.35 code, 0.30 desc, 0.20 price, 0.15 qty, in exact integer parts per million', () => {
     expect(pairScore(inv(), po()).scorePpm).toBe(1_000_000);
@@ -193,7 +192,6 @@ describe('pairScore parts', () => {
         packSizeMilli: 12_000,
         qtyMilli: 2_000,
         unitPricePaise: 120_000,
-        openQtyMilli: 2_000,
       }),
     );
     expect(s.parts).toEqual({ code: 10_000, desc: 10_000, price: 10_000, qty: 10_000 });
@@ -297,7 +295,7 @@ describe('matchLines', () => {
     // one PO line billed as two invoice lines (split over billing)
     const result = matchLines(
       [inv({ lineNo: 1, qtyMilli: 6_000 }), inv({ lineNo: 2, qtyMilli: 4_000 })],
-      [po({ lineNo: 1, qtyMilli: 10_000, openQtyMilli: 10_000 })],
+      [po({ lineNo: 1, qtyMilli: 10_000 })],
     );
     expect(result.map((m) => [m.poLineNo, m.split])).toEqual([
       [1, false],
@@ -354,7 +352,6 @@ describe('matchLines', () => {
         packSizeMilli: null,
         qtyMilli: s.qty,
         unitPricePaise: s.price,
-        openQtyMilli: s.qty,
       }));
     const asInvoice = (p: PoLine): InvLine => ({
       lineNo: p.lineNo,

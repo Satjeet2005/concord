@@ -432,7 +432,7 @@ export function gstinCheckChar(first14: string): string {
 - `GSTIN_INVALID` suppresses `VENDOR_MISMATCH` for the same GSTIN.
 - `FIELD_UNVERIFIED` on a line’s quantity or price suppresses that line’s `PRICE_VARIANCE`, `QTY_OVER_RECEIVED` and `QTY_OVER_ORDERED`.
 - `QTY_OVER_RECEIVED` suppresses `QTY_OVER_ORDERED` on the same line.
-- `DUPLICATE_INVOICE` suppresses quantity codes on the duplicate (its lines were already billed).
+- `DUPLICATE_INVOICE` suppresses the quantity and receipt codes (`QTY_OVER_RECEIVED`, `QTY_OVER_ORDERED`, `NO_RECEIPT`) on the duplicate, because its lines were already billed; the duplicate's quantity still counts toward later invoices' billed-to-date (decision 0020).
 - `NO_PO` skips matching for that invoice: no `PRICE_VARIANCE`, `UNMATCHED_LINE`, `NO_RECEIPT`, `QTY_OVER_RECEIVED` or `QTY_OVER_ORDERED`, no PO-rate comparison for `GST_RATE_INVALID`, and not the “differs from the PO’s vendor” half of `VENDOR_MISMATCH`. The slab check, the arithmetic checks (`TAX_MATH_ERROR`), `GSTIN_INVALID`, `BANK_CHANGED`, `TAX_TYPE_MISMATCH` and the vendor-master half of `VENDOR_MISMATCH` still run.
 - `NO_RECEIPT` suppresses `QTY_OVER_RECEIVED` on the same line, because nothing accepted would make every billed unit an excess. `QTY_OVER_ORDERED` still runs; if it fires, the invoice routes to `exception`, not `on_hold`, since `on_hold` needs every code to be `NO_RECEIPT`.
 - `TAX_TYPE_MISMATCH` needs tax above zero on the invoice, so an all-0% invoice (CGST = SGST = 0) never fires it.
@@ -460,9 +460,9 @@ For each invoice, score every (invoice line, PO line) pair on its PO, solve the 
 | s\_code | 1 if normalised SKUs are equal; 0.6 if SKU is missing and the first 4 HSN digits match; else 0 |
 | s\_desc | max(token Jaccard, rescaled cosine) where rescaled cosine = max(0, (cos − 0.5) / 0.5), using `@cf/baai/bge-base-en-v1.5` embeddings cached in the `embedding_cache` table by text hash |
 | s\_price | 1 − min(1, \|invoice price − PO price\| / (0.2 × PO price)); 1 when equal, 0 at 20% apart |
-| s\_qty | 1 if qty ≤ open qty (ordered − billed-to-date); else max(0, 1 − excess / ordered) |
+| s\_qty | 1 if qty ≤ ordered qty; else max(0, 1 − excess / ordered). Scored on the ordered quantity, not the open quantity, so a fully billed line still pairs and over-billing raises `QTY_OVER_*` (decision 0020) |
 
-**Integer form (decision 0019).** Each part is an integer in 0..10000, the weighted score is in parts per million (35·code + 30·desc + 20·price + 15·qty, so 1,000,000 is perfect) and the floor is 550,000. `s_desc` takes an injected cosine function (`@cf/baai/bge-base-en-v1.5` in production, a token-overlap fake in tests); `packages/core` never calls an embedding model. Conversion moves the price as well as the quantity (24 pieces at ₹100 are 2 boxes of 12 at ₹1,200), with `mulDivRoundHalfUp`. The caller supplies each PO line's open quantity (ordered minus billed-to-date); running totals are T-13.
+**Integer form (decision 0019).** Each part is an integer in 0..10000, the weighted score is in parts per million (35·code + 30·desc + 20·price + 15·qty, so 1,000,000 is perfect) and the floor is 550,000. `s_desc` takes an injected cosine function (`@cf/baai/bge-base-en-v1.5` in production, a token-overlap fake in tests); `packages/core` never calls an embedding model. Conversion moves the price as well as the quantity (24 pieces at ₹100 are 2 boxes of 12 at ₹1,200), with `mulDivRoundHalfUp`.
 
 **3. Assign.** Sort both line lists by `line_no`, build cost = 1 − score, pad to square with cost 1, and run Kuhn–Munkres (O(n³), n ≤ 50). Break ties toward the lower `line_no`: among all optimal assignments the first invoice line takes the lowest PO line it can, then the second, and so on (exact, via an integer perturbation), so results never depend on input order. Accept a pair at score ≥ 0.55 (the match floor, tuned on dev); anything lower is `UNMATCHED_LINE`. A second pass lets an unmatched invoice line join a PO line already taken when SKUs are equal (one PO line billed as two invoice lines).
 
@@ -853,7 +853,7 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
   Done when every property test in Line matching passes, including brute-force equality up to 6×6.
 - [ ] T-13 Receipts, running totals, duplicates, bank change and suppression
 
-  Done when the 20 golden invoices produce exactly their expected exceptions. Include firing and non-firing tests for the confirmed rules (decision 0012): `VENDOR_MISMATCH` with no PO fires only for a supplier missing from the master, and `GSTIN_INVALID` suppresses it for the same GSTIN; `NO_PO` skips matching; `NO_RECEIPT` suppresses `QTY_OVER_RECEIVED` but not `QTY_OVER_ORDERED` (nothing received, billed above ordered gives `exception`, not `on_hold`).
+  Done when the 20 golden invoices produce exactly their expected exceptions and every Line matching property passes, including "across any sequence of invoices, matched quantity above accepted always raises an exception" (moved here from T-12). At least 2 goldens bill one PO line across two invoice lines (same description repeated; different description, same SKU): both lines match the same PO line through the second pass, flagged as a split, quantities summed for the running totals. A dataset check runs every dev invoice with real running totals (invoice_date, id order). Include firing and non-firing tests for the confirmed rules (decision 0012): `VENDOR_MISMATCH` with no PO fires only for a supplier missing from the master, and `GSTIN_INVALID` suppresses it for the same GSTIN; `NO_PO` skips matching; `NO_RECEIPT` suppresses `QTY_OVER_RECEIVED` but not `QTY_OVER_ORDERED` (nothing received, billed above ordered gives `exception`, not `on_hold`).
 - [ ] T-14 Routing and required role
 
   Done when table-driven tests cover every status and every role outcome, including bank change and waived blocks.
