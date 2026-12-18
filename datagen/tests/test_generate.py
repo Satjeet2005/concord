@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -74,6 +75,17 @@ def test_all_200_cases_render_with_a_text_layer(tmp_path):
         )
         assert res.returncode == 0, res.stdout + res.stderr
         total += json.loads(res.stdout)["checked"]
+    # T-16: the parse step finds every labelled header value of every dev invoice in its spans.
+    env = {**os.environ, "DEV_SPLIT_DIR": str(tmp_path / "dev"), "REQUIRE_DEV_PDFS": "1"}
+    res = subprocess.run(
+        ["pnpm", "exec", "vitest", "run", "apps/api/test/parse-dataset.test.ts"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, res.stdout[-3000:] + res.stderr[-1000:]
     labels = read_labels(tmp_path)
     expected = (
         200

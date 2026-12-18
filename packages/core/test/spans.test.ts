@@ -127,6 +127,19 @@ describe('buildSpans: the 120 character cap', () => {
     expect(out).toEqual([a, b]);
   });
 
+  it('merges up to exactly 120 characters and splits at 121', () => {
+    const sixty = 'a'.repeat(60);
+    // hairline gaps: the pieces would merge without a space, so the cap alone decides
+    expect(texts([page([item(sixty, 0, 100, 300), item(sixty, 300.5, 100, 300)])])).toEqual([
+      sixty + sixty,
+    ]);
+    const sixtyOne = 'b'.repeat(61);
+    expect(texts([page([item(sixty, 0, 100, 300), item(sixtyOne, 300.5, 100, 305)])])).toEqual([
+      sixty,
+      sixtyOne,
+    ]);
+  });
+
   it('splits a single long item at a space, each piece at most 120 characters, left to right', () => {
     const words = Array.from({ length: 40 }, (_, i) => `word${i}`).join(' '); // 250+ chars
     const doc = buildSpans('d', [page([item(words, 10, 100, words.length * 5)])]);

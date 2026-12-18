@@ -302,6 +302,8 @@ Uploads store bytes and return fast; all reading happens inside the Workflow. Fi
 
 **Parse** (step `parse:{docId}`)
 
+Text comes from a `PdfTextExtractor` (`apps/api/src/parse/`); the reference is unpdf, and T-16b puts a custom extractor in front of it. Steps 2 to 6 are pure code in `packages/core/src/spans.ts`.
+
 1. Open with `getDocumentProxy(bytes)` from unpdf, then call `page.getTextContent()` per page. Each item carries `str`, `transform` `[a, b, c, d, e, f]`, `width` and `height`.
 2. Convert to a top-left origin in PDF points: `x = e`, `y = pageHeight − f − height`.
 3. Merge items on the same baseline (|Δy| < 2 pt) whose horizontal gap is under 1.5× the average character width into one span; cap spans at 120 characters.
@@ -878,7 +880,7 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
   Done when US-01 and US-02 pass as integration tests. `POST /v1/batches/sample` is public and limited per IP; every other batch route needs a user token. A new batch has status `created` (stored as NULL) until `/start` sets `processing`. A batch holds at most 50 files (the 51st gets 409 `INVALID_STATE`); a duplicate file answers 201 with `deduped: true`. Sample files are loaded into `blobs` as `samples/{caseId}/{file}` by `PUT /v1/samples` (CI token; decision 0022).
 - [ ] T-16 Parse step
 
-  Done when, for every dev case, every labelled header value appears in the joined span text of its invoice.
+  Done when, for every dev case, every labelled header value appears in the joined span text of its invoice. One exception, found when the check ran: the `landscape_hsn` layout prints tax only per HSN row, so its invoice-level CGST, SGST and IGST totals are not printed anywhere; for those three fields the check accepts the sum of the printed HSN rows, and T-17 must derive them the same way in code. The check runs on all 160 dev invoices (`apps/api/test/parse-dataset.test.ts`, run by the `datagen-full` job). The parse step reads PDFs through a `PdfTextExtractor` interface (unpdf for now; decision 0024), returns only keys and counts, and fails a document with `NO_TEXT_LAYER`, `TOO_MANY_PAGES` (over 10 pages) or `PDF_UNREADABLE`.
 - [ ] T-17 Extract, ground and repair
 
   Done when an eval run on dev shows field accuracy of at least 0.95 and no ungrounded field on a `ready` invoice. Also: running the sample batch twice gives AI Gateway cache hits on the second run and adds no `model_usage` requests, which is the real protection for the Gemini daily quota; the report states the gateway's cache TTL and whether it covers a second run (decision 0023).
@@ -922,6 +924,9 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
   Done when a deliberately broken PR is blocked by the gate (keep the screenshot for the README), then reverted.
 
   Sub-task (from T-09): exit 1 when any metric drops more than 2 points against the latest run on `main`; post the Markdown summary as a PR comment.
+- [ ] T-16b Custom text-layer extractor (before T-26; decision 0024)
+
+  Done when a custom extractor, tried first, returns spans equal to unpdf's (same text, boxes within 1 pt) on every page of all 694 generated PDFs, and the staging measurement shows a cold median cpuTime of 10 ms or less per layout. It is fail-closed: anything it cannot read fails with `UNSUPPORTED_PDF`, never partial or guessed text. Only on `UNSUPPORTED_PDF` does the chain fall back to unpdf; each document's log line names the extractor that served it. If the unpdf fallback hits a CPU limit, the invoice goes to `failed` with reason `PARSE_CPU_LIMIT`. unpdf stays in the Node-side test suite as the oracle. A PRD deviation (unpdf in the Worker), recorded in decision 0024, with a README note that parsing supports text-layer PDFs like the generator's.
 - [ ] T-26 Test-split run meets every gate
 
   Done when the report is committed; any missed gate has a written root cause and a fix ticket.

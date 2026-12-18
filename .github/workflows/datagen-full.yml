@@ -1,13 +1,28 @@
 name: datagen-full
 
-# Renders all 200 cases and checks every PDF's text layer with unpdf (about 4 minutes).
+# Renders all 200 cases, checks every PDF's text layer with unpdf, and runs the T-16 parse check
+# over every dev invoice (about 4 minutes).
 # Too slow for every push, so it runs when the generator changes, nightly, and on demand.
 on:
   push:
     branches: [main]
-    paths: ["datagen/**", "scripts/check-text-layer.mjs", ".github/workflows/datagen-full.yml"]
+    paths:
+      - "datagen/**"
+      - "scripts/check-text-layer.mjs"
+      - "packages/core/src/spans.ts"
+      - "apps/api/src/parse/**"
+      - "apps/api/test/parse-dataset.test.ts"
+      - "apps/api/test/helpers/labels-in-text.ts"
+      - ".github/workflows/datagen-full.yml"
   pull_request:
-    paths: ["datagen/**", "scripts/check-text-layer.mjs", ".github/workflows/datagen-full.yml"]
+    paths:
+      - "datagen/**"
+      - "scripts/check-text-layer.mjs"
+      - "packages/core/src/spans.ts"
+      - "apps/api/src/parse/**"
+      - "apps/api/test/parse-dataset.test.ts"
+      - "apps/api/test/helpers/labels-in-text.ts"
+      - ".github/workflows/datagen-full.yml"
   schedule:
     - cron: "17 2 * * *"
   workflow_dispatch:

@@ -1,0 +1,102 @@
+{
+ "landscape_hsn": {
+  "caseId": "c_0053",
+  "docFile": "invoice_1.pdf",
+  "fields": {
+   "invoice_number": "TI/262/26-27",
+   "invoice_date": "2026-09-23",
+   "po_number": "PO/26-27/0053",
+   "supplier_name": "Lakshmi Wholesale Mart Pvt Ltd",
+   "supplier_gstin": "29NCECW9773B1ZF",
+   "buyer_gstin": "27AAFCV9134M1ZQ",
+   "place_of_supply": "27",
+   "bank_account": "14519605482",
+   "ifsc": "ICIC0CGK4YX",
+   "taxable_paise": 9550200,
+   "cgst_paise": 816714,
+   "sgst_paise": 816714,
+   "igst_paise": 0,
+   "total_paise": 11183628
+  }
+ },
+ "two_page": {
+  "caseId": "c_0137",
+  "docFile": "invoice_1.pdf",
+  "fields": {
+   "invoice_number": "INV/26-27/0660",
+   "invoice_date": "2026-08-19",
+   "po_number": "PO/26-27/0137",
+   "supplier_name": "Kannan Impex LLP",
+   "supplier_gstin": "33QYCCK9942O1Z6",
+   "buyer_gstin": "29AAFCV9134M1ZM",
+   "place_of_supply": "29",
+   "bank_account": "9861219446549855",
+   "ifsc": "BARB09X7QRA",
+   "taxable_paise": 4543200,
+   "cgst_paise": 0,
+   "sgst_paise": 0,
+   "igst_paise": 817776,
+   "total_paise": 5360976
+  }
+ },
+ "classic": {
+  "caseId": "c_0028",
+  "docFile": "invoice_1.pdf",
+  "fields": {
+   "invoice_number": "LAL/0092",
+   "invoice_date": "2026-10-09",
+   "po_number": "PO/26-27/0028",
+   "supplier_name": "Lalla Distributors Pvt Ltd",
+   "supplier_gstin": "19IITCL6460H1Z6",
+   "buyer_gstin": "29AAFCV9134M1ZM",
+   "place_of_supply": "29",
+   "bank_account": "4745534659515568",
+   "ifsc": "UTIB0KSM3A1",
+   "taxable_paise": 35736000,
+   "cgst_paise": 3241892,
+   "sgst_paise": 3241892,
+   "igst_paise": 0,
+   "total_paise": 42219784
+  }
+ },
+ "minimal": {
+  "caseId": "c_0035",
+  "docFile": "invoice_1.pdf",
+  "fields": {
+   "invoice_number": "INV/26-27/0283",
+   "invoice_date": "2026-09-08",
+   "po_number": "PO/26-27/0035",
+   "supplier_name": "Bassi Distributors LLP",
+   "supplier_gstin": "19KLTCB8118U1ZI",
+   "buyer_gstin": "29AAFCV9134M1ZM",
+   "place_of_supply": "29",
+   "bank_account": "435213555823739",
+   "ifsc": "YESB04QV8VJ",
+   "taxable_paise": 49771000,
+   "cgst_paise": 0,
+   "sgst_paise": 0,
+   "igst_paise": 8974572,
+   "total_paise": 58745572
+  }
+ },
+ "tally": {
+  "caseId": "c_0063",
+  "docFile": "invoice_2.pdf",
+  "fields": {
+   "invoice_number": "#INV26-27-0489",
+   "invoice_date": "2026-09-17",
+   "po_number": "PO/26-27/0063",
+   "supplier_name": "Kamdar Mart Pvt Ltd",
+   "supplier_gstin": "07JXVCK3105K1ZO",
+   "buyer_gstin": "27AAFCV9134M1ZQ",
+   "place_of_supply": "27",
+   "bank_account": "6627937880505",
+   "ifsc": "KKBK0E5L3KP",
+   "taxable_paise": 94479200,
+   "cgst_paise": 0,
+   "sgst_paise": 0,
+   "igst_paise": 17006256,
+   "total_paise": 111485456
+  }
+ }
+}

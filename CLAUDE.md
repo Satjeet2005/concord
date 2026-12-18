@@ -114,6 +114,7 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 - `pnpm tsx scripts/import-masters.ts --split dev`: load a generated split's masters through `POST /v1/masters/import` and check the counts against `manifest.json` (needs `CONCORD_BASE_URL` and `CONCORD_CI_TOKEN` in the environment)
 - `node --env-file=.env --import tsx scripts/load-samples.ts`: load the sample batch's PDFs into `blobs` through `PUT /v1/samples` (needs rendered dev PDFs, `CONCORD_BASE_URL`, `CONCORD_CI_TOKEN`)
 - `node --env-file=.env --import tsx scripts/check-blob-limit.ts`: finding F14 on a deployed API (uploads 1,900,000 and 1,900,001 bytes; needs `CONCORD_TOKEN_CLERK`)
+- `node --import tsx scripts/measure-parse-cpu.ts`: parse CPU per layout in Node (finding F1; needs rendered dev PDFs)
 - `pnpm tsx scripts/seed-auth.ts --target local|staging`: seed the demo users and token hashes (needs `CONCORD_TOKEN_CLERK`, `CONCORD_TOKEN_MANAGER`, `CONCORD_TOKEN_CFO`; never prints them)
 - `uv run python -m datagen.masters_fixture --write`: regenerate the masters sample that the API tests read
 - `pnpm e2e`: end-to-end smoke test against a running API (planned)
@@ -167,3 +168,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0021 | 2026-12-18 | T-14 routing: asOf passed in, hold counts from received date, waived exceptions never make an invoice ready; hold-expiry mechanism proposed, not chosen | `docs/decisions/0021-t14-routing.md`                        |
 | 0022 | 2026-12-18 | T-15 batches: public rate-limited sample, `created` status, 50-file cap, idempotent start, sample loader | `docs/decisions/0022-t15-batch-upload-sample.md`              |
 | 0023 | 2026-12-18 | F6: D1 request counters replace the rate-limit binding; per-IP limit plus a global daily cap on sample batches, in `config:limits` | `docs/decisions/0023-f6-d1-request-counters.md`                |
+| 0024 | 2026-12-18 | T-16 parse on unpdf behind `PdfTextExtractor`; T-16b custom fail-closed extractor (unpdf fallback, 10 ms cold median gate); F1 measured | `docs/decisions/0024-t16-parse-on-unpdf-then-custom-extractor.md` |
