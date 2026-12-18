@@ -36,6 +36,7 @@ import { join } from 'node:path';
 import { buildReport, gatePassed, type InvoiceLabel } from '../apps/api/src/extract/accuracy';
 import { oracleModel } from '../apps/api/src/extract/oracle';
 import { type BatchItem, runExtractBatch } from '../apps/api/src/extract/run-batch';
+import { filterByLayout, filterOnlyFailed, SelectionError } from '../apps/api/src/extract/select';
 import {
   googleModel,
   type LlmDeps,
@@ -122,24 +123,16 @@ function stratify<T extends { layout: string; injections: string[] }>(items: T[]
 const layoutOnly = arg('--layout');
 const onlyFailed = arg('--only-failed');
 let pool = all;
-if (layoutOnly) {
-  pool = pool.filter((i) => i.layout === layoutOnly);
-  if (pool.length === 0)
-    die(
-      `--layout ${layoutOnly}: no such layout. Layouts: ${[...new Set(all.map((i) => i.layout))].sort().join(', ')}`,
-    );
-}
-if (onlyFailed) {
-  if (!existsSync(onlyFailed)) die(`--only-failed: no such report: ${onlyFailed}`);
-  const prev = JSON.parse(readFileSync(onlyFailed, 'utf8')) as {
-    failures?: Array<{ id: string }>;
-    stopped?: string | null;
-  };
-  const ids = new Set((prev.failures ?? []).map((f) => f.id));
-  pool = pool.filter((i) => ids.has(`${i.caseId}/${i.inv.docFile}`));
-  const missing = [...ids].filter((id) => !pool.some((i) => `${i.caseId}/${i.inv.docFile}` === id));
-  if (missing.length) die(`--only-failed: not in this split/layout: ${missing.join(', ')}`);
-  console.log(`--only-failed: ${pool.length} invoices the report ${onlyFailed} dropped`);
+try {
+  if (layoutOnly) pool = filterByLayout(pool, layoutOnly);
+  if (onlyFailed) {
+    if (!existsSync(onlyFailed)) die(`--only-failed: no such report: ${onlyFailed}`);
+    pool = filterOnlyFailed(pool, JSON.parse(readFileSync(onlyFailed, 'utf8')));
+    console.log(`--only-failed: ${pool.length} invoices the report ${onlyFailed} dropped`);
+  }
+} catch (e) {
+  if (e instanceof SelectionError) die(e.message);
+  throw e;
 }
 const work = sliceN !== null && sliceN < pool.length ? stratify(pool, sliceN) : pool;
 
