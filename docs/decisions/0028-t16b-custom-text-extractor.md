@@ -49,10 +49,27 @@ per font and a pen position without matrices) took Node warm from about 4 ms to 
 file, and 24 to 32 ms for opening plus fonts plus the content stream in the two samples taken. The remaining
 cost is spread evenly (no hot spot in a Node profile).
 
-## Open
+## Decision (user, 2026-12-18): option 1, amend the gate to measured numbers
 
-The cold median is about 19 ms, not 10 ms, so the Done-when is **not met**. Measured only for one layout and 3
-cold samples; the 25-sample protocol was not run because the result is far from the gate. Options, not chosen:
-(a) keep this (4 to 5 times cheaper than unpdf, 19 ms against a limit that is documented but not enforced) and
-amend the PRD gate to a measured number; (b) a pure-JS inflate and a text-only fast path for the `BT` blocks (a
-guess at 3 to 6 ms, more code to keep identical to pdf.js); (c) Workers Paid, which the free-only rule excludes.
+The documented free-plan limit is 10 ms of CPU per request and per Workflow step. It is not enforced on this
+account today. The gate becomes: cold median at most 25 ms and warm median at most 12 ms on all 5 layouts, from the
+25-sample protocol (5 cold deploys, then warm calls, per layout; biggest dev invoice per layout). Mitigations:
+(1) parse is its own Workflow step, so a CPU kill retries and likely lands on a warm isolate; T-18 maps a
+CPU-limit failure to `PARSE_CPU_LIMIT` only after retries are exhausted; (2) the unpdf fallback is unchanged;
+(3) Workers Paid is a config-only switch. No further optimisation is pursued.
+
+## Protocol result (2026-12-18, staging, `wrangler tail` cpuTime in ms): gate NOT confirmed
+
+| layout | cold median (5) | warm median | noop | unpdf warm, same window |
+| --- | --- | --- | --- | --- |
+| classic | 33 | 23 | 2 | 100 |
+| landscape_hsn | 28 | 23 | 0 | 89 |
+| minimal | 23 | 14 | 0 | 59 |
+| tally | 23 | 15.5 | 0 | 41 |
+| two_page | 20 | 13.5 | 0 | 79 |
+
+Cold passes (at most 25) on 3 of 5 layouts; warm passes (at most 12) on none. The same code measured about 10 ms
+warm and 19 ms cold earlier the same day, and unpdf measured 41 to 100 ms warm now against 17 to 44 ms in decision
+0024, so the staging machine was about 2 times slower in this window: the absolute gate depends on when it is
+measured. Relative to unpdf in the same window the custom extractor costs about 1/4 to 1/6. All calls returned
+`ok` with 0 CPU-limit errors. Not merged until the gate is re-measured or re-stated (see the report).
