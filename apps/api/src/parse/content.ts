@@ -53,7 +53,9 @@ const GFX_RUN = new RegExp(
   `(?:[ \\t\\r\\n]+|(?:${NUM}|${NAME}|${GFX_OP})(?=[ \\t\\r\\n]|$))+`,
   'y',
 );
-const GFX_TOKEN = /[^ \t\r\n]+/g;
+const GFX_SPLIT = /[ \t\r\n]+/;
+const GFX_INTEREST = /(?:^|[ \t\r\n])(q|Q|cm)(?=[ \t\r\n]|$)/g;
+const isSpace = (c: number): boolean => c === 0x20 || c === 0x0a || c === 0x0d || c === 0x09;
 const latin1 = new TextDecoder('latin1');
 
 /** pdf.js's own constants for deciding whether two glyphs belong to one text item. */
@@ -63,13 +65,21 @@ const NOT_A_SPACE = 0.03;
 const NEGATIVE_SPACE_MAX = -0.2;
 const LINE_FRACTION = 0.25;
 
+interface Glyph {
+  uni: string;
+  space: boolean;
+  w: number;
+}
+
 interface Item {
   str: string[];
   totalWidth: number;
   width: number;
   height: number;
   transform: M;
-  prevTransform: M;
+  /** Where the last glyph ended (pdf.js `prevTransform`, of which only e and f are read). */
+  prevE: number;
+  prevF: number;
   textAdvanceScale: number;
   fs: number;
 }
@@ -152,13 +162,13 @@ export function runContent(
 
   /** pdf.js `compareWithLastPosition`: false when the glyph lies off the page. */
   const compare = (adv: number): boolean => {
-    const t = textTransform();
-    const n = t[4];
-    const r = t[5];
+    // e and f of the glyph's transform, without building the matrix (the same arithmetic)
+    const n = tm[4] * ctm[0] + tm[5] * ctm[2] + ctm[4];
+    const r = tm[4] * ctm[1] + tm[5] * ctm[3] + ctm[5];
     if (n + adv < 0 || n > page.width || r < 0 || r > page.height) return false;
     if (!cur) return true;
-    const i = cur.prevTransform[4];
-    const a = cur.prevTransform[5];
+    const i = cur.prevE;
+    const a = cur.prevF;
     if (i === n && a === r) return true;
     const s = (n - i) / cur.textAdvanceScale;
     const l = r - a;
@@ -190,8 +200,26 @@ export function runContent(
     return true;
   };
 
+  /** Moves the pen along the text line (pdf.js `translateTextMatrix(x, 0)`); `tm` is always our own array. */
   const move = (x: number) => {
-    tm = mul([1, 0, 0, 1, x, 0], tm);
+    tm[4] += x * (tm[0] as number);
+    tm[5] += x * (tm[1] as number);
+  };
+  const glyphs = new Map<Type0Font, Map<number, Glyph>>();
+  const glyphOf = (f: Type0Font, code: number): Glyph => {
+    let m = glyphs.get(f);
+    if (!m) glyphs.set(f, (m = new Map()));
+    let g = m.get(code);
+    if (!g) {
+      const uni = f.toUnicode.get(code);
+      if (uni === undefined) return unsupported('glyph without a Unicode mapping');
+      // pdf.js treats every whitespace glyph alike: it moves the pen and only marks a word gap
+      const space = uni === ' ' || uni === '\u00a0';
+      if (!space && !PLAIN_GLYPH.test(uni)) return unsupported('glyph text outside the plain set');
+      g = { uni, space, w: f.width(code) };
+      m.set(code, g);
+    }
+    return g;
   };
 
   const build = (codes: number[], extra: number) => {
@@ -206,16 +234,10 @@ export function runContent(
     }
     const a = 0.001 * size;
     for (let e = 0; e < codes.length; e++) {
-      const code = codes[e] as number;
-      const uni = f.toUnicode.get(code);
-      if (uni === undefined) return unsupported('glyph without a Unicode mapping');
-      // pdf.js treats every whitespace glyph alike: it moves the pen and only marks a word gap
-      const spaceGlyph = uni === ' ' || uni === '\u00a0';
-      if (!spaceGlyph && !PLAIN_GLYPH.test(uni))
-        return unsupported('glyph text outside the plain set');
+      const g = glyphOf(f, codes[e] as number);
       let l = e + 1 === codes.length ? extra : 0;
-      let u = f.width(code) * a;
-      if (spaceGlyph) {
+      const u = g.w * a;
+      if (g.space) {
         l += u;
         move(l);
         saveLast(' ');
@@ -233,18 +255,21 @@ export function runContent(
           width: 0,
           height: Math.hypot(t[2], t[3]),
           transform: t,
-          prevTransform: t,
+          prevE: t[4],
+          prevF: t[5],
           textAdvanceScale: advanceScale(),
           fs: size,
         };
       }
       move(u);
       cur.width += u;
-      if (u) cur.prevTransform = textTransform();
-      if (saveLast(uni)) cur.str.push(' ');
-      cur.str.push(uni);
+      if (u) {
+        cur.prevE = tm[4] * ctm[0] + tm[5] * ctm[2] + ctm[4];
+        cur.prevF = tm[4] * ctm[1] + tm[5] * ctm[3] + ctm[5];
+      }
+      if (saveLast(g.uni)) cur.str.push(' ');
+      cur.str.push(g.uni);
       if (l) move(l);
-      u = 0;
     }
   };
 
@@ -278,17 +303,23 @@ export function runContent(
     const m = GFX_RUN.exec(text);
     if (!m) return false;
     const run = m[0];
-    let operands: number[] = [];
-    let consumed = 0; // up to the end of the last operator: operands left over belong to the next one
-    let count = 0;
-    GFX_TOKEN.lastIndex = 0;
-    for (let t = GFX_TOKEN.exec(run); t; t = GFX_TOKEN.exec(run)) {
-      const tok = t[0];
-      const c = tok.charCodeAt(0);
-      if (c === 0x2f || c === 0x2d || c === 0x2e || (c >= 0x30 && c <= 0x39)) {
-        operands.push(c === 0x2f ? Number.NaN : Number(tok));
-        continue;
-      }
+    // Operands left over after the last operator belong to the next (unlisted) operator.
+    let end = run.length;
+    for (;;) {
+      while (end > 0 && isSpace(run.charCodeAt(end - 1))) end--;
+      let from = end;
+      while (from > 0 && !isSpace(run.charCodeAt(from - 1))) from--;
+      if (from === end) break; // nothing left
+      const c = run.charCodeAt(from);
+      if (!(c === 0x2f || c === 0x2d || c === 0x2e || (c >= 0x30 && c <= 0x39))) break; // an operator
+      end = from;
+    }
+    if (end === 0) return false;
+    const used = run.slice(0, end);
+    // Only q, Q and cm change what we track; everything else in the run was proven harmless above.
+    GFX_INTEREST.lastIndex = 0;
+    for (let t = GFX_INTEREST.exec(used); t; t = GFX_INTEREST.exec(used)) {
+      const tok = t[1] as string;
       if (tok === 'q') {
         saved.push({ ctm, font, fontKey, size });
         if (saved.length > 256) return unsupported('graphics state nesting');
@@ -296,20 +327,31 @@ export function runContent(
         const sv = saved.pop();
         if (!sv) return unsupported('unbalanced Q');
         ({ ctm, font, fontKey, size } = sv);
-      } else if (tok === 'cm') {
+      } else {
         if (seenText) return unsupported('cm inside or after text');
-        if (operands.length !== 6 || operands.some(Number.isNaN))
+        const at = t.index + t[0].length - 2;
+        const before = used
+          .slice(Math.max(0, at - 160), at)
+          .trim()
+          .split(GFX_SPLIT);
+        const ops7 = before.slice(-7);
+        const six = ops7.slice(-6);
+        const nums = six.map((x) => (x.charCodeAt(0) === 0x2f ? Number.NaN : Number(x)));
+        // exactly six operands: the token before them is an operator, or the run starts there
+        const prev = ops7.length === 7 ? (ops7[0] as string) : null;
+        const prevIsOperand =
+          prev !== null &&
+          (prev.charCodeAt(0) === 0x2f ||
+            prev.charCodeAt(0) === 0x2d ||
+            prev.charCodeAt(0) === 0x2e ||
+            (prev.charCodeAt(0) >= 0x30 && prev.charCodeAt(0) <= 0x39));
+        if (six.length !== 6 || nums.some(Number.isNaN) || prevIsOperand)
           return unsupported('operands of cm');
-        ctm = mul(operands as M, ctm);
+        ctm = mul(nums as M, ctm);
       }
-      operands = [];
-      consumed = GFX_TOKEN.lastIndex;
-      count++;
     }
-    if (consumed === 0) return false;
-    ops += count;
-    if (ops > MAX_OPS) return unsupported('content stream too long');
-    lex.pos = start + consumed;
+    if (++ops > MAX_OPS) return unsupported('content stream too long');
+    lex.pos = start + end;
     return true;
   };
 
@@ -349,7 +391,7 @@ export function runContent(
       case 'BT':
         if (inText) return unsupported('nested BT');
         inText = true;
-        tm = I;
+        tm = [1, 0, 0, 1, 0, 0];
         break;
       case 'ET':
         inText = false;
