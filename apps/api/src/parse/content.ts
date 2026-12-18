@@ -41,6 +41,21 @@ const IGNORED = new Set(
 );
 const MAX_OPS = 2_000_000;
 
+// Fast path for runs of drawing operators (borders, fills: most of a WeasyPrint page's bytes). One
+// native regex proves that a run holds only numbers, simple names and operators from the list
+// below, each separated by white space; only q, Q and cm change anything we track. A run that does
+// not match goes through the full lexer, so this is an optimisation and never a different reading.
+const NUM = String.raw`-?(?:\d+\.?\d*|\.\d+)`;
+const NAME = String.raw`\/[A-Za-z0-9._+-]*`;
+const GFX_OP =
+  'm|l|c|v|y|h|re|S|s|f|F|f\\*|B|B\\*|b|b\\*|n|W|W\\*|gs|rg|RG|g|G|k|K|cs|CS|sc|SC|scn|SCN|w|J|j|M|d|ri|i|q|Q|cm';
+const GFX_RUN = new RegExp(
+  `(?:[ \\t\\r\\n]+|(?:${NUM}|${NAME}|${GFX_OP})(?=[ \\t\\r\\n]|$))+`,
+  'y',
+);
+const GFX_TOKEN = /[^ \t\r\n]+/g;
+const latin1 = new TextDecoder('latin1');
+
 /** pdf.js's own constants for deciding whether two glyphs belong to one text item. */
 const SPACE_IN_FLOW_MIN = 0.102;
 const SPACE_IN_FLOW_MAX = 0.6;
@@ -254,8 +269,53 @@ export function runContent(
     if (chunk.length > 0) build(chunk, 0);
   };
 
+  let text: string | null = null;
+  /** Reads a run of drawing operators in one go. False when the next token is not one. */
+  const fastGraphics = (): boolean => {
+    text ??= latin1.decode(data);
+    const start = lex.pos;
+    GFX_RUN.lastIndex = start;
+    const m = GFX_RUN.exec(text);
+    if (!m) return false;
+    const run = m[0];
+    let operands: number[] = [];
+    let consumed = 0; // up to the end of the last operator: operands left over belong to the next one
+    let count = 0;
+    GFX_TOKEN.lastIndex = 0;
+    for (let t = GFX_TOKEN.exec(run); t; t = GFX_TOKEN.exec(run)) {
+      const tok = t[0];
+      const c = tok.charCodeAt(0);
+      if (c === 0x2f || c === 0x2d || c === 0x2e || (c >= 0x30 && c <= 0x39)) {
+        operands.push(c === 0x2f ? Number.NaN : Number(tok));
+        continue;
+      }
+      if (tok === 'q') {
+        saved.push({ ctm, font, fontKey, size });
+        if (saved.length > 256) return unsupported('graphics state nesting');
+      } else if (tok === 'Q') {
+        const sv = saved.pop();
+        if (!sv) return unsupported('unbalanced Q');
+        ({ ctm, font, fontKey, size } = sv);
+      } else if (tok === 'cm') {
+        if (seenText) return unsupported('cm inside or after text');
+        if (operands.length !== 6 || operands.some(Number.isNaN))
+          return unsupported('operands of cm');
+        ctm = mul(operands as M, ctm);
+      }
+      operands = [];
+      consumed = GFX_TOKEN.lastIndex;
+      count++;
+    }
+    if (consumed === 0) return false;
+    ops += count;
+    if (ops > MAX_OPS) return unsupported('content stream too long');
+    lex.pos = start + consumed;
+    return true;
+  };
+
   while (!lex.eof()) {
     if (++ops > MAX_OPS) return unsupported('content stream too long');
+    if (!inText && stack.length === 0 && fastGraphics()) continue;
     const v = lex.value();
     if (!(v instanceof Keyword)) {
       stack.push(v);

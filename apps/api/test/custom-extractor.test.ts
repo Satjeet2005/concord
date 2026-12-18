@@ -286,6 +286,48 @@ describe('CustomExtractor is fail-closed: UNSUPPORTED_PDF, never partial text', 
     await refuses(miniPdf({ content: c }), /cm inside or after text/);
   });
 
+  it('drawing operators around text: q, Q and cm still scale the text that follows, and a dash array is read', async () => {
+    const t = `BT /F1 10 Tf 1 0 0 1 10 10 Tm [${hexOf('AB')}] TJ ET`;
+    const plain = await custom.extract(miniPdf({ content: `0 0 100 20 re f* ${t}` }));
+    const scaled = await custom.extract(
+      miniPdf({ content: `q 2 0 0 2 0 0 cm 0 0 5 5 re S ${t} Q` }),
+    );
+    const restored = await custom.extract(
+      miniPdf({ content: `q 2 0 0 2 0 0 cm 0 0 5 5 re S Q ${t}` }),
+    );
+    const dashed = await custom.extract(
+      miniPdf({ content: `[3 2] 0 d /a1.0 gs 0 0 0 rg 1 w ${t}` }),
+    );
+    expect(scaled[0]?.items[0]?.transform[0]).toBeCloseTo(20, 9);
+    expect(scaled[0]?.items[0]?.width).toBeCloseTo(2 * 10, 9); // 2 glyphs x 0.5 em x 10 pt x 2
+    expect(restored[0]?.items[0]).toEqual(plain[0]?.items[0]);
+    expect(dashed[0]?.items[0]).toEqual(plain[0]?.items[0]);
+  });
+
+  it('an image XObject between text is fine (it closes the open item); a form XObject is refused', async () => {
+    const t = (y: number) => `BT /F1 10 Tf 1 0 0 1 10 ${y} Tm [${hexOf('AB')}] TJ ET`;
+    const ok = await custom.extract(
+      miniPdf({ xobjects: true, content: `${t(10)} /Im1 Do ${t(30)}` }),
+    );
+    expect(ok[0]?.items.map((i) => i.str)).toEqual(['AB', 'AB']);
+    const drawn = await custom.extract(
+      miniPdf({ xobjects: true, content: `0 0 5 5 re f* /Im1 Do ${t(10)}` }),
+    );
+    expect(drawn[0]?.items.map((i) => i.str)).toEqual(['AB']);
+    await refuses(miniPdf({ xobjects: true, content: `${t(10)} /Fm1 Do` }), /non-image/);
+    await refuses(miniPdf({ content: `${t(10)} /Im1 Do` }), /non-image/);
+  });
+
+  it('refuses a cm with the wrong number of operands and an unknown operator among drawing operators', async () => {
+    const t = `BT /F1 10 Tf 1 0 0 1 10 10 Tm [${hexOf('AB')}] TJ ET`;
+    await refuses(miniPdf({ content: `1 0 0 1 0 cm ${t}` }), /operands of cm/);
+    await refuses(miniPdf({ content: `1 2 0 0 1 0 0 cm ${t}` }), /operands of cm/);
+    await refuses(miniPdf({ content: `0 0 5 5 re f* 3 sh ${t}` }), /operator sh/);
+    // delimiter-adjacent tokens are not the fast path's shape: the full lexer reads them the same way
+    const glued = await custom.extract(miniPdf({ content: `q/a1.0 gs ${t} Q` }));
+    expect(glued[0]?.items[0]?.str).toBe('AB');
+  });
+
   it('refuses a file with an object defined twice (an update it cannot order)', async () => {
     const twice = miniPdf({
       extraObjects: ['1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'],

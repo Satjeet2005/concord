@@ -24,6 +24,8 @@ export interface MiniOptions {
   /** Skip the ToUnicode entry. */
   noToUnicode?: boolean;
   filter?: string;
+  /** Adds an image XObject /Im1 and a form XObject /Fm1 to the page resources. */
+  xobjects?: boolean;
 }
 
 const cmap = (extra = ''): string => {
@@ -57,7 +59,7 @@ export function miniPdf(o: MiniOptions = {}): Uint8Array {
   objs.push(`1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n`);
   objs.push(`2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n`);
   objs.push(
-    `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox ${o.mediaBox ?? '[0 0 612 792]'} /Resources << /Font << /F1 4 0 R >> >> /Contents ${
+    `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox ${o.mediaBox ?? '[0 0 612 792]'} /Resources << /Font << /F1 4 0 R >> ${o.xobjects ? '/XObject << /Im1 7 0 R /Fm1 8 0 R >>' : ''} >> /Contents ${
       contents.length === 1 ? contentRefs[0] : `[${contentRefs.join(' ')}]`
     } ${o.pageExtra ?? ''} >>\nendobj\n`,
   );
@@ -70,6 +72,14 @@ export function miniPdf(o: MiniOptions = {}): Uint8Array {
     `5 0 obj\n<< /Type /Font /Subtype /CIDFontType2 /BaseFont /TEST /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /DW 500 >>\nendobj\n`,
   );
   objs.push(`6 0 obj\n${stream('', o.toUnicodeBody ?? cmap())}\nendobj\n`);
+  if (o.xobjects) {
+    objs.push(
+      `7 0 obj\n${stream('/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 ', 'x')}\nendobj\n`,
+    );
+    objs.push(
+      `8 0 obj\n${stream('/Type /XObject /Subtype /Form /BBox [0 0 10 10] ', 'q Q')}\nendobj\n`,
+    );
+  }
   contents.forEach((c, i) => {
     objs.push(`${10 + i} 0 obj\n${stream(o.filter ?? '', c)}\nendobj\n`);
   });
