@@ -213,8 +213,12 @@ export async function callLlm<T>(deps: LlmDeps, req: LlmRequest<T>): Promise<Llm
         // A request that reached the provider counts against its quota whatever came back (4xx,
         // 5xx, 429, a body that did not parse) and keeps its RPM slot. Only a gateway cache hit is free.
         await deps.sink.recordRequest(key, now(), { input: 0, output: 0 });
-        if (!APICallError.isInstance(e) || e.statusCode !== 429) throw e;
+        // 429 and 5xx are transient (a 503 "high demand" is common on the free tier): back off and retry.
+        const status = APICallError.isInstance(e) ? (e.statusCode ?? 0) : 0;
+        if (!APICallError.isInstance(e) || !(status === 429 || (status >= 500 && status <= 599)))
+          throw e;
         if (tryNo === retries) {
+          if (status !== 429) throw e; // still failing: this invoice fails, the run goes on
           skipped.push(`${key}: still rate limited after ${retries + 1} tries`);
           break;
         }

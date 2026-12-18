@@ -17,7 +17,7 @@ import { callLlm, type LlmDeps, type LlmResult } from '../llm';
 import { PROMPTS, promptVersion } from '../prompts';
 
 /** Prompt versions in use (decision 0027: v1's nested schema is rejected by Gemini). */
-const PROMPT_EXTRACT = 'extract.invoice@v2' as const;
+const PROMPT_EXTRACT = 'extract.invoice@v3' as const;
 const PROMPT_REPAIR = 'extract.repair@v2' as const;
 
 /** Document text goes in a delimited block; the prompt says everything inside is data. */

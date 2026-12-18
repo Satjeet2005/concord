@@ -99,12 +99,19 @@ describe('runExtractBatch', () => {
       expect((await r.promise).fatal?.status).toBe(code);
       expect(r.model.doGenerateCalls).toHaveLength(1);
     }
-    const r = run([item(1), item(2)], status(500), reply('{"entries":[]}'));
+    // a 500 is retried up to 3 attempts; still failing, that invoice fails and the next one runs
+    const r = run(
+      [item(1), item(2)],
+      status(500),
+      status(500),
+      status(500),
+      reply('{"entries":[]}'),
+    );
     const out = await r.promise;
     expect(out.fatal).toBeNull();
     expect(out.failures).toHaveLength(1);
     expect(out.results).toHaveLength(1);
-    expect(r.model.doGenerateCalls).toHaveLength(2);
+    expect(r.model.doGenerateCalls).toHaveLength(4);
   });
 
   it('fails one invoice, not the run, when a reply is not valid output', async () => {

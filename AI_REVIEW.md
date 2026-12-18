@@ -210,3 +210,19 @@ Copy this block to the top of the list below.
 - what the code did: the extraction schema sent to Gemini was the nested `InvoiceExtraction` (nullable unions, bounded arrays, long names); Gemini answered HTTP 400 "too many states for serving" on every call. `callLlm` recorded a request only after a successful reply, and refunded the RPM slot after any error, so the script reported 0 provider requests while 15 had been sent, and a retry or the next document could exceed the real limit. The script also treated the 400 as a per-invoice failure and went on to send 29 more doomed requests.
 - how it was caught: the first real 30-invoice slice (0 of 30 scored) against the AI Studio request count. The mock model could not show it: it accepts any schema.
 - tests added: `llm-call.test.ts` (failed requests count, also in `model_usage`; 4xx never retried; retries and failed requests use RPM slots; budget hook; plain JSON mode), `run-batch.test.ts` (a provider 400 aborts after one request), `extract-invoice.test.ts` (the provider schema has no bounds, unions or long names), `flat.test.ts`. A real one-request check against Gemini confirmed the flat schema is accepted.
+
+### 2026-12-18 · T-17 · a 5xx was not retried, so a busy provider dropped invoices
+
+- status: draft
+- ticket: T-17
+- what the code did: `callLlm` retried only a 429 and rethrew every other error, including 503 "high demand". When I made 4xx errors fatal I never separated them from 5xx, which are transient. In the real 30-invoice slice 6 invoices were dropped, each after a single request, and the gate was not met only because of them.
+- how it was caught: the user's slice report (6 dropped on Gemini 503). The earlier test "does not retry or hide other errors" pinned the wrong behaviour with a 500, so it passed.
+- tests added: `llm-call.test.ts` (503, 503, 200 succeeds and counts 3 requests; retry-after honoured on a 503; three 503s give up with the error, all counted), `run-batch.test.ts` (a persistent 500 fails only that invoice after 3 attempts). The old 500 test now uses a 404.
+
+### 2026-12-18 · T-17 · prompt v2 let tally descriptions swallow the bracketed SKU
+
+- status: draft
+- ticket: T-17
+- what the code did: `extract.invoice@v2` did not say what to do with "led torch [trc-led]". On tally invoices the model put the whole text in `line.description`, so 22 descriptions scored wrong (all 22 wrong values in the slice).
+- how it was caught: the user's slice, per-field failures grouped by layout. The oracle could not show it because it answers from the labels.
+- test added: `prompts.test.ts` pins `extract.invoice@v3` and its bracket rule (v2 untouched). The real check is the tally run recorded in the T-17 report.

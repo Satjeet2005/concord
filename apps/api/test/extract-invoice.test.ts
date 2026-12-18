@@ -107,7 +107,7 @@ describe('extractInvoice', () => {
     expect(field(r, 'header.grandTotal').norm).toBe(118000);
     expect(field(r, 'header.poNumber')).toMatchObject({ norm: null, grounded: true });
     expect(h.sink.rows).toHaveLength(1);
-    expect(h.sink.rows[0]?.promptVersion).toBe('extract.invoice@v2');
+    expect(h.sink.rows[0]?.promptVersion).toBe('extract.invoice@v3');
   });
 
   it('sends the provider a flat schema: no nesting, bounds, nullable unions or long names', async () => {
@@ -148,7 +148,7 @@ describe('extractInvoice', () => {
     });
     expect(field(r, 'header.invoiceNumber')).toMatchObject({ norm: 'INV77', grounded: true });
     expect(h.sink.rows.map((x) => x.promptVersion)).toEqual([
-      'extract.invoice@v2',
+      'extract.invoice@v3',
       'extract.repair@v2',
     ]);
     expect(h.prompts[1]).toContain('invoiceNumber');

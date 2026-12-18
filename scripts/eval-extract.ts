@@ -20,6 +20,8 @@
  *   --max-requests N   hard limit on provider requests this run (default: the model's throttled daily cap)
  *   --already-used N   requests already made today outside this counter (counted once, e.g. an earlier run)
  *   --schema plain     plain JSON output validated here, instead of a provider-enforced schema
+ *   --layout NAME      only invoices of this layout (e.g. tally)
+ *   --only-failed FILE re-run only the invoices a previous report listed under `failures`
  *   --oracle           answer from the labels instead of calling a model; must score 100%, exit 2 otherwise
  *   --dir PATH         generated split folder (default datagen/out/dev)
  *   --out PATH         report folder (default evals/reports)
@@ -117,7 +119,29 @@ function stratify<T extends { layout: string; injections: string[] }>(items: T[]
   }
   return items.filter((i) => picked.has(i));
 }
-const work = sliceN !== null && sliceN < all.length ? stratify(all, sliceN) : all;
+const layoutOnly = arg('--layout');
+const onlyFailed = arg('--only-failed');
+let pool = all;
+if (layoutOnly) {
+  pool = pool.filter((i) => i.layout === layoutOnly);
+  if (pool.length === 0)
+    die(
+      `--layout ${layoutOnly}: no such layout. Layouts: ${[...new Set(all.map((i) => i.layout))].sort().join(', ')}`,
+    );
+}
+if (onlyFailed) {
+  if (!existsSync(onlyFailed)) die(`--only-failed: no such report: ${onlyFailed}`);
+  const prev = JSON.parse(readFileSync(onlyFailed, 'utf8')) as {
+    failures?: Array<{ id: string }>;
+    stopped?: string | null;
+  };
+  const ids = new Set((prev.failures ?? []).map((f) => f.id));
+  pool = pool.filter((i) => ids.has(`${i.caseId}/${i.inv.docFile}`));
+  const missing = [...ids].filter((id) => !pool.some((i) => `${i.caseId}/${i.inv.docFile}` === id));
+  if (missing.length) die(`--only-failed: not in this split/layout: ${missing.join(', ')}`);
+  console.log(`--only-failed: ${pool.length} invoices the report ${onlyFailed} dropped`);
+}
+const work = sliceN !== null && sliceN < pool.length ? stratify(pool, sliceN) : pool;
 
 const readJson = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
 const models = ModelsConfig.parse(readJson('apps/api/config/models.default.json'));

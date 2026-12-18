@@ -230,16 +230,9 @@ describe('callLlm', () => {
   });
 
   it('does not retry or hide other errors', async () => {
-    const boom = new APICallError({
-      message: 'server error',
-      url: 'x',
-      requestBodyValues: {},
-      statusCode: 500,
-      isRetryable: false,
-    });
-    const m = mock(boom);
+    const m = mock(apiError(404));
     const s = setup({ handles: { 'gemini-3.5-flash-lite': { model: m } } });
-    await expect(callLlm(s.deps, request())).rejects.toBe(boom);
+    await expect(callLlm(s.deps, request())).rejects.toMatchObject({ statusCode: 404 });
     expect(m.doGenerateCalls).toHaveLength(1);
     expect(s.sink.rows).toHaveLength(0);
     const bad = setup({
@@ -258,6 +251,42 @@ describe('callLlm', () => {
       isRetryable: false,
     });
   const COUNT = 'gemini-3.5-flash-lite|2026-12-18';
+
+  it('retries a 5xx with backoff: 503, 503, 200 succeeds and counts 3 requests, each through the throttle', async () => {
+    const m = mock(apiError(503), apiError(503), reply('{"answer":"ok"}'));
+    const s = setup({ handles: { 'gemini-3.5-flash-lite': { model: m } } });
+    s.deps.random = () => 0.5;
+    const r = await callLlm(s.deps, request());
+    expect(r.output.answer).toBe('ok');
+    expect(m.doGenerateCalls).toHaveLength(3);
+    expect(s.sink.counts.get(COUNT)).toBe(3);
+    expect(s.sleeps).toEqual([1250, 2250]);
+    expect(s.sink.rows).toHaveLength(1);
+  });
+
+  it('honours retry-after on a 5xx', async () => {
+    const withHeader = new APICallError({
+      message: 'busy',
+      url: 'x',
+      requestBodyValues: {},
+      statusCode: 503,
+      responseHeaders: { 'retry-after': '4' },
+      isRetryable: true,
+    });
+    const s = setup({
+      handles: { 'gemini-3.5-flash-lite': { model: mock(withHeader, reply('{"answer":"ok"}')) } },
+    });
+    await callLlm(s.deps, request());
+    expect(s.sleeps).toEqual([4000]);
+  });
+
+  it('gives up on a 5xx after 3 attempts with the error, all 3 counted, no failover', async () => {
+    const m = mock(apiError(503), apiError(503), apiError(503), reply('{"answer":"ok"}'));
+    const s = setup({ handles: { 'gemini-3.5-flash-lite': { model: m } } });
+    await expect(callLlm(s.deps, request())).rejects.toMatchObject({ statusCode: 503 });
+    expect(m.doGenerateCalls).toHaveLength(3);
+    expect(s.sink.counts.get(COUNT)).toBe(3);
+  });
 
   it('counts a request that fails, whatever the status: 400, 429, 500 and a body that does not fit the schema', async () => {
     for (const failure of [apiError(400), apiError(500), rateLimited('0'), reply('{"wrong":1}')]) {

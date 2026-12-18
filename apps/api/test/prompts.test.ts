@@ -15,12 +15,19 @@ const PUBLISHED: Record<string, string> = {
   'extract.repair@v1': '24743eda2aa3cd2f0e9aed7db42b9abad7263a2a487d944aca8dd52472f0525d',
   'extract.invoice@v2': '9f29442d1d9de68e9233947b1fe5f60122897f55387b81d1e044ff74e9365390',
   'extract.repair@v2': '4ebb32aa4951fe64ec4d47ac7bafa7c13556f8b8e7f11484bf1bd0dea3b3507f',
+  'extract.invoice@v3': 'bd5973ada465fe6d0cff7ac99b3c91321d1182ebf604ad55999773ac2987011e',
 };
 
 describe('prompts', () => {
   it('pins the hash of every published version, and every version is pinned', () => {
     expect(Object.keys(PROMPTS).sort()).toEqual(Object.keys(PUBLISHED).sort());
     for (const [id, text] of Object.entries(PROMPTS)) expect(sha(text), id).toBe(PUBLISHED[id]);
+  });
+
+  it('v3 tells the model a bracketed code after a description is the SKU, and v2 does not', () => {
+    expect(PROMPTS['extract.invoice@v3']).toMatch(/square brackets/);
+    expect(PROMPTS['extract.invoice@v3']).toMatch(/line\.sku/);
+    expect(PROMPTS['extract.invoice@v2']).not.toMatch(/square brackets/);
   });
 
   it('treats the document as untrusted data in every prompt', () => {
