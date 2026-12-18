@@ -137,7 +137,7 @@ concord/
 
 ## Data model (D1)
 
-Twenty-one tables in D1: the nineteen below plus `model_usage` and `embedding_cache` (decision 0015). Raw PDFs and parsed text spans live in the `blobs` table as BLOBs (keys `pdf/{docId}` and `spans/{docId}`), behind a `BlobStore` interface; only the boxes a field actually cites are copied into the field tables. One D1 row, so one blob, holds at most 2,000,000 bytes; we cap blobs at 1,900,000 (decision 0008). Write the schema in Drizzle; the SQL below is the contract it must generate.
+Twenty-two tables in D1: the nineteen below plus `model_usage`, `embedding_cache` (decision 0015) and `request_counters` (decision 0023). Raw PDFs and parsed text spans live in the `blobs` table as BLOBs (keys `pdf/{docId}` and `spans/{docId}`), behind a `BlobStore` interface; only the boxes a field actually cites are copied into the field tables. One D1 row, so one blob, holds at most 2,000,000 bytes; we cap blobs at 1,900,000 (decision 0008). Write the schema in Drizzle; the SQL below is the contract it must generate.
 
 ```sql
 -- Batches and documents
@@ -726,7 +726,7 @@ type InvoiceDetail = {
 - Auth: `Authorization: Bearer <token>`; KV maps tokens to seeded users (clerk, manager, CFO). `/v1/eval-runs` POST and `/v1/masters/*` need the CI token.
 - Errors: RFC 9457 `application/problem+json` with a stable `code` (`VALIDATION_FAILED`, `UNAUTHORIZED`, `FORBIDDEN_ROLE`, `NOT_FOUND`, `INVALID_STATE`, `PAYLOAD_TOO_LARGE`, `RATE_LIMITED`).
 - Pagination: opaque cursor encoding `(sort value, id)`; default `limit` 25, max 100.
-- Rate limits: the Workers rate-limiting binding on `/v1/batches/sample` and `/v1/ask`, 10 per minute per IP.
+- Rate limits: fixed-window counters in the D1 table `request_counters` (decision 0023; the Workers rate-limiting binding did not refuse a call on staging, finding F6). `/v1/batches/sample`: 10 per minute per IP, plus a global cap of 10 sample batches per Pacific day, both set in `config:limits` (default `apps/api/config/limits.default.json`). The daily cap protects the 500 requests a day Gemini quota from many visitors. `/v1/ask` gets the same per-IP limit when it is built (T-23).
 - CORS: only the web app’s origin.
 
 ## Security, observability and configuration
@@ -769,6 +769,7 @@ The security model assumes every invoice is hostile: no text inside a document c
 
 | Key | Contents |
 | --- | --- |
+| `config:limits` | Caps on the public sample route: calls per IP per minute and sample batches per Pacific day. Seed file `apps/api/config/limits.default.json`; schema in `packages/contracts` (decision 0023) |
 | `config:models` | Model entries with their free-tier limits (RPM, TPM, RPD, throttle %), a fallback chain per purpose (`classify`, `extract`, `agent`, `ask`), the embedding model and the daily-usage table (`model_usage`). Defaults: Flash-Lite for classify, extract, agent; Flash for ask; Workers AI `gpt-oss-20b` last. Seed file `apps/api/config/models.default.json`; schema in `packages/contracts` (decisions 0001, 0006) |
 | `config:policy` | The policy JSON from the Routing section |
 | `config:prices` | Billed price per model (0 on free tiers), dated paid-equivalent reference prices in micro-USD (pick by call date), and the INR exchange rate (decision 0011) |
@@ -776,7 +777,7 @@ The security model assumes every invoice is hostile: no text inside a document c
 | `prompt:{name}@{version}` | Prompt text |
 | `auth:token:{sha256}` | `{ userId, role }` (the SHA-256 of a seeded bearer token; the token itself is never stored) |
 
-**Bindings (`wrangler.jsonc`):** `DB` (D1, which also holds the file blobs), `CONFIG` (KV), `POLICY_INDEX` (Vectorize), `AI` (Workers AI), `RECONCILE` (Workflow), `BATCH_AGENT` (Durable Object, SQLite class), `RATE_LIMITER`; var `AI_GATEWAY_ID`. Run Vectorize and Workers AI against remote resources during local development. Use separate `staging` and `production` environments, each with its own D1 database.
+**Bindings (`wrangler.jsonc`):** `DB` (D1, which also holds the file blobs), `CONFIG` (KV), `POLICY_INDEX` (Vectorize), `AI` (Workers AI), `RECONCILE` (Workflow), `BATCH_AGENT` (Durable Object, SQLite class); var `AI_GATEWAY_ID`. Run Vectorize and Workers AI against remote resources during local development. Use separate `staging` and `production` environments, each with its own D1 database.
 
 ## Testing and eval harness
 
@@ -880,7 +881,7 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
   Done when, for every dev case, every labelled header value appears in the joined span text of its invoice.
 - [ ] T-17 Extract, ground and repair
 
-  Done when an eval run on dev shows field accuracy of at least 0.95 and no ungrounded field on a `ready` invoice.
+  Done when an eval run on dev shows field accuracy of at least 0.95 and no ungrounded field on a `ready` invoice. Also: running the sample batch twice gives AI Gateway cache hits on the second run and adds no `model_usage` requests, which is the real protection for the Gemini daily quota; the report states the gateway's cache TTL and whether it covers a second run (decision 0023).
 
   Sub-task (from T-09): tag each failed case with the first stage that diverged from its label (extraction, grounding), and add `--repeat` to the runner.
 - [ ] T-18 BatchAgent, ReconcileWorkflow and events

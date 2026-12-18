@@ -32,9 +32,6 @@
     { "name": "concord-reconcile", "binding": "RECONCILE", "class_name": "ReconcileWorkflow" }
   ],
   "durable_objects": { "bindings": [{ "name": "BATCH_AGENT", "class_name": "BatchAgent" }] },
-  "ratelimits": [
-    { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
-  ],
   "vars": { "AI_GATEWAY_ID": "REPLACE_WITH_DEV_GATEWAY_ID" },
 
   "env": {
@@ -62,9 +59,6 @@
         }
       ],
       "durable_objects": { "bindings": [{ "name": "BATCH_AGENT", "class_name": "BatchAgent" }] },
-      "ratelimits": [
-        { "name": "RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
-      ],
       "vars": { "AI_GATEWAY_ID": "concord-staging" }
     },
     "production": {
@@ -91,9 +85,6 @@
         }
       ],
       "durable_objects": { "bindings": [{ "name": "BATCH_AGENT", "class_name": "BatchAgent" }] },
-      "ratelimits": [
-        { "name": "RATE_LIMITER", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } }
-      ],
       "vars": { "AI_GATEWAY_ID": "REPLACE_WITH_PRODUCTION_GATEWAY_ID" }
     }
   }

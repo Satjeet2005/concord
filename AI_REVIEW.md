@@ -170,3 +170,11 @@ Copy this block to the top of the list below.
 - what the code did: three of my first tests failed for reasons in the test data, not the rules: a known vendor in another state was billed with the wrong tax type (`TAX_TYPE_MISMATCH` appeared), and two same-date invoices with identical lines were genuine duplicates.
 - how it was caught: running the new tests; the evaluator's output was right and the fixtures were not.
 - test added: no new test; the helper now bills intra-state for whatever supplier it is given, and the same-date test uses different quantities.
+
+### 2026-12-18 · T-15 follow-up · daily cap on the sample route was never wired in
+
+- status: draft
+- ticket: T-15 (F6 follow-up)
+- what the code did: my edit script replaced text in `routes/batches.ts` without asserting the text was found. The formatter had already reflowed those lines, so the replace matched nothing and the daily-cap check was silently missing. The first run of the new limit tests would have passed the per-IP cases but not the daily ones.
+- how it was caught: the new daily-cap test (`expected 202 to be 429`) and a counter test (`sample:day` was 0 after a 202). The same run showed `Retry-After` missing because `problem()` ignored headers set on the context.
+- test added: `apps/api/test/limits.test.ts` (daily cap across IPs, Pacific-midnight rollover, daily slot not used by a refused or no-sample call, header checks). I now assert every scripted replacement matched.

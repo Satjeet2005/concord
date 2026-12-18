@@ -137,3 +137,18 @@ export const PricesConfig = z.object({
   ),
 });
 export type PricesConfig = z.infer<typeof PricesConfig>;
+
+/**
+ * KV key `config:limits`. Caps on the public sample route. The per-IP limit protects against one
+ * caller; the daily cap protects the Gemini free-tier quota (500 requests a day) from many callers.
+ */
+export const LimitsConfig = z.object({
+  version: z.literal(1),
+  sample: z.object({
+    /** Calls to POST /v1/batches/sample per IP per UTC minute. */
+    perIpPerMinute: PosInt,
+    /** Sample batches created per Pacific day, across every caller. */
+    batchesPerDay: PosInt,
+  }),
+});
+export type LimitsConfig = z.infer<typeof LimitsConfig>;

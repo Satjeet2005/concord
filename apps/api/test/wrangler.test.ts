@@ -49,7 +49,6 @@ const PRD_BINDINGS = [
   'd1:DB',
   'do:BATCH_AGENT',
   'kv:CONFIG',
-  'ratelimit:RATE_LIMITER',
   'var:AI_GATEWAY_ID',
   'vectorize:POLICY_INDEX',
   'workflow:RECONCILE',
