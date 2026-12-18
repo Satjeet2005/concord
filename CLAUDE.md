@@ -71,7 +71,7 @@ At my request, you may run these git commands **without asking**:
 
 `git init`, `git status`, `git diff`, `git log`, `git show`, `git add`, `git commit`, `git switch` / `git checkout -b` (create or change branch), `git merge` (a ticket branch into `main`), `git stash` (push, pop, list), `git mv`.
 
-**Ask me first, every time:** `push`, `pull`, `fetch`, `remote`, `reset`, `rebase`, `restore`, `revert`, `clean`, `rm`, `commit --amend`, `tag`, `config`, deleting a branch or a stash, anything with `--force`, and any command that rewrites history or throws away uncommitted work. Never force-push.
+**Ask me first, every time, even when the command is harmless:** `push`, `pull`, `fetch`, `remote`, `reset`, `rebase`, `restore`, `revert`, `clean`, `rm`, `commit --amend`, `tag`, `config`, deleting a branch or a stash, anything with `--force`, and any command that rewrites history or throws away uncommitted work. Never force-push.
 
 **Workflow**
 
@@ -79,6 +79,7 @@ At my request, you may run these git commands **without asking**:
 - One branch per ticket, named like `t-11-gstin-tax-rules`, cut from `main`. When the ticket's checks pass, merge it back with `git merge --no-ff`.
 - Commit small and often. Every commit on `main` passes `pnpm check`.
 - Commit messages follow Conventional Commits and carry the ticket id: `feat(core): add GSTIN check digit [T-11]`. The body says why, not what.
+- Gate on exit codes, never on output text: run `pnpm check && git commit ...` (or `set -e`). Never judge a check by grepping its output; a grep that finds a line succeeds even when the check failed.
 - Before every commit, read `git diff --staged`. Never stage secrets, `.env*` (other than `.env.example`), `.dev.vars`, private keys, or any file over 5 MB.
 
 ## Project Safety Rules

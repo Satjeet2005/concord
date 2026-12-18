@@ -890,6 +890,8 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
 
   Done when US-03 passes, and a step forced to throw on its first attempt resumes with no duplicate rows (asserted by row counts). The hold-expiry sweep (re-route every `on_hold` invoice past `holdExpiresOn`) runs at batch start and at GRN import, and running it twice changes nothing.
 
+  The parse step is its own Workflow step. A step failure caused by the CPU limit is mapped to the invoice failure reason `PARSE_CPU_LIMIT` only after the step's retries are exhausted (a retry usually lands on a warm isolate); a test forces a CPU-limit failure on every attempt and on the first attempt only (decisions 0024, 0028).
+
   Sub-task (from T-09): the runner follows the batch WebSocket until `batch.done` instead of polling `GET /v1/batches/:id`.
 - [ ] T-19 Match and route steps
 
