@@ -23,7 +23,6 @@ beforeAll(async () => {
     AI_GATEWAY_ID: 'x',
     HASH_PEPPER: PEPPER,
     CI_TOKEN: TOKEN,
-    RATE_LIMITER: {} as RateLimit,
     RECONCILE: {} as Workflow,
   };
 });

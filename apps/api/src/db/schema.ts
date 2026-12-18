@@ -362,6 +362,23 @@ export const modelUsage = sqliteTable(
   (t) => [primaryKey({ columns: [t.model, t.pacificDate] })],
 );
 
+/**
+ * Fixed-window request counters for the public routes: one row per (scope, bucket). The scope names
+ * what is counted (`sample:ip:{ip}` per minute, `sample:day` per Pacific day) and the bucket is the
+ * window. One conditional upsert counts and checks in a single statement (decision 0023). In D1,
+ * not KV, because KV allows only 1,000 writes a day.
+ */
+export const requestCounters = sqliteTable(
+  'request_counters',
+  {
+    scope: text('scope').notNull(),
+    bucket: text('bucket').notNull(),
+    count: integer('count').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.scope, t.bucket] })],
+);
+
 /** Embeddings cached by text hash, so the same text is never embedded twice. */
 export const embeddingCache = sqliteTable(
   'embedding_cache',

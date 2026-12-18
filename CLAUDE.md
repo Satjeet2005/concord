@@ -166,3 +166,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0020 | 2026-12-17 | T-13 evaluator: s_qty scores on ordered quantity, duplicates suppress receipt codes too, golden invoices, amount-at-risk formulas | `docs/decisions/0020-t13-evaluator.md`                      |
 | 0021 | 2026-12-18 | T-14 routing: asOf passed in, hold counts from received date, waived exceptions never make an invoice ready; hold-expiry mechanism proposed, not chosen | `docs/decisions/0021-t14-routing.md`                        |
 | 0022 | 2026-12-18 | T-15 batches: public rate-limited sample, `created` status, 50-file cap, idempotent start, sample loader | `docs/decisions/0022-t15-batch-upload-sample.md`              |
+| 0023 | 2026-12-18 | F6: D1 request counters replace the rate-limit binding; per-IP limit plus a global daily cap on sample batches, in `config:limits` | `docs/decisions/0023-f6-d1-request-counters.md`                |

@@ -20,33 +20,25 @@ class FakeKv {
 export interface Fakes {
   env: Env;
   workflowsCreated: Array<{ id: string; params: unknown }>;
-  limitCalls: string[];
 }
 
 /** An Env on a real local D1, with fake KV, rate limiter and Workflow so tests never reach Cloudflare. */
 export async function makeEnv(
   d1: D1Database,
-  opts: { limit?: number; workflowFails?: string } = {},
+  opts: { workflowFails?: string; limits?: unknown } = {},
 ): Promise<Fakes> {
   const kv = new Map<string, string>();
   for (const [role, token] of Object.entries(TOKENS)) {
     kv.set(`auth:token:${await sha256Hex(token)}`, JSON.stringify({ userId: `usr_${role}`, role }));
   }
+  if (opts.limits) kv.set('config:limits', JSON.stringify(opts.limits));
   const workflowsCreated: Fakes['workflowsCreated'] = [];
-  const limitCalls: string[] = [];
-  const limit = opts.limit ?? 10;
   const env = {
     DB: d1,
     CONFIG: new FakeKv(kv) as unknown as KVNamespace,
     AI_GATEWAY_ID: 'x',
     HASH_PEPPER: 'pepper-for-tests',
     CI_TOKEN: CI,
-    RATE_LIMITER: {
-      limit: async ({ key }: { key: string }) => {
-        limitCalls.push(key);
-        return { success: limitCalls.length <= limit };
-      },
-    } as unknown as RateLimit,
     RECONCILE: {
       create: async (o: { id: string; params: unknown }) => {
         if (opts.workflowFails) throw new Error(opts.workflowFails);
@@ -58,7 +50,7 @@ export async function makeEnv(
       },
     } as unknown as Workflow,
   } satisfies Env;
-  return { env, workflowsCreated, limitCalls };
+  return { env, workflowsCreated };
 }
 
 /** Bytes that start like a PDF, `size` long in total. */

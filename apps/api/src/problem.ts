@@ -30,10 +30,11 @@ export function problem(
   code: ProblemCode,
   detail: string,
   extra: Record<string, unknown> = {},
+  headers: Record<string, string> = {},
 ): Response {
   const body = { type: 'about:blank', title: TITLES[code], status, code, detail, ...extra };
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'content-type': 'application/problem+json' },
+    headers: { ...headers, 'content-type': 'application/problem+json' },
   });
 }

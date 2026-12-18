@@ -11,8 +11,8 @@ import { requireUser, type UserVars } from '../auth';
 import { makeDb } from '../db/client';
 import { detId } from '../db/ids';
 import { batches, blobs, documents, invoices } from '../db/schema';
+import { sampleIpLimit, takeDailySample } from '../limits';
 import { problem } from '../problem';
-import { rateLimit } from '../rate-limit';
 import { sha256HexBytes } from '../security';
 import { D1BlobStore, readLimited } from '../storage';
 
@@ -171,7 +171,7 @@ batchRoutes.post('/:id/start', requireUser, async (c) => {
 });
 
 /** Public: a demo visitor loads the sample batch with one call (US-01). Limited per IP. */
-batchRoutes.post('/sample', rateLimit, async (c) => {
+batchRoutes.post('/sample', sampleIpLimit, async (c) => {
   const db = makeDb(c.env.DB);
   const samples = await db
     .select({ key: blobs.key, sha256: blobs.sha256 })
@@ -180,6 +180,17 @@ batchRoutes.post('/sample', rateLimit, async (c) => {
     .orderBy(blobs.key);
   if (samples.length === 0) {
     return problem(c, 409, 'INVALID_STATE', 'The sample files are not loaded on this server.');
+  }
+  // The daily cap protects the model quota from many visitors; only a batch that will start counts.
+  if (!(await takeDailySample(c.env))) {
+    return problem(
+      c,
+      429,
+      'RATE_LIMITED',
+      'The sample batch has reached its daily limit; try again tomorrow.',
+      { scope: 'daily' },
+      { 'retry-after': '3600' },
+    );
   }
   const batchId = await detId('bat', crypto.randomUUID());
   const now = Date.now();

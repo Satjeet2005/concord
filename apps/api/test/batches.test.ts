@@ -318,22 +318,6 @@ describe('US-01: load the sample batch with one call', () => {
     expect(await count('batches')).toBe(0);
   });
 
-  it('is limited per IP: the 11th call in a minute gets RATE_LIMITED', async () => {
-    await load('a/one.pdf', fakePdf(300, 1));
-    const statuses: number[] = [];
-    for (let i = 0; i < 11; i++) {
-      const r = await app.request(
-        '/v1/batches/sample',
-        { method: 'POST', headers: { 'cf-connecting-ip': '203.0.113.7' } },
-        f.env,
-      );
-      statuses.push(r.status);
-    }
-    expect(statuses.slice(0, 10).every((s) => s === 202)).toBe(true);
-    expect(statuses[10]).toBe(429);
-    expect(f.limitCalls.every((k) => k === '203.0.113.7')).toBe(true);
-  });
-
   it('loading samples needs the CI token and a PDF', async () => {
     const noToken = await app.request('/v1/samples', { method: 'PUT', body: fakePdf(100) }, f.env);
     expect(noToken.status).toBe(401);
