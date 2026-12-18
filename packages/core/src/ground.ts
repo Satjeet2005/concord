@@ -1,0 +1,189 @@
+/**
+ * Grounding: proves a value the model returned really sits in the spans it cited, before anything
+ * downstream trusts it (PRD "Extraction and grounding"). Pure: it never calls a model and never
+ * decides a status; a failure becomes FIELD_UNVERIFIED or a repair call elsewhere.
+ */
+import { normaliseAmount, normaliseDate, normaliseQuantity, normaliseRate } from './normalise';
+import { type ParsedDocument, spanText } from './spans';
+
+export type FieldKind = 'amount' | 'quantity' | 'date' | 'rate' | 'text';
+
+/** Field name (header or line) to how its value is compared with the cited text. */
+export const FIELD_KINDS = {
+  invoiceNumber: 'text',
+  invoiceDate: 'date',
+  poNumber: 'text',
+  supplierName: 'text',
+  supplierGstin: 'text',
+  buyerGstin: 'text',
+  placeOfSupply: 'text',
+  bankAccount: 'text',
+  ifsc: 'text',
+  taxableTotal: 'amount',
+  cgstTotal: 'amount',
+  sgstTotal: 'amount',
+  igstTotal: 'amount',
+  grandTotal: 'amount',
+  description: 'text',
+  sku: 'text',
+  hsn: 'text',
+  quantity: 'quantity',
+  uom: 'text',
+  unitPrice: 'amount',
+  gstRate: 'rate',
+  lineTaxable: 'amount',
+} as const satisfies Record<string, FieldKind>;
+
+export type GroundFailure = 'UNKNOWN_SPAN' | 'VALUE_NOT_IN_SPANS' | 'NULL_WITH_SPANS';
+
+export interface Citation {
+  page: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface GroundInput {
+  kind: FieldKind;
+  /** As the model returned it, null when the document does not show the value. */
+  value: string | null;
+  spanIds: number[];
+  doc: ParsedDocument;
+}
+
+export type GroundResult =
+  { ok: true; citation: Citation[] } | { ok: false; reason: GroundFailure };
+
+/** A near match passes at this Levenshtein ratio or higher. */
+export const TEXT_MATCH_RATIO = 0.92;
+
+const round1 = (n: number): number => Math.round(n * 10) / 10;
+
+/**
+ * The best match of `value` against any substring of `text`: 1 - (fewest edits) / value length
+ * (Sellers' variant of Levenshtein, with a free start and end in `text`). 0 when either is empty.
+ */
+export function levenshteinRatioInText(value: string, text: string): number {
+  const m = value.length;
+  const n = text.length;
+  if (m === 0 || n === 0) return 0;
+  let prev = Array.from({ length: n + 1 }, () => 0);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) {
+      const sub = (prev[j - 1] ?? 0) + (value[i - 1] === text[j - 1] ? 0 : 1);
+      cur.push(Math.min(sub, (prev[j] ?? 0) + 1, (cur[j - 1] ?? 0) + 1));
+    }
+    prev = cur;
+  }
+  return Math.max(0, 1 - Math.min(...prev) / m);
+}
+
+const collapse = (s: string): string => s.toLowerCase().replace(/\s+/g, ' ').trim();
+const squash = (s: string): string => s.toLowerCase().replace(/\s+/g, '');
+
+const DATE_TOKENS = [
+  /\d{4}-\d{1,2}-\d{1,2}/g,
+  /\d{1,2}[/-]\d{1,2}[/-]\d{2,4}/g,
+  /\d{1,2}(?:st|nd|rd|th)?[ -][A-Za-z]{3,9}\.?,?[ -]\d{2,4}/g,
+];
+
+function matches(kind: Exclude<FieldKind, 'text'>, value: string, text: string): boolean {
+  switch (kind) {
+    case 'amount': {
+      const want = normaliseAmount(value);
+      if (!want.ok) return false;
+      return (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).some((t) => {
+        const r = normaliseAmount(t);
+        return r.ok && r.value === want.value;
+      });
+    }
+    case 'quantity': {
+      const want = normaliseQuantity(value);
+      if (!want.ok) return false;
+      // Each number, with and without the unit printed after it.
+      const tokens = [
+        ...(text.match(/\d[\d,]*(?:\.\d+)?(?:\s*[A-Za-z]+)?/g) ?? []),
+        ...(text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []),
+      ];
+      return tokens.some((t) => {
+        const r = normaliseQuantity(t);
+        return r.ok && r.value.milli === want.value.milli;
+      });
+    }
+    case 'date': {
+      const want = normaliseDate(value);
+      if (!want.ok) return false;
+      return DATE_TOKENS.flatMap((re) => text.match(re) ?? []).some((t) => {
+        const r = normaliseDate(t);
+        return r.ok && r.value === want.value;
+      });
+    }
+    case 'rate': {
+      const want = normaliseRate(value);
+      if (!want.ok) return false;
+      const tokens = [
+        ...(text.match(/\d+(?:\.\d+)?\s*%/g) ?? []),
+        ...(text.match(/@\s*\d+(?:\.\d+)?/g) ?? []),
+        ...(/^\s*\d+(?:\.\d+)?\s*$/.test(text) ? [text] : []),
+      ];
+      return tokens.some((t) => {
+        const r = normaliseRate(t);
+        return r.ok && r.value === want.value;
+      });
+    }
+  }
+}
+
+function textMatches(value: string, text: string): boolean {
+  const v = collapse(value);
+  if (v === '') return false;
+  const t = collapse(text);
+  if (t.includes(v)) return true;
+  // The same characters with different spacing (a GSTIN printed in groups).
+  if (squash(t).includes(squash(v))) return true;
+  return levenshteinRatioInText(v, t) >= TEXT_MATCH_RATIO;
+}
+
+/** The union of the cited boxes, one per page. */
+function citationOf(doc: ParsedDocument, ids: number[]): Citation[] {
+  const want = new Set(ids);
+  const byPage = new Map<number, { x0: number; y0: number; x1: number; y1: number }>();
+  for (const s of doc.spans) {
+    if (!want.has(s.id)) continue;
+    const b = byPage.get(s.page);
+    if (!b) byPage.set(s.page, { x0: s.x, y0: s.y, x1: s.x + s.w, y1: s.y + s.h });
+    else {
+      b.x0 = Math.min(b.x0, s.x);
+      b.y0 = Math.min(b.y0, s.y);
+      b.x1 = Math.max(b.x1, s.x + s.w);
+      b.y1 = Math.max(b.y1, s.y + s.h);
+    }
+  }
+  return [...byPage]
+    .sort((a, b) => a[0] - b[0])
+    .map(([page, b]) => ({
+      page,
+      x: round1(b.x0),
+      y: round1(b.y0),
+      w: round1(b.x1 - b.x0),
+      h: round1(b.y1 - b.y0),
+    }));
+}
+
+export function ground({ kind, value, spanIds, doc }: GroundInput): GroundResult {
+  if (value === null) {
+    return spanIds.length === 0
+      ? { ok: true, citation: [] }
+      : { ok: false, reason: 'NULL_WITH_SPANS' };
+  }
+  const known = new Set(doc.spans.map((s) => s.id));
+  if (spanIds.some((id) => !known.has(id))) return { ok: false, reason: 'UNKNOWN_SPAN' };
+  if (spanIds.length === 0) return { ok: false, reason: 'VALUE_NOT_IN_SPANS' };
+  const text = spanText(doc, spanIds);
+  const found = kind === 'text' ? textMatches(value, text) : matches(kind, value, text);
+  return found
+    ? { ok: true, citation: citationOf(doc, spanIds) }
+    : { ok: false, reason: 'VALUE_NOT_IN_SPANS' };
+}
