@@ -26,6 +26,17 @@ export {
   normaliseQuantity,
   normaliseRate,
 } from './normalise';
+export type {
+  DupCandidate,
+  EvalEnv,
+  EvalInvoice,
+  EvalLine,
+  EvalPolicy,
+  EvalResult,
+  EvalState,
+  PoInput,
+} from './rules/evaluate';
+export { evaluateInvoice, evaluateSequence, lineKey, toDupCandidate } from './rules/evaluate';
 export {
   gstinInvalid,
   gstRateInvalid,

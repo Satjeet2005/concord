@@ -22,8 +22,6 @@ export type PoLine = {
   readonly packSizeMilli: number | null;
   readonly qtyMilli: number;
   readonly unitPricePaise: number;
-  /** Ordered minus billed-to-date, in PO units. Supplied by the caller (running totals are T-13). */
-  readonly openQtyMilli: number;
 };
 
 /** Cosine similarity of two texts in [-1, 1], injected by the caller (embeddings live outside core). */
@@ -97,11 +95,11 @@ export function pairScore(
     const diff = Math.abs(converted.unitPricePaise - po.unitPricePaise);
     if (po.unitPricePaise === 0) price = diff === 0 ? FULL : 0;
     else price = FULL - Math.min(FULL, mulDivRoundHalfUp(diff, 5 * FULL, po.unitPricePaise));
-    if (converted.qtyMilli <= po.openQtyMilli) qty = FULL;
+    if (converted.qtyMilli <= po.qtyMilli) qty = FULL;
     else if (po.qtyMilli > 0) {
       qty = Math.max(
         0,
-        FULL - mulDivRoundHalfUp(converted.qtyMilli - po.openQtyMilli, FULL, po.qtyMilli),
+        FULL - mulDivRoundHalfUp(converted.qtyMilli - po.qtyMilli, FULL, po.qtyMilli),
       );
     }
   }
