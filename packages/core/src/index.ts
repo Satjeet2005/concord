@@ -1,4 +1,11 @@
-export type { CitedIn, ExtractionIn, FieldFailure, GroundedField, Scope } from './extraction';
+export type {
+  CitedIn,
+  ExtractionIn,
+  FieldFailure,
+  FinishPolicy,
+  GroundedField,
+  Scope,
+} from './extraction';
 export {
   applyRepair,
   CRITICAL_CONFIDENCE,
@@ -69,6 +76,8 @@ export {
   taxTypeMismatch,
   validRatesOn,
 } from './rules/gst';
+export type { ImpliedRateInput, RateFromTotalsInput } from './rules/implied-rate';
+export { gstRateFromTotals, impliedSingleRate } from './rules/implied-rate';
 export type { NormInvoice, NormLine, RuleException, Severity } from './rules/types';
 export { totalGstPaise } from './rules/types';
 export type { ParsedDocument, RawPage, RawTextItem, Span } from './spans';

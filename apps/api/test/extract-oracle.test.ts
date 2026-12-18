@@ -38,7 +38,11 @@ describe('oracle scores 100% on the five layout fixtures', () => {
           sleep: async () => {},
         },
         parsed.doc,
-        { contentId: 'sha256:fixture', stepKey: `fixture:${layout}` },
+        {
+          contentId: 'sha256:fixture',
+          stepKey: `fixture:${layout}`,
+          policy: { taxRoundingPaise: 100 },
+        },
       );
       const res = resultOf(
         { caseId: entry.caseId, docFile: entry.docFile, layout, injections: entry.injections },
@@ -52,10 +56,15 @@ describe('oracle scores 100% on the five layout fixtures', () => {
       expect(report.overall.total).toBeGreaterThan(14);
       expect(res.invariantViolations).toEqual([]);
       expect(res.stats.failedBeforeRepair).toEqual([]);
-      // Only the tally layout leaves anything out, and only its line GST rates.
-      expect(report.excluded.map((e) => `${e.layout}:${e.name}`)).toEqual(
-        layout === 'tally' ? ['tally:line.gstRate'] : [],
-      );
+      // This tally fixture is single-rate, so its line rates are derived from the tax total and
+      // counted; nothing is left out. (Multi-rate tally invoices are excluded, see accuracy.ts.)
+      expect(report.excluded).toEqual([]);
+      if (layout === 'tally') {
+        const rates = ex.fields.filter((x) => x.scope === 'line' && x.field === 'gstRate');
+        expect(rates).toHaveLength(entry.lines.length);
+        for (const r of rates)
+          expect(r).toMatchObject({ derived: true, norm: 1800, grounded: true });
+      }
     });
   }
 
@@ -74,7 +83,7 @@ describe('oracle scores 100% on the five layout fixtures', () => {
         sleep: async () => {},
       },
       parsed.doc,
-      { contentId: 'x', stepKey: 'x' },
+      { contentId: 'x', stepKey: 'x', policy: { taxRoundingPaise: 100 } },
     );
     const wrongLabel: InvoiceLabel = {
       ...entry,

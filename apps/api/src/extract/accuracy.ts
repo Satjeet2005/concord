@@ -39,15 +39,18 @@ export interface InvoiceLabel {
 }
 
 /**
- * Labelled values the layout never prints, so no reader can extract them. They are left out of the
- * accuracy denominator and listed in the report. Each entry is backed by a test over every dev
+ * Labelled values the layout never prints, so no reader can read them off the page. When the
+ * extraction still produces a value (a rate derived from the tax total, decision 0026) the value is
+ * scored like any other, so a wrong derived rate counts. When it produces nothing (a multi-rate
+ * invoice has no single rate to derive) the field is left out of the accuracy denominator and
+ * listed in the report. Each entry is backed by a test over every dev
  * invoice of the layout (`parse-dataset.test.ts`).
  */
 export const NOT_PRINTED: ReadonlyArray<{ layout: string; name: string; why: string }> = [
   {
     layout: 'tally',
     name: 'line.gstRate',
-    why: 'the tally layout prints no GST rate per line; tax appears only as invoice-level Output CGST/SGST/IGST',
+    why: 'the tally layout prints no GST rate per line, and on a multi-rate invoice no single rate can be derived from the tax total (path 2 checks it against the PO instead)',
   },
 ];
 export const isNotPrinted = (layout: string, name: string): boolean =>
@@ -149,7 +152,7 @@ export function scoreInvoice(
         expected: exp,
         actual: act,
         ok,
-        ...(isNotPrinted(layout, `line.${name}`) ? { excluded: true } : {}),
+        ...(act === null && isNotPrinted(layout, `line.${name}`) ? { excluded: true } : {}),
       });
     }
   });

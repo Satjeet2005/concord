@@ -90,7 +90,11 @@ function harness(...replies: unknown[]) {
   };
   return { deps, sink, prompts };
 }
-const opts = { contentId: 'sha256:abc', stepKey: 'extract:doc_1' };
+const opts = {
+  contentId: 'sha256:abc',
+  stepKey: 'extract:doc_1',
+  policy: { taxRoundingPaise: 100 },
+};
 const field = (r: Awaited<ReturnType<typeof extractInvoice>>, key: string) => {
   const f = r.fields.find((x) => x.key === key);
   if (!f) throw new Error(`no field ${key}`);

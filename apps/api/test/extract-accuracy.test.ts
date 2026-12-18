@@ -271,6 +271,18 @@ describe('buildReport and the gate', () => {
     ]);
   });
 
+  it('scores a value the extraction derived on a not-printed field, so a wrong derived rate counts', () => {
+    const l = label();
+    const derived = (bp: number) =>
+      perfect().map((x) => (x.key === 'line.1.gstRate' ? f(x.key, bp, { derived: true }) : x));
+    const right = scoreInvoice(derived(1800), l, 'tally').find((x) => x.key === 'line.1.gstRate');
+    expect(right).toMatchObject({ ok: true });
+    expect(right?.excluded).toBeUndefined();
+    const wrong = scoreInvoice(derived(4000), l, 'tally').find((x) => x.key === 'line.1.gstRate');
+    expect(wrong).toMatchObject({ ok: false });
+    expect(wrong?.excluded).toBeUndefined();
+  });
+
   it('marks only the listed layout and field as not printed', () => {
     const l = label();
     const miss = perfect().filter((x) => x.key !== 'line.1.gstRate');

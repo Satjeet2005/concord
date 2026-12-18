@@ -212,6 +212,9 @@ if (!oracle) {
   );
 }
 
+const policy = readJson('apps/api/config/policy/ap_policy.json') as {
+  taxRoundingPaise: { value: number };
+};
 const extractor = new UnpdfExtractor();
 const results: InvoiceResult[] = [];
 const failures: Array<{ id: string; why: string }> = [];
@@ -229,7 +232,11 @@ for (const [n, it] of work.entries()) {
   parseCache.set(it, parsed.doc);
   const contentId = `sha256:${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}`;
   try {
-    const ex = await extractInvoice(deps, parsed.doc, { contentId, stepKey: `eval:${id}` });
+    const ex = await extractInvoice(deps, parsed.doc, {
+      contentId,
+      stepKey: `eval:${id}`,
+      policy: { taxRoundingPaise: policy.taxRoundingPaise.value },
+    });
     results.push(
       resultOf(
         {

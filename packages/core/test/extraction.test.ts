@@ -298,6 +298,179 @@ describe('finishExtraction: derived tax totals from HSN rows', () => {
   });
 });
 
+describe('finishExtraction: line GST rate derived from the printed tax total (tally layout)', () => {
+  // spans: 1 date; 2 Item A; 3 1,000.00; 4 Item B; 5 2,000.00; 6 Output IGST; 7 540.00
+  const doc = grid([
+    ['Date 05/10/2026'],
+    ['Item A', '1,000.00'],
+    ['Item B', '2,000.00'],
+    ['Output IGST', '540.00'],
+  ]);
+  const line = (taxable: CitedIn, rate: CitedIn = nul) => ({
+    description: nul,
+    sku: nul,
+    hsn: nul,
+    quantity: nul,
+    uom: nul,
+    unitPrice: nul,
+    gstRate: rate,
+    lineTaxable: taxable,
+  });
+  const ext: ExtractionIn = {
+    ...blank(),
+    invoiceDate: c('05/10/2026', [1]),
+    igstTotal: c('540.00', [7]),
+    lines: [line(c('1,000.00', [3])), line(c('2,000.00', [5]))],
+  };
+  const policy = { taxRoundingPaise: 100 };
+  const run = (e: ExtractionIn, opts: { taxRoundingPaise: number } | null = policy) =>
+    finishExtraction(groundExtraction(e, doc), doc, opts ?? undefined);
+
+  it('gives every line the one slab the tax total implies, marked derived, citing the tax total and every line taxable', () => {
+    const f = run(ext);
+    for (const n of [1, 2]) {
+      expect(get(f, `line.${n}.gstRate`)).toMatchObject({
+        norm: 1800,
+        derived: true,
+        grounded: true,
+        raw: null,
+        dropped: false,
+        critical: false,
+      });
+      expect(get(f, `line.${n}.gstRate`).spanIds).toEqual([3, 5, 7]);
+    }
+    expect(get(f, 'line.1.gstRate').citation).toEqual([{ page: 1, x: 220, y: 60, w: 40, h: 50 }]);
+  });
+
+  it('allows the policy rounding tolerance: Rs 1 off still derives, and a zero tolerance does not', () => {
+    const d = grid([
+      ['Date 05/10/2026'],
+      ['Item A', '1,000.00'],
+      ['Item B', '2,000.00'],
+      ['Output IGST', '541.00'],
+    ]);
+    const e: ExtractionIn = { ...ext, igstTotal: c('541.00', [7]) };
+    const near = finishExtraction(groundExtraction(e, d), d, { taxRoundingPaise: 100 });
+    expect(get(near, 'line.1.gstRate')).toMatchObject({ norm: 1800, derived: true });
+    const strict = finishExtraction(groundExtraction(e, d), d, { taxRoundingPaise: 0 });
+    expect(get(strict, 'line.1.gstRate')).toMatchObject({ norm: null, derived: false });
+  });
+
+  it('takes the lowest confidence of the inputs', () => {
+    const f = run({
+      ...ext,
+      igstTotal: c('540.00', [7], 0.9),
+      lines: [line(c('1,000.00', [3], 0.85)), line(c('2,000.00', [5]))],
+    });
+    expect(get(f, 'line.2.gstRate').confidence).toBe(0.85);
+  });
+
+  it('uses a tax total printed as CGST plus SGST', () => {
+    // spans: 1 date; 2 Item A; 3 3,000.00; 4 CGST; 5 270.00; 6 SGST; 7 270.00
+    const d = grid([
+      ['Date 05/10/2026'],
+      ['Item A', '3,000.00'],
+      ['CGST', '270.00'],
+      ['SGST', '270.00'],
+    ]);
+    const e: ExtractionIn = {
+      ...blank(),
+      invoiceDate: c('05/10/2026', [1]),
+      cgstTotal: c('270.00', [5]),
+      sgstTotal: c('270.00', [7]),
+      lines: [line(c('3,000.00', [3]))],
+    };
+    const f = finishExtraction(groundExtraction(e, d), d, policy);
+    expect(get(f, 'line.1.gstRate')).toMatchObject({ norm: 1800, derived: true });
+    expect(get(f, 'line.1.gstRate').spanIds).toEqual([3, 5, 7]);
+  });
+
+  it('derives nothing when no single slab fits (a multi-rate invoice) and leaves the rate null', () => {
+    // 700.00 on 3,000.00 is 23.3%
+    const doc2 = grid([
+      ['Date 05/10/2026'],
+      ['Item A', '1,000.00'],
+      ['Item B', '2,000.00'],
+      ['Output IGST', '700.00'],
+    ]);
+    const f = finishExtraction(
+      groundExtraction({ ...ext, igstTotal: c('700.00', [7]) }, doc2),
+      doc2,
+      policy,
+    );
+    expect(get(f, 'line.1.gstRate')).toMatchObject({ norm: null, derived: false, grounded: true });
+    expect(get(f, 'line.2.gstRate')).toMatchObject({ norm: null, derived: false, grounded: true });
+  });
+
+  it('does not derive when the invoice prints a rate on any line', () => {
+    const f = run({
+      ...ext,
+      lines: [line(c('1,000.00', [3]), c('18%', [1])), line(c('2,000.00', [5]))],
+    });
+    expect(get(f, 'line.1.gstRate')).toMatchObject({ derived: false });
+    expect(get(f, 'line.2.gstRate')).toMatchObject({ norm: null, derived: false });
+  });
+
+  it('does not derive when an input is missing or not grounded', () => {
+    expect(get(run({ ...ext, invoiceDate: nul }), 'line.1.gstRate').derived).toBe(false);
+    expect(get(run({ ...ext, igstTotal: nul }), 'line.1.gstRate').derived).toBe(false);
+    expect(
+      get(run({ ...ext, lines: [line(nul), line(c('2,000.00', [5]))] }), 'line.1.gstRate').derived,
+    ).toBe(false);
+    expect(get(run({ ...ext, igstTotal: c('540.00', [1]) }), 'line.1.gstRate').derived).toBe(false); // span 1 does not hold it
+    expect(
+      get(
+        run({ ...ext, lines: [line(c('1,000.00', [1])), line(c('2,000.00', [5]))] }),
+        'line.1.gstRate',
+      ).derived,
+    ).toBe(false);
+  });
+
+  it('does not derive without the policy tolerance, or with no lines', () => {
+    expect(get(run(ext, null), 'line.1.gstRate').derived).toBe(false);
+    expect(run({ ...ext, lines: [] }).filter((x) => x.field === 'gstRate')).toEqual([]);
+  });
+
+  it('applies the invoice date: 12% implied before 22 Sep 2025 is a slab, after it is not', () => {
+    const docOld = grid([
+      ['Date 05/09/2025'],
+      ['Item A', '1,000.00'],
+      ['Item B', '2,000.00'],
+      ['Output IGST', '360.00'],
+    ]);
+    const old = { ...ext, invoiceDate: c('05/09/2025', [1]), igstTotal: c('360.00', [7]) };
+    expect(
+      get(finishExtraction(groundExtraction(old, docOld), docOld, policy), 'line.1.gstRate').norm,
+    ).toBe(1200);
+    const post = { ...old, invoiceDate: c('25/09/2025', [1]) };
+    const docNew = grid([
+      ['Date 25/09/2025'],
+      ['Item A', '1,000.00'],
+      ['Item B', '2,000.00'],
+      ['Output IGST', '360.00'],
+    ]);
+    expect(
+      get(finishExtraction(groundExtraction(post, docNew), docNew, policy), 'line.1.gstRate').norm,
+    ).toBeNull();
+  });
+
+  it('implies 0% from a zero tax total on a taxable invoice', () => {
+    const d = grid([['Date 05/10/2026'], ['Item A', '3,000.00'], ['Output IGST', '0.00']]);
+    const e: ExtractionIn = {
+      ...blank(),
+      invoiceDate: c('05/10/2026', [1]),
+      igstTotal: c('0.00', [5]),
+      lines: [line(c('3,000.00', [3]))],
+    };
+    expect(
+      get(finishExtraction(groundExtraction(e, d), d, policy), 'line.1.gstRate'),
+    ).toMatchObject({
+      norm: 0,
+      derived: true,
+    });
+  });
+});
+
 describe('finishExtraction: policy after repair', () => {
   const doc = grid([['Invoice No.: INV81', 'Supplier: Dash Associates Ltd', 'Total 100.00']]);
   const base = {

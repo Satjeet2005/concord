@@ -6,6 +6,7 @@ import {
 import {
   applyRepair,
   type ExtractionIn,
+  type FinishPolicy,
   failedFields,
   finishExtraction,
   formatSpanLines,
@@ -42,6 +43,8 @@ export interface ExtractResult {
 }
 
 export interface ExtractOptions {
+  /** `taxRoundingPaise` from the AP policy (the implied-rate tolerance). */
+  policy: FinishPolicy;
   /**
    * Stable id shown to the model: the content sha256 prefix, so the same file in two batches gives
    * the same prompt and hits the gateway cache (T-18).
@@ -133,5 +136,5 @@ export async function extractInvoice(
     stats.stillFailed = requested.filter((k) => still.has(k));
     stats.repaired = requested.length - stats.stillFailed.length;
   }
-  return { fields: finishExtraction(fields, doc), stats };
+  return { fields: finishExtraction(fields, doc, opts.policy), stats };
 }

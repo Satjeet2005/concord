@@ -21,6 +21,7 @@ import {
   normaliseQuantity,
   normaliseRate,
 } from './normalise';
+import { impliedSingleRate } from './rules/implied-rate';
 import type { ParsedDocument, Span } from './spans';
 
 export const HEADER_FIELDS = [
@@ -247,13 +248,70 @@ function deriveTotals(fields: GroundedField[], doc: ParsedDocument): GroundedFie
   });
 }
 
+export interface FinishPolicy {
+  /** `taxRoundingPaise` from the AP policy: the tolerance for the implied-rate check. */
+  taxRoundingPaise: number;
+}
+
+/**
+ * An invoice that prints no GST rate on any line (the tally layout) gets one from its tax total:
+ * if Sigma tax / Sigma taxable is exactly one valid slab on the invoice date, every line's rate is
+ * that slab, `derived`, citing the tax-total and line-taxable spans. Nothing is derived when a line
+ * prints a rate, an input is missing or not grounded, or no single slab fits (a multi-rate invoice
+ * is checked against the PO by `gstRateFromTotals`).
+ */
+function deriveLineRates(
+  fields: GroundedField[],
+  doc: ParsedDocument,
+  policy: FinishPolicy,
+): GroundedField[] {
+  const rates = fields.filter((f) => f.scope === 'line' && f.field === 'gstRate');
+  if (rates.length === 0 || rates.some((f) => f.raw !== null || f.spanIds.length > 0))
+    return fields;
+  const date = fields.find((f) => f.key === 'header.invoiceDate');
+  const taxes = fields.filter(
+    (f) => f.scope === 'header' && ['cgstTotal', 'sgstTotal', 'igstTotal'].includes(f.field),
+  );
+  const taxables = fields.filter((f) => f.scope === 'line' && f.field === 'lineTaxable');
+  const inputs = [...taxes.filter((f) => f.norm !== null), ...taxables];
+  const usable =
+    typeof date?.norm === 'string' &&
+    date.grounded &&
+    taxables.length === rates.length &&
+    taxables.every((f) => typeof f.norm === 'number') &&
+    taxes.some((f) => typeof f.norm === 'number') &&
+    inputs.every((f) => f.grounded);
+  if (!usable) return fields;
+  const rate = impliedSingleRate({
+    invoiceDate: date.norm as string,
+    taxablePaise: taxables.reduce((n, f) => n + (f.norm as number), 0),
+    taxPaise: taxes.reduce((n, f) => n + (typeof f.norm === 'number' ? f.norm : 0), 0),
+    tolerancePaise: policy.taxRoundingPaise,
+  });
+  if (rate === null) return fields;
+  const spanIds = [...new Set(inputs.flatMap((f) => f.spanIds))].sort((a, b) => a - b);
+  const citation = citationOf(doc, spanIds);
+  const confidence = Math.min(...inputs.map((f) => f.confidence));
+  return fields.map((f) =>
+    f.scope === 'line' && f.field === 'gstRate'
+      ? { ...f, norm: rate, spanIds, confidence, citation, derived: true }
+      : f,
+  );
+}
+
 /**
  * After the repair call (or when nothing needed repair): derive absent tax totals, then apply the
  * policy. A critical field under CRITICAL_CONFIDENCE is unverified even if it grounds; a failed
  * non-critical field becomes null; a failed critical field stays, ungrounded.
  */
-export function finishExtraction(fields: GroundedField[], doc: ParsedDocument): GroundedField[] {
-  return deriveTotals(fields, doc).map((f) => {
+export function finishExtraction(
+  fields: GroundedField[],
+  doc: ParsedDocument,
+  policy?: FinishPolicy,
+): GroundedField[] {
+  const withTotals = deriveTotals(fields, doc);
+  const withRates = policy ? deriveLineRates(withTotals, doc, policy) : withTotals;
+  return withRates.map((f) => {
     if (f.grounded && f.critical && f.confidence < CRITICAL_CONFIDENCE) {
       return { ...f, grounded: false, reason: 'LOW_CONFIDENCE' as const };
     }
