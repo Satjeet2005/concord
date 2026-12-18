@@ -8,6 +8,7 @@
       "!**/.wrangler",
       "!**/.venv",
       "!datagen/out",
+      "!.cache",
       "!evals/reports",
       "!pnpm-lock.yaml",
       "!uv.lock",

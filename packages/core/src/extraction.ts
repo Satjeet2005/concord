@@ -345,7 +345,7 @@ export function formatSpanLines(
   const around = new Set(opts.aroundSpanIds ?? []);
   const keep = new Set<VisualLine>();
   const hits = lines.filter((l) => l.spans.some((s) => around.has(s.id)));
-  if (hits.length === 0) lines.forEach((l) => keep.add(l));
+  if (hits.length === 0) for (const l of lines) keep.add(l);
   for (const h of hits) {
     for (const l of lines) {
       if (l.page === h.page && Math.abs(l.no - h.no) <= (opts.radius ?? 2)) keep.add(l);

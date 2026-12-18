@@ -178,3 +178,19 @@ Copy this block to the top of the list below.
 - what the code did: my edit script replaced text in `routes/batches.ts` without asserting the text was found. The formatter had already reflowed those lines, so the replace matched nothing and the daily-cap check was silently missing. The first run of the new limit tests would have passed the per-IP cases but not the daily ones.
 - how it was caught: the new daily-cap test (`expected 202 to be 429`) and a counter test (`sample:day` was 0 after a 202). The same run showed `Retry-After` missing because `problem()` ignored headers set on the context.
 - test added: `apps/api/test/limits.test.ts` (daily cap across IPs, Pacific-midnight rollover, daily slot not used by a refused or no-sample call, header checks). I now assert every scripted replacement matched.
+
+### 2026-12-18 · T-17 · the RPM throttle was rebuilt on every call and limited nothing
+
+- status: draft
+- ticket: T-17
+- what the code did: `callLlm` created `new Throttle(...)` when no throttle was passed in, once per call, so the sliding window never held more than one request and the 12-requests-a-minute limit (decision 0006) was never applied.
+- how it was caught: the test "the 13th call in a minute waits until the first one is 60 seconds old" got no wait.
+- test added: `apps/api/test/llm-call.test.ts` (RPM wait, cache-hit refund, `Throttle` unit). The throttle now lives on the `LlmDeps` object. Note: in a Worker the window is per isolate, so the RPM limit is a best effort across isolates (the daily quota is in D1 and is exact); T-18 must keep model calls to one place or add a Durable Object counter if that matters.
+
+### 2026-12-18 · T-17 · a scripted edit landed between an `if` and its body
+
+- status: draft
+- ticket: T-17
+- what the code did: in `scripts/eval-extract.ts` an `--oracle` line was inserted by a replace script between a one-line `if` (reflowed by Biome onto two lines) and its body, so `entry.rpm` became `NaN` on every run; the throttle's `live.length < NaN` is never true, so the first model call waited forever.
+- how it was caught: the oracle run printed its header and then hung; a debug script that called `extractInvoice` directly worked, which pointed at the script's own setup.
+- test added: none yet for the script. Follow-up: `Throttle.acquire` should reject a non-finite or non-positive `rpm` instead of waiting forever (test added with this entry's fix), and edits to scripts are made on content with braces, as for the earlier slip.

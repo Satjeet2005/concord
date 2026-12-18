@@ -17,3 +17,4 @@ datagen/out/
 evals/reports/
 coverage/
 .DS_Store
+.cache/
