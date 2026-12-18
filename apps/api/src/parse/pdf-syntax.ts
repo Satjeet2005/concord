@@ -46,7 +46,14 @@ const MAX_ITEMS = 100_000;
 
 export class Lexer {
   pos = 0;
-  constructor(readonly b: Uint8Array) {}
+  /**
+   * `refs` reads `N G R` as a reference. Content streams and CMaps have none, and looking ahead
+   * after every integer is the most expensive thing a lexer can do there, so they switch it off.
+   */
+  constructor(
+    readonly b: Uint8Array,
+    readonly refs = true,
+  ) {}
 
   skipSpace(): void {
     const b = this.b;
@@ -203,37 +210,66 @@ export class Lexer {
   private word(): PdfValue {
     const b = this.b;
     const start = this.pos;
+    const c0 = b[start] as number;
+    // Numbers by hand: a content stream is mostly numbers, and a regex per token is slow when cold.
+    if ((c0 >= 0x30 && c0 <= 0x39) || c0 === 0x2d || c0 === 0x2b || c0 === 0x2e) {
+      let p = start;
+      const sign = c0 === 0x2d || c0 === 0x2b;
+      if (sign) p++;
+      let int = 0;
+      let digits = 0;
+      let c = b[p] as number;
+      while (c >= 0x30 && c <= 0x39) {
+        int = int * 10 + (c - 0x30);
+        digits++;
+        c = b[++p] as number;
+      }
+      const decimal = c === 0x2e;
+      if (decimal) {
+        c = b[++p] as number;
+        while (c >= 0x30 && c <= 0x39) {
+          digits++;
+          c = b[++p] as number;
+        }
+      }
+      if (digits > 0 && digits <= 15 && (p >= b.length || !isRegular(b[p] as number))) {
+        this.pos = p;
+        if (decimal) return Number(ascii(b, start, p));
+        const n = c0 === 0x2d ? -int : int;
+        return !sign && this.refs ? this.maybeRef(n) : n;
+      }
+    }
     while (this.pos < b.length && isRegular(b[this.pos] as number)) this.pos++;
     const w = ascii(b, start, this.pos);
-    if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(w)) {
-      const n = Number(w);
-      if (/^\d+$/.test(w)) {
-        // `N G R`: look ahead without consuming on a miss.
-        const save = this.pos;
-        this.skipSpace();
-        const gStart = this.pos;
-        while (
-          this.pos < b.length &&
-          (b[this.pos] as number) >= 0x30 &&
-          (b[this.pos] as number) <= 0x39
-        )
-          this.pos++;
-        if (this.pos > gStart && WS.has(b[this.pos] ?? -1)) {
-          this.skipSpace();
-          if (b[this.pos] === 0x52 && !isRegular(b[this.pos + 1] ?? 0x20)) {
-            this.pos++;
-            return new Ref(n);
-          }
-        }
-        this.pos = save;
-      }
-      return n;
-    }
+    if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(w)) return Number(w);
     if (w === 'true') return true;
     if (w === 'false') return false;
     if (w === 'null') return null;
     if (w === '') return unsupported('unexpected byte');
     return new Keyword(w);
+  }
+
+  /** After an integer: `G R` makes it a reference; anything else leaves the position unchanged. */
+  private maybeRef(n: number): PdfValue {
+    const b = this.b;
+    const save = this.pos;
+    this.skipSpace();
+    const gStart = this.pos;
+    while (
+      this.pos < b.length &&
+      (b[this.pos] as number) >= 0x30 &&
+      (b[this.pos] as number) <= 0x39
+    )
+      this.pos++;
+    if (this.pos > gStart && WS.has(b[this.pos] ?? -1)) {
+      this.skipSpace();
+      if (b[this.pos] === 0x52 && !isRegular(b[this.pos + 1] ?? 0x20)) {
+        this.pos++;
+        return new Ref(n);
+      }
+    }
+    this.pos = save;
+    return n;
   }
 }
 

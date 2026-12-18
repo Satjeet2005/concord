@@ -6,7 +6,7 @@ import { Keyword, Lexer, PdfString, type PdfValue, unsupported } from './pdf-syn
  * codespace range <0000> <ffff>); anything else is unsupported.
  */
 export function parseToUnicode(data: Uint8Array): Map<number, string> {
-  const lex = new Lexer(data);
+  const lex = new Lexer(data, false);
   const map = new Map<number, string>();
   const stack: PdfValue[] = [];
   let guard = 0;

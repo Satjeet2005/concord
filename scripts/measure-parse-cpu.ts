@@ -3,7 +3,7 @@
  * (process.threadCpuUsage) for the PDF steps the Worker will run: open with unpdf, read the text
  * items of every page, build spans. The largest dev invoice of each layout is the sample.
  *
- *   node --import tsx scripts/measure-parse-cpu.ts [--dir datagen/out/dev] [--runs 5]
+ *   node --import tsx scripts/measure-parse-cpu.ts [--dir datagen/out/dev] [--runs 5] [--extractor custom|unpdf]
  *
  * "cold" is a fresh process (a new Worker isolate also starts cold), once per run, median of
  * `--runs`; "warm" is the median of 30 repeats after 5 warm-ups in one process. Node is a proxy for
@@ -22,10 +22,12 @@ const arg = (n: string, d: string) => {
 const ms = (a: { user: number; system: number }, b: { user: number; system: number }) =>
   (b.user + b.system - a.user - a.system) / 1000;
 
-async function child(file: string): Promise<void> {
+async function child(file: string, which: string): Promise<void> {
   const t0 = process.threadCpuUsage();
   const { getDocumentProxy } = await import('unpdf');
   const { buildSpans } = await import('../packages/core/src/spans');
+  const { CustomExtractor } = await import('../apps/api/src/parse/custom-extractor');
+  const custom = new CustomExtractor();
   const t1 = process.threadCpuUsage();
   const bytes = new Uint8Array(readFileSync(file));
 
@@ -33,6 +35,20 @@ async function child(file: string): Promise<void> {
     // pdf.js takes ownership of the buffer, so each parse gets a copy (the Worker reads a fresh one from D1).
     const copy = bytes.slice();
     const a = process.threadCpuUsage();
+    if (which === 'custom') {
+      const pages = await custom.extract(copy);
+      const c = process.threadCpuUsage();
+      const doc = buildSpans('d', pages);
+      const d = process.threadCpuUsage();
+      return {
+        open: 0,
+        text: ms(a, c),
+        build: ms(c, d),
+        total: ms(a, d),
+        pages: pages.length,
+        spans: doc.spans.length,
+      };
+    }
     const pdf = await getDocumentProxy(copy);
     const b = process.threadCpuUsage();
     const pages = [];
@@ -80,10 +96,11 @@ const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.len
 const f1 = (n: number) => n.toFixed(1);
 
 if (process.argv[2] === '--child') {
-  await child(process.argv[3] ?? '');
+  await child(process.argv[3] ?? '', process.argv[4] ?? 'unpdf');
 } else {
   const dir = arg('--dir', 'datagen/out/dev');
   const runs = Number(arg('--runs', '5'));
+  const which = arg('--extractor', 'unpdf'); // custom | unpdf
   const biggest = new Map<string, { size: number; path: string }>();
   for (const f of readdirSync(join(dir, 'labels')).filter((x) => x.endsWith('.json'))) {
     const label = JSON.parse(readFileSync(join(dir, 'labels', f), 'utf8')) as {
@@ -98,7 +115,9 @@ if (process.argv[2] === '--child') {
       if (size > (biggest.get(label.layout)?.size ?? 0)) biggest.set(label.layout, { size, path });
     }
   }
-  console.log(`Node ${process.version}; main-thread CPU in ms; ${runs} fresh processes per layout`);
+  console.log(
+    `Node ${process.version}; extractor ${which}; main-thread CPU in ms; ${runs} fresh processes per layout`,
+  );
   console.log(
     'layout          bytes  pg spans | cold: open  text build total (+load) | warm median  max',
   );
@@ -107,7 +126,7 @@ if (process.argv[2] === '--child') {
     for (let i = 0; i < runs; i++) {
       const r = spawnSync(
         process.execPath,
-        [...process.execArgv, process.argv[1] ?? '', '--child', path],
+        [...process.execArgv, process.argv[1] ?? '', '--child', path, which],
         {
           encoding: 'utf8',
           env: { ...process.env, WARMUPS: '5', REPEATS: '30' },

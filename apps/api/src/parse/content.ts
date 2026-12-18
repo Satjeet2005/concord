@@ -74,7 +74,7 @@ export function runContent(
   isImageXObject: (name: string) => boolean,
   page: { width: number; height: number },
 ): RawTextItem[] {
-  const lex = new Lexer(data);
+  const lex = new Lexer(data, false);
   const out: RawTextItem[] = [];
   const stack: PdfValue[] = [];
   let ctm: M = I;

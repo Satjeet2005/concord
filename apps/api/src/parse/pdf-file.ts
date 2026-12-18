@@ -153,7 +153,7 @@ export class PdfFile {
       if (typeof N !== 'number' || typeof First !== 'number')
         return unsupported('bad object stream');
       const data = await this.decode(s);
-      const head = new Lexer(data);
+      const head = new Lexer(data, false);
       const entries: Array<[number, number]> = [];
       for (let i = 0; i < N; i++) {
         const num = head.value();
@@ -226,9 +226,6 @@ export class PdfFile {
   }
 }
 
-function latin1(b: Uint8Array): string {
-  let s = '';
-  for (let i = 0; i < b.length; i += 8192)
-    s += String.fromCharCode(...b.subarray(i, Math.min(i + 8192, b.length)));
-  return s;
-}
+/** One UTF-16 unit per byte, so a string index is a byte index (the scan only looks for ASCII). */
+const latin1Decoder = new TextDecoder('latin1');
+const latin1 = (b: Uint8Array): string => latin1Decoder.decode(b);
