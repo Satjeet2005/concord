@@ -12,12 +12,13 @@ Date: 2026-12-18
 - **Re-runs (user instruction, 2026-12-18):** rejecting an invoice, and approving a waiver that changes the quantities that count, re-run every later still-open invoice on the same PO, like a correction. Written into the PRD "Ordering and re-runs" paragraph and into T-22's Done-when. The core test: a duplicate counts toward billed-to-date and blocks a later genuine invoice with `QTY_OVER_RECEIVED`; marking the duplicate rejected clears it.
 - **Dataset check:** all 160 dev invoices route to their labelled status (ready, exception, on_hold).
 
-## Open: what takes an invoice out of `on_hold` when the hold expires
+## Decided (2026-12-18): what takes an invoice out of `on_hold` when the hold expires
 
-`route()` now answers correctly if someone calls it with a later `asOf`. Nothing calls it. The PRD says a new GRN re-matches `on_hold` invoices, but not what happens when no GRN arrives. Nothing is built; the options, smallest first:
+Options 1 and 2, no Cron Trigger (no new Cloudflare product).
 
-1. **Re-route on read.** When an `on_hold` invoice or the `status=on_hold` list is read, first re-route any whose `holdExpiresOn` is before today (Pacific). No new infrastructure and no schedule; the cost is a write on a read path, and an expired invoice stays `on_hold` in storage until someone looks.
-2. **Sweep on the next batch start and the next GRN import.** Both already touch `on_hold` invoices. One indexed query selects the expired ones and re-routes them. Nothing runs between events, so a quiet system leaves expired holds in place.
-3. **A Cron Trigger once a day.** The only option that works with no traffic. It is a Cloudflare feature not yet in use here, so it needs your approval; the free plan allows it.
-
-Recommendation: 1 plus 2. 2 keeps stored status honest whenever the system is active, and 1 covers the quiet case at the moment a person looks, with no new product. Decide before T-18.
+- **Sweep** (T-18): at the start of a batch and at GRN import, one indexed query re-routes every `on_hold` invoice past `holdExpiresOn`.
+- **Re-route on read** (T-22): reading an `on_hold` invoice, or listing `status=on_hold`, first re-routes those past `holdExpiresOn`.
+- **Both are idempotent:** running twice changes nothing.
+- **No model call:** an invoice whose hold expired gets its explanation from the deterministic `NO_RECEIPT` template with `holdExpiredOn`. Reads never spend Gemini quota.
+- **Tests:** both paths, plus one that a `GET` on an expired invoice creates zero `llm_calls` rows.
+- **Waivers confirmed:** any exception, waived or not, keeps an invoice out of `ready` and `approved`; a waiver only lowers the required role.

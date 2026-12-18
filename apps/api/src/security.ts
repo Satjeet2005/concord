@@ -21,3 +21,7 @@ export async function secretsEqual(a: string, b: string): Promise<boolean> {
   for (let i = 0; i < ha.length; i++) diff |= ha.charCodeAt(i) ^ hb.charCodeAt(i);
   return diff === 0;
 }
+
+export async function sha256HexBytes(bytes: Uint8Array): Promise<string> {
+  return hex(await crypto.subtle.digest('SHA-256', bytes));
+}

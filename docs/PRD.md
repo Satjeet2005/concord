@@ -544,6 +544,10 @@ export function route(inv: InvoiceView, exc: ExceptionView[], p: RoutePolicy, as
 
 Every exception, open or not, keeps an invoice out of `ready` and `approved` (a waiver never makes an invoice touchless); only open exceptions raise the role or count toward the hold and the amount at risk. The hold runs `receiptHoldDays` from the Pacific date the invoice was received (`invoices.created_at`); on the last day it is still `on_hold`, the day after it is an `exception` with `holdExpired` set (decision 0021). `amountAtRisk(total, exc)` is the smaller of the total and the sum of the open exceptions' amounts.
 
+**Hold expiry (decided 2026-12-18, decision 0021).** Nothing runs on a timer. An `on_hold` invoice past its `holdExpiresOn` is re-routed in two places: a sweep at the start of a batch and at GRN import (T-18), and on read of that invoice or of the `status=on_hold` list (T-22). Both are idempotent: running twice changes nothing. The explanation of an invoice whose hold expired comes from the deterministic `NO_RECEIPT` template with `holdExpiredOn`; it never triggers a model call, so a read cannot spend Gemini quota. Tests: both paths, and a `GET` on an expired invoice writes zero `llm_calls` rows.
+
+Waivers (confirmed 2026-12-18): any exception, waived or not, keeps an invoice out of `ready` and `approved`; a waiver only lowers the required role.
+
 Auto-approval is off by default (`0`); the demo can switch it on for small invoices to show the policy path. Routing writes `invoices.status`, `required_role` and `amount_at_risk_paise`.
 
 ## Exception agent
@@ -870,7 +874,7 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
 
 - [ ] T-15 Batch, upload and sample endpoints
 
-  Done when US-01 and US-02 pass as integration tests.
+  Done when US-01 and US-02 pass as integration tests. `POST /v1/batches/sample` is public and limited per IP; every other batch route needs a user token. A new batch has status `created` (stored as NULL) until `/start` sets `processing`. A batch holds at most 50 files (the 51st gets 409 `INVALID_STATE`); a duplicate file answers 201 with `deduped: true`. Sample files are loaded into `blobs` as `samples/{caseId}/{file}` by `PUT /v1/samples` (CI token; decision 0022).
 - [ ] T-16 Parse step
 
   Done when, for every dev case, every labelled header value appears in the joined span text of its invoice.
@@ -881,7 +885,7 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
   Sub-task (from T-09): tag each failed case with the first stage that diverged from its label (extraction, grounding), and add `--repeat` to the runner.
 - [ ] T-18 BatchAgent, ReconcileWorkflow and events
 
-  Done when US-03 passes, and a step forced to throw on its first attempt resumes with no duplicate rows (asserted by row counts).
+  Done when US-03 passes, and a step forced to throw on its first attempt resumes with no duplicate rows (asserted by row counts). The hold-expiry sweep (re-route every `on_hold` invoice past `holdExpiresOn`) runs at batch start and at GRN import, and running it twice changes nothing.
 
   Sub-task (from T-09): the runner follows the batch WebSocket until `batch.done` instead of polling `GET /v1/batches/:id`.
 - [ ] T-19 Match and route steps
@@ -900,7 +904,7 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
   Done when every stored explanation passes verification on dev and fewer than 10% of exception invoices fall back to templates.
 - [ ] T-22 Decision, field fix, reprocess and GRN endpoints
 
-  Done when US-06, US-07, US-08 and US-11 pass, including 403 on role and 409 on a stale `expectedStatus`. Rejecting an invoice, and approving a waiver that changes quantities, re-run every later still-open invoice on the same PO; an integration test shows a duplicate blocking a later genuine invoice with `QTY_OVER_RECEIVED` and rejecting the duplicate clearing it.
+  Done when US-06, US-07, US-08 and US-11 pass, including 403 on role and 409 on a stale `expectedStatus`. Reading an `on_hold` invoice, or listing `status=on_hold`, first re-routes those past `holdExpiresOn` (idempotent; the explanation is the deterministic `NO_RECEIPT` template with `holdExpiredOn`), and a test shows a `GET` on an expired invoice writes zero `llm_calls` rows. Rejecting an invoice, and approving a waiver that changes quantities, re-run every later still-open invoice on the same PO; an integration test shows a duplicate blocking a later genuine invoice with `QTY_OVER_RECEIVED` and rejecting the duplicate clearing it.
 - [ ] T-23 Ask backend and metrics summary
 
   Done when US-09 and US-12 pass and every figure in an Ask answer links to a tool result.
