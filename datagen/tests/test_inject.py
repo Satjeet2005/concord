@@ -529,3 +529,31 @@ def test_generator_and_oracle_normalise_every_invoice_number_the_same_way():
         for inv in p.invoices:
             raw = inv.header["invoice_number"]
             assert _norm_number(raw) == normalise_invoice_number(raw), raw
+
+
+def test_stale_rate_on_a_tally_invoice_is_labelled_on_the_invoice_not_the_line():
+    # The tally layout prints no rate per line, so only the tax total shows a stale rate
+    # (decision 0026).
+    seen = {"tally": 0, "other": 0}
+    for p in with_injection("stale_rate"):
+        subjects = {
+            e["subject"] for e in p.invoices[-1].expected if e["code"] == "GST_RATE_INVALID"
+        }
+        if p.layout == "tally":
+            assert subjects == {"invoice"}
+            seen["tally"] += 1
+        else:
+            assert len(subjects) == 1
+            assert next(iter(subjects)).startswith("line:")
+            seen["other"] += 1
+    assert seen["tally"] > 0
+    assert seen["other"] > 0
+
+
+def test_a_tally_invoice_with_no_po_stays_within_the_ten_line_rate_check_cap():
+    # The no-PO tax-total check only runs up to 10 lines (decision 0026); the generator must not
+    # label an exception the pipeline cannot raise.
+    for p in with_injection("stale_rate"):
+        inv = p.invoices[-1]
+        if p.layout == "tally" and inv.header["po_number"] != p.po.po_number:
+            assert len(inv.lines) <= 10

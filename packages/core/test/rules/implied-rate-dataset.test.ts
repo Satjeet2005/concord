@@ -47,7 +47,8 @@ describe('implied GST rate from the tax total, on all 160 dev invoices', () => {
     const extra: string[] = [];
     for (const row of rows) {
       const { inv, tax, rates } = view(row);
-      const e = gstRateFromTotals({
+      if (rates === null) continue; // no PO: path 3, below
+      const { exceptions: e } = gstRateFromTotals({
         invoiceDate: inv.invoiceDate,
         lines: inv.lines,
         printedTaxPaise: tax,
@@ -63,5 +64,30 @@ describe('implied GST rate from the tax total, on all 160 dev invoices', () => {
     }
     expect(extra).toEqual([]); // no false alarm on any of the other invoices
     expect(fired).toHaveLength(5);
+  });
+
+  it('path 3 (no PO) fires only on invoices labelled GST_RATE_INVALID, never on the others, and no dev invoice is over the line cap', () => {
+    const fired: string[] = [];
+    const extra: string[] = [];
+    for (const row of rows) {
+      const { inv, tax } = view(row);
+      const r = gstRateFromTotals({
+        invoiceDate: inv.invoiceDate,
+        lines: inv.lines,
+        printedTaxPaise: tax,
+        poRatesBp: null,
+        tolerancePaise: 100,
+      });
+      expect(r.notEvaluated).toBeUndefined();
+      if (r.exceptions.length === 0) continue;
+      fired.push(`${row.caseId}/${row.docFile}`);
+      if (!row.expected.some(([c]) => c === 'GST_RATE_INVALID'))
+        extra.push(`${row.caseId}/${row.docFile}`);
+    }
+    expect(extra).toEqual([]);
+    expect(fired).toHaveLength(9);
+    // the two tally invoices without a PO that motivated it
+    expect(fired).toContain('c_0106/invoice_1.pdf');
+    expect(fired).toContain('c_0153/invoice_1.pdf');
   });
 });

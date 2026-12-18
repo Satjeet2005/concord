@@ -61,6 +61,7 @@ def fixture_data() -> list[dict[str, Any]]:
                 {
                     "caseId": p.case_id,
                     "docFile": inv.doc_file,
+                    "ratesPrinted": p.layout != "tally",
                     "invoice": {
                         "invoiceDate": h["invoice_date"],
                         "supplierGstin": h["supplier_gstin"],

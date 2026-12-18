@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   gstinInvalid,
-  gstRateInvalid,
+  gstRateChecks,
   type NormInvoice,
   taxMathError,
   taxTypeMismatch,
@@ -13,6 +13,8 @@ type Row = {
   docFile: string;
   invoice: NormInvoice;
   poRatesBp: Record<string, number> | null;
+  /** False for the tally layout, which prints no rate per line. */
+  ratesPrinted: boolean;
   expected: Array<[string, string]>;
 };
 
@@ -25,7 +27,10 @@ function run(row: Row): string[] {
   return [
     ...gstinInvalid(row.invoice),
     ...taxTypeMismatch(row.invoice),
-    ...gstRateInvalid(row.invoice, rates),
+    ...gstRateChecks(row.invoice, rates, {
+      ratesPrinted: row.ratesPrinted,
+      tolerancePaise: 100,
+    }).exceptions,
     ...taxMathError(row.invoice, 100),
   ]
     .map((e) => `${e.code}|${e.subject}`)

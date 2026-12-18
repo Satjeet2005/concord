@@ -16,6 +16,7 @@ type Row = {
   poNumber: string | null;
   hasPo: boolean;
   bankHash: string | null;
+  ratesPrinted: boolean;
   invoice: EvalInvoice['invoice'];
   expected: Array<[string, string]>;
   expectedRoute: string;
@@ -42,6 +43,7 @@ function toEval(r: Row): EvalInvoice {
     invoiceNumber: n.value,
     poNumber: r.poNumber,
     bankHash: r.bankHash,
+    ratesPrinted: r.ratesPrinted,
     invoice: r.invoice,
   };
 }

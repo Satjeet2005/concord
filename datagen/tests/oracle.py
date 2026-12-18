@@ -113,6 +113,9 @@ def expected_exceptions(plan: CasePlan, vendor_gstins: set[str]) -> dict[str, di
         dup = _is_duplicate(inv, earlier)
         if dup:
             found.add(("DUPLICATE_INVOICE", "invoice"))
+        tally = (
+            plan.layout == "tally"
+        )  # no rate printed per line: rate problems are on the invoice (decision 0026)
         for ln in inv.lines:
             subject = f"line:{ln['line_no']}"
             n = ln["po_line_no"] if has_po else None
@@ -121,7 +124,7 @@ def expected_exceptions(plan: CasePlan, vendor_gstins: set[str]) -> dict[str, di
             if pl is not None and ln["gst_rate_bp"] != pl["gst_rate_bp"]:
                 rate_bad = True
             if rate_bad:
-                found.add(("GST_RATE_INVALID", subject))
+                found.add(("GST_RATE_INVALID", "invoice" if tally else subject))
             if not has_po:
                 continue
             if pl is None:

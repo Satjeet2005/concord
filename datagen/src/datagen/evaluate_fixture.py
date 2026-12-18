@@ -68,6 +68,7 @@ def fixture_data() -> dict[str, Any]:
                     "poNumber": h["po_number"] or None,
                     "hasPo": h["po_number"] == p.po.po_number,
                     "bankHash": h["bank_account"] or None,
+                    "ratesPrinted": p.layout != "tally",
                     "invoice": {
                         "invoiceDate": h["invoice_date"],
                         "supplierGstin": h["supplier_gstin"],
