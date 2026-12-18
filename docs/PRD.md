@@ -345,6 +345,9 @@ export const InvoiceExtraction = z.object({
     description: Str, sku: Str, hsn: Str, quantity: Str, uom: Str,
     unitPrice: Str, gstRate: Str, lineTaxable: Str,
   })).max(50),
+  hsnRows: z.array(z.object({                   // the HSN/SAC tax summary table, when printed
+    hsn: Str, taxable: Str, rate: Str, cgst: Str, sgst: Str, igst: Str,
+  })).max(20),
 });
 
 // apps/api/src/workflow/extract.ts
@@ -378,13 +381,15 @@ const { output, usage } = await generateText({
 
 **Grounding (`packages/core/ground.ts`)**
 
-1. `null` value: passes only if `spanIds` is empty.
+1. `null` value: passes only if `spanIds` is empty; a `null` that still cites spans fails with `NULL_WITH_SPANS`.
 2. Any span id that does not exist fails with `UNKNOWN_SPAN`.
 3. Join the cited spans’ text in reading order.
 4. Amount, quantity, date and rate: parse every token of that kind in the joined text; pass if any equals the normalised value.
 5. Text fields: pass on normalised substring containment (case-insensitive, whitespace collapsed), else on a Levenshtein ratio of at least 0.92.
 6. Otherwise fail with `VALUE_NOT_IN_SPANS`.
 7. On pass, store the union of the cited boxes per page as the citation.
+
+**Derived totals.** Some layouts (`landscape_hsn`) print tax only per HSN row, so the invoice-level CGST, SGST and IGST totals are absent. The model extracts the HSN summary rows (`hsnRows`: `hsn`, `taxable`, `rate`, `cgst`, `sgst`, `igst`, each a cited field). When a header tax total comes back `null` and there is at least one row, `packages/core` sums that column of the rows into the total, only then; a printed total is never replaced. The stored field has `derived: true`, a citation that is the union of the summed rows' spans, and counts as grounded only if every summed row is grounded. The rate and tax-math checks still run on the rows' lines (decision 0025).
 
 **Repair and fallback.** All failed fields go back to the model once in a single call (`extract.repair@v1`) with the failure reason and the relevant lines. A field that still fails, or a critical field with confidence under 0.80, is stored with `grounded = 0` and raises `FIELD_UNVERIFIED`. A non-critical field that still fails is stored as null, so no ungrounded value can sit on a `ready` invoice. Critical fields: invoice number and date, supplier GSTIN, the four totals, and each line’s quantity and unit price.
 
@@ -689,7 +694,9 @@ This is the boundary the UI phase builds against: versioned under `/v1`, defined
 
 ```ts
 type CitedValue = { raw: string | null; norm: string | number | null; page: number | null;
-                    bbox: [number, number, number, number] | null; confidence: number; grounded: boolean };
+                    bbox: [number, number, number, number] | null; confidence: number; grounded: boolean;
+                    /** true when core summed it from other cited fields (an invoice-level tax total from HSN rows) */
+                    derived: boolean };
 
 type InvoiceListItem = {
   id: string; docId: string; filename: string; invoiceNumber: string | null;
@@ -883,12 +890,12 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
   Done when, for every dev case, every labelled header value appears in the joined span text of its invoice. One exception, found when the check ran: the `landscape_hsn` layout prints tax only per HSN row, so its invoice-level CGST, SGST and IGST totals are not printed anywhere; for those three fields the check accepts the sum of the printed HSN rows, and T-17 must derive them the same way in code. The check runs on all 160 dev invoices (`apps/api/test/parse-dataset.test.ts`, run by the `datagen-full` job). The parse step reads PDFs through a `PdfTextExtractor` interface (unpdf for now; decision 0024), returns only keys and counts, and fails a document with `NO_TEXT_LAYER`, `TOO_MANY_PAGES` (over 10 pages) or `PDF_UNREADABLE`.
 - [ ] T-17 Extract, ground and repair
 
-  Done when an eval run on dev shows field accuracy of at least 0.95 and no ungrounded field on a `ready` invoice. Also: running the sample batch twice gives AI Gateway cache hits on the second run and adds no `model_usage` requests, which is the real protection for the Gemini daily quota; the report states the gateway's cache TTL and whether it covers a second run (decision 0023).
+  Done when an offline extraction run on dev (`scripts/eval-extract.ts`, the real parse and extraction code, calls through the AI Gateway) shows field accuracy of at least 0.95 and no ungrounded field on a `ready` invoice (every non-null field that failed grounding is either a critical field that raises `FIELD_UNVERIFIED`, or was set to null). The run reports accuracy overall, per field and per layout, the grounded rate and repair counts. The gateway cache check moved to T-18 (decision 0025).
 
   Sub-task (from T-09): tag each failed case with the first stage that diverged from its label (extraction, grounding), and add `--repeat` to the runner.
 - [ ] T-18 BatchAgent, ReconcileWorkflow and events
 
-  Done when US-03 passes, and a step forced to throw on its first attempt resumes with no duplicate rows (asserted by row counts). The hold-expiry sweep (re-route every `on_hold` invoice past `holdExpiresOn`) runs at batch start and at GRN import, and running it twice changes nothing.
+  Done when US-03 passes, running the sample batch twice gives AI Gateway cache hits on the second run and adds no `model_usage` requests (the real protection for the Gemini daily quota; the report states the gateway's cache TTL and whether it covers a second run, decision 0023), and a step forced to throw on its first attempt resumes with no duplicate rows (asserted by row counts). The hold-expiry sweep (re-route every `on_hold` invoice past `holdExpiresOn`) runs at batch start and at GRN import, and running it twice changes nothing.
 
   Sub-task (from T-09): the runner follows the batch WebSocket until `batch.done` instead of polling `GET /v1/batches/:id`.
 - [ ] T-19 Match and route steps

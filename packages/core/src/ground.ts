@@ -147,7 +147,7 @@ function textMatches(value: string, text: string): boolean {
 }
 
 /** The union of the cited boxes, one per page. */
-function citationOf(doc: ParsedDocument, ids: number[]): Citation[] {
+export function citationOf(doc: ParsedDocument, ids: number[]): Citation[] {
   const want = new Set(ids);
   const byPage = new Map<number, { x0: number; y0: number; x1: number; y1: number }>();
   for (const s of doc.spans) {

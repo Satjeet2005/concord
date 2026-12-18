@@ -169,3 +169,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0022 | 2026-12-18 | T-15 batches: public rate-limited sample, `created` status, 50-file cap, idempotent start, sample loader | `docs/decisions/0022-t15-batch-upload-sample.md`              |
 | 0023 | 2026-12-18 | F6: D1 request counters replace the rate-limit binding; per-IP limit plus a global daily cap on sample batches, in `config:limits` | `docs/decisions/0023-f6-d1-request-counters.md`                |
 | 0024 | 2026-12-18 | T-16 parse on unpdf behind `PdfTextExtractor`; T-16b custom fail-closed extractor (unpdf fallback, 10 ms cold median gate); F1 measured | `docs/decisions/0024-t16-parse-on-unpdf-then-custom-extractor.md` |
+| 0025 | 2026-12-18 | T-17: offline accuracy gate via AI Gateway, derived tax totals from HSN rows, `NULL_WITH_SPANS`, critical fields | `docs/decisions/0025-t17-extraction-choices.md` |

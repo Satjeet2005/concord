@@ -1,5 +1,25 @@
+export type { CitedIn, ExtractionIn, FieldFailure, GroundedField, Scope } from './extraction';
+export {
+  applyRepair,
+  CRITICAL_CONFIDENCE,
+  failedFields,
+  finishExtraction,
+  formatSpanLines,
+  groundExtraction,
+  HEADER_FIELDS,
+  HSN_FIELDS,
+  isCritical,
+  LINE_FIELDS,
+  unverifiedFields,
+} from './extraction';
 export type { Citation, FieldKind, GroundFailure, GroundInput, GroundResult } from './ground';
-export { FIELD_KINDS, ground, levenshteinRatioInText, TEXT_MATCH_RATIO } from './ground';
+export {
+  citationOf,
+  FIELD_KINDS,
+  ground,
+  levenshteinRatioInText,
+  TEXT_MATCH_RATIO,
+} from './ground';
 export type { GstinResult } from './gstin';
 export { checkGstin, GSTIN_STATE_CODES, gstinCheckChar } from './gstin';
 export { assign } from './matching/hungarian';
