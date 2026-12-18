@@ -6,6 +6,7 @@ import {
   evaluateSequence,
   normaliseInvoiceNumber,
   type PoInput,
+  route,
 } from '../../src/index';
 import fixture from '../fixtures/evaluate-dev.json';
 
@@ -17,6 +18,7 @@ type Row = {
   bankHash: string | null;
   invoice: EvalInvoice['invoice'];
   expected: Array<[string, string]>;
+  expectedRoute: string;
 };
 type Case = { caseId: string; injections: string[]; po: PoInput; invoices: Row[] };
 const data = fixture as unknown as {
@@ -63,6 +65,40 @@ describe('the evaluator against the 160 generated dev invoices, with real runnin
           if (JSON.stringify(got) !== JSON.stringify(want)) {
             wrong.push(`${c.caseId}/${r.id} [${c.injections}]: want ${want} got ${got}`);
           }
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('routes every invoice to its labelled status (ready, exception or on_hold)', () => {
+    const routePolicy = {
+      approvalMatrix: policy.approvalMatrix,
+      bankChangeMinRole: policy.bankChangeMinRole,
+      autoApproveBelowPaise: policy.autoApproveBelowPaise,
+      receiptHoldDays: policy.receiptHoldDays,
+    } as Parameters<typeof route>[2];
+    const wrong: string[] = [];
+    for (const c of data.cases) {
+      for (const hasPo of [true, false]) {
+        const rows = c.invoices.filter((r) => r.hasPo === hasPo);
+        if (rows.length === 0) continue;
+        const results = evaluateSequence(
+          { po: hasPo ? c.po : null, vendors: data.vendors, policy: evalPolicy },
+          rows.map(toEval),
+        );
+        for (const r of rows) {
+          const exceptions = results.get(r.id)?.exceptions ?? [];
+          // a freshly received invoice: the receipt hold has not started to run out
+          const date = r.invoice.invoiceDate;
+          const got = route(
+            { totalPaise: r.invoice.totalPaise, failedReason: null, receivedOn: date },
+            exceptions,
+            routePolicy,
+            date,
+          ).status;
+          if (got !== r.expectedRoute)
+            wrong.push(`${c.caseId}/${r.id}: want ${r.expectedRoute} got ${got}`);
         }
       }
     }

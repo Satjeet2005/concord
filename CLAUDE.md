@@ -162,3 +162,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0018 | 2026-12-17 | T-11 GST rules: exact BigInt mul-div, amount at risk for TAX_MATH_ERROR and slab-only GST_RATE_INVALID, rule inputs, dev fixture | `docs/decisions/0018-t11-gst-rules.md`                      |
 | 0019 | 2026-12-17 | T-12 matching: integer scores, exact lexicographic tie-break, injected similarity, dev fixture, second pass not covered by the generator | `docs/decisions/0019-t12-line-matching.md`                  |
 | 0020 | 2026-12-17 | T-13 evaluator: s_qty scores on ordered quantity, duplicates suppress receipt codes too, golden invoices, amount-at-risk formulas | `docs/decisions/0020-t13-evaluator.md`                      |
+| 0021 | 2026-12-18 | T-14 routing: asOf passed in, hold counts from received date, waived exceptions never make an invoice ready; hold-expiry mechanism proposed, not chosen | `docs/decisions/0021-t14-routing.md`                        |

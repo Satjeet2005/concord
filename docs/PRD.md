@@ -472,7 +472,7 @@ For each invoice, score every (invoice line, PO line) pair on its PO, solve the 
 2. Accepted-to-date = sum over GRNs of received − rejected for the PO line. Zero means `NO_RECEIPT`.
 3. Billed-to-date = matched quantity on earlier non-rejected invoices, ordered by `(invoice_date, id)`. Billed + this qty above accepted raises `QTY_OVER_RECEIVED`; above ordered raises `QTY_OVER_ORDERED`.
 
-**Ordering and re-runs.** Within a batch, invoices that share a PO are matched one at a time in `(invoice_date, id)` order inside a single Workflow step, so running totals are deterministic. When a correction changes a quantity, re-run matching for that invoice and for every later, still-open invoice on the same PO.
+**Ordering and re-runs.** Within a batch, invoices that share a PO are matched one at a time in `(invoice_date, id)` order inside a single Workflow step, so running totals are deterministic. When a correction changes a quantity, re-run matching for that invoice and for every later, still-open invoice on the same PO. The same re-run happens when an invoice is rejected (a duplicate counts toward billed-to-date until it is rejected, so rejecting it can clear a later invoice's `QTY_OVER_RECEIVED`) and when approving a waiver changes the quantities that count. Core test: a duplicate blocks a later genuine invoice with `QTY_OVER_RECEIVED`, and rejecting the duplicate clears it (decision 0021).
 
 **Output.** One `line_matches` row per invoice line with `score_parts` as JSON (`{ code, desc, price, qty }`), the status, and the totals used, plus any exceptions.
 
@@ -517,24 +517,32 @@ Routing is a deterministic function of exceptions, amounts and the approval matr
 
 **Retrieval.** `searchPolicy(query, { docType?, vendorId? })` embeds the query, runs `query(vector, { topK: 5, returnMetadata: 'all', filter })`, and returns up to 3 chunks scoring at least 0.6, each with its `clauseId`. Measure it with 30 labelled question → clause pairs; the gate is recall@3 ≥ 0.9.
 
-**Routing (`packages/core/route.ts`)**
+**Routing (`packages/core/src/route.ts`)**
 
 ```ts
-export function route(inv: InvoiceView, exc: ExceptionResult[], p: Policy): Route {
-  if (inv.failedReason) return { status: 'failed' };
-  const blocks = exc.filter(e => e.severity === 'block');
-  const onlyHold = exc.length > 0 && exc.every(e => e.code === 'NO_RECEIPT');
-  if (onlyHold) return { status: 'on_hold', requiredRole: tierFor(inv.totalPaise, p) };
+// Pure: `asOf` is a Pacific date the caller passes in; route() never reads the clock.
+export function route(inv: InvoiceView, exc: ExceptionView[], p: RoutePolicy, asOf: string): Route {
+  if (inv.failedReason !== null) return { status: 'failed', requiredRole: null };
+  const tier = tierFor(inv.totalPaise, p.approvalMatrix.tiers);
+  const open = exc.filter(e => (e.status ?? 'open') === 'open');
+  if (open.length > 0 && open.every(e => e.code === 'NO_RECEIPT')) {
+    const holdExpiresOn = addDays(inv.receivedOn, p.receiptHoldDays.value);
+    return asOf <= holdExpiresOn
+      ? { status: 'on_hold', requiredRole: tier, holdExpiresOn }
+      : { status: 'exception', requiredRole: tier, holdExpired: true, holdExpiredOn: holdExpiresOn };
+  }
   if (exc.length > 0) {
-    let role = tierFor(inv.totalPaise, p);
-    if (blocks.length > 0) role = maxRole(role, 'manager');
-    if (exc.some(e => e.code === 'BANK_CHANGED')) role = maxRole(role, p.bankChangeMinRole.value);
+    let role = tier;
+    if (open.some(e => e.severity === 'block')) role = maxRole(role, 'manager');
+    if (open.some(e => e.code === 'BANK_CHANGED')) role = maxRole(role, p.bankChangeMinRole.value);
     return { status: 'exception', requiredRole: role };
   }
-  if (inv.totalPaise < p.autoApproveBelowPaise.value) return { status: 'approved', actor: 'system:policy' };
-  return { status: 'ready', requiredRole: tierFor(inv.totalPaise, p) };
+  if (inv.totalPaise < p.autoApproveBelowPaise.value) return { status: 'approved', requiredRole: null, actor: 'system:policy' };
+  return { status: 'ready', requiredRole: tier };
 }
 ```
+
+Every exception, open or not, keeps an invoice out of `ready` and `approved` (a waiver never makes an invoice touchless); only open exceptions raise the role or count toward the hold and the amount at risk. The hold runs `receiptHoldDays` from the Pacific date the invoice was received (`invoices.created_at`); on the last day it is still `on_hold`, the day after it is an `exception` with `holdExpired` set (decision 0021). `amountAtRisk(total, exc)` is the smaller of the total and the sum of the open exceptions' amounts.
 
 Auto-approval is off by default (`0`); the demo can switch it on for small invoices to show the policy path. Routing writes `invoices.status`, `required_role` and `amount_at_risk_paise`.
 
@@ -856,7 +864,7 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
   Done when the 20 golden invoices produce exactly their expected exceptions and every Line matching property passes, including "across any sequence of invoices, matched quantity above accepted always raises an exception" (moved here from T-12). At least 2 goldens bill one PO line across two invoice lines (same description repeated; different description, same SKU): both lines match the same PO line through the second pass, flagged as a split, quantities summed for the running totals. A dataset check runs every dev invoice with real running totals (invoice_date, id order). Include firing and non-firing tests for the confirmed rules (decision 0012): `VENDOR_MISMATCH` with no PO fires only for a supplier missing from the master, and `GSTIN_INVALID` suppresses it for the same GSTIN; `NO_PO` skips matching; `NO_RECEIPT` suppresses `QTY_OVER_RECEIVED` but not `QTY_OVER_ORDERED` (nothing received, billed above ordered gives `exception`, not `on_hold`).
 - [ ] T-14 Routing and required role
 
-  Done when table-driven tests cover every status and every role outcome, including bank change and waived blocks.
+  Done when table-driven tests cover every status and every role outcome, including bank change, waived blocks, tier limits at exactly the limit and one paisa over, and the receipt hold on its last day and the day after; `route()` takes `asOf` and never reads the clock. A dataset check routes all 160 dev invoices to their labelled status. What takes an invoice out of `on_hold` when the hold expires is decided before T-18 (decision 0021).
 
 ### M3 Pipeline on Workers (days 6–9)
 
@@ -892,7 +900,7 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
   Done when every stored explanation passes verification on dev and fewer than 10% of exception invoices fall back to templates.
 - [ ] T-22 Decision, field fix, reprocess and GRN endpoints
 
-  Done when US-06, US-07, US-08 and US-11 pass, including 403 on role and 409 on a stale `expectedStatus`.
+  Done when US-06, US-07, US-08 and US-11 pass, including 403 on role and 409 on a stale `expectedStatus`. Rejecting an invoice, and approving a waiver that changes quantities, re-run every later still-open invoice on the same PO; an integration test shows a duplicate blocking a later genuine invoice with `QTY_OVER_RECEIVED` and rejecting the duplicate clearing it.
 - [ ] T-23 Ask backend and metrics summary
 
   Done when US-09 and US-12 pass and every figure in an Ask answer links to a tool result.
