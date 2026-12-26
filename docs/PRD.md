@@ -344,6 +344,7 @@ export const InvoiceExtraction = z.object({
   lines: z.array(z.object({
     description: Str, sku: Str, hsn: Str, quantity: Str, uom: Str,
     unitPrice: Str, gstRate: Str, lineTaxable: Str,
+    taxAmount: Str,                              // optional: the line's GST amount when the row prints ONE figure (prompt extract.invoice@v4)
   })).max(50),
   hsnRows: z.array(z.object({                   // the HSN/SAC tax summary table, when printed
     hsn: Str, taxable: Str, rate: Str, cgst: Str, sgst: Str, igst: Str,
@@ -905,6 +906,8 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
   Done when a dev run shows exception recall of at least 0.90 and zero false approvals.
 
   Sub-task (from T-09): extend failure-stage tagging with matching and rule.
+
+  Sub-task (from T-17b): the normalised-invoice builder takes each line's tax from the grounded `line.taxAmount` when the row prints one figure. When it is absent, line-level tax math is not evaluated and the header check (`TAX_MATH_ERROR` on the invoice totals) is the only one. This is the existing `TAX_MATH_ERROR` rule, not new scope. The builder also sets `vendorHasBank` for the payee-critical rule and adds `FIELD_UNVERIFIED` from `unverifiedFields`; `scripts/downstream-check.ts` is its offline prototype.
 - [ ] T-20 Policy indexing and `searchPolicy`
 
   Done when recall@3 is at least 0.9 on the 30 labelled questions.

@@ -49,6 +49,7 @@ export const LINE_FIELDS = [
   'unitPrice',
   'gstRate',
   'lineTaxable',
+  'taxAmount',
 ] as const;
 export const HSN_FIELDS = ['hsn', 'taxable', 'rate', 'cgst', 'sgst', 'igst'] as const;
 

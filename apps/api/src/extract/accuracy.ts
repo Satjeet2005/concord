@@ -35,6 +35,7 @@ export interface InvoiceLabel {
     unitPricePaise: number;
     taxablePaise: number;
     gstRateBp: number;
+    taxPaise: number;
   }>;
 }
 
@@ -53,8 +54,15 @@ export const NOT_PRINTED: ReadonlyArray<{ layout: string; name: string; why: str
     why: 'the tally layout prints no GST rate per line, and on a multi-rate invoice no single rate can be derived from the tax total (path 2 checks it against the PO instead)',
   },
 ];
+/**
+ * `line.taxAmount` is optional (T-17b): a row that prints no single tax figure has nothing to read,
+ * so a null is left out of the denominator, while a value the model does give is scored.
+ */
+export const OPTIONAL_LINE_FIELD = 'line.taxAmount';
+const OPTIONAL_WHY =
+  'optional: the row prints no single line tax figure (CGST, SGST or IGST columns, or none); a value that is given is scored';
 export const isNotPrinted = (layout: string, name: string): boolean =>
-  NOT_PRINTED.some((n) => n.layout === layout && n.name === name);
+  name === OPTIONAL_LINE_FIELD || NOT_PRINTED.some((n) => n.layout === layout && n.name === name);
 
 export interface FieldScore {
   /** `header.invoiceNumber` or `line.2.quantity`. */
@@ -139,6 +147,7 @@ export function scoreInvoice(
       unitPrice: l.unitPricePaise,
       gstRate: l.gstRateBp,
       lineTaxable: l.taxablePaise,
+      taxAmount: l.taxPaise,
     };
     for (const [name, exp] of Object.entries(expected)) {
       const act = actualText(name, get(`line.${n}.${name}`));
@@ -352,7 +361,10 @@ export function buildReport(results: InvoiceResult[], topN = 8): Report {
         layout,
         name,
         count,
-        why: NOT_PRINTED.find((n) => n.layout === layout && n.name === name)?.why ?? '',
+        why:
+          name === OPTIONAL_LINE_FIELD
+            ? OPTIONAL_WHY
+            : (NOT_PRINTED.find((n) => n.layout === layout && n.name === name)?.why ?? ''),
       };
     }),
     requests,

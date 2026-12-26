@@ -98,6 +98,7 @@ describe('groundExtraction: normalised values', () => {
         unitPrice: c('1,200.50', [10]),
         gstRate: c('18 %', [9]),
         lineTaxable: nul,
+        taxAmount: nul,
       },
     ],
   };
@@ -315,6 +316,7 @@ describe('finishExtraction: line GST rate derived from the printed tax total (ta
     unitPrice: nul,
     gstRate: rate,
     lineTaxable: taxable,
+    taxAmount: nul,
   });
   const ext: ExtractionIn = {
     ...blank(),
@@ -572,6 +574,7 @@ describe('applyRepair', () => {
           unitPrice: nul,
           gstRate: nul,
           lineTaxable: nul,
+          taxAmount: nul,
         },
       ],
       hsnRows: [row({ cgst: c('1', [3]) })],

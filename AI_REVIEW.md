@@ -242,3 +242,11 @@ Copy this block to the top of the list below.
 - what the code did: not code; commit `0780bca` went in while `pnpm check` failed on lint. I had grepped the output for the test summary, saw it passing and committed.
 - how it was caught: the next `pnpm check` run (fixed by `d323117`).
 - guard added: the rule "gate commits on exit codes" in CLAUDE.md (`pnpm check && git commit`). No test applies.
+
+### 2026-12-26 · T-17b · the downstream stand-in invented line taxes, so line-level tax checks were blind
+
+- status: draft
+- ticket: T-17b
+- what the code did: the first `downstream.ts` derived every line's tax from its taxable amount and rate, so the line-level `TAX_MATH_ERROR` check compared a value with itself and could never fire. The 100% recall figure for that code came only from the header check.
+- how it was caught: the user's review of the downstream report.
+- tests added: `downstream.test.ts` (a printed `line.taxAmount` that is wrong raises the code; an absent one falls back to the header check), `extract-accuracy.test.ts` (an optional field is scored when given, left out when null).

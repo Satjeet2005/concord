@@ -14,8 +14,9 @@ import {
  * Offline downstream check: what the rules and routing would do with the values an extraction run
  * produced, against the labelled outcome. Uses the extracted values only, never the labels, so a
  * wrong extraction shows up as a wrong exception or route. The normalised-invoice builder here is
- * a stand-in for T-19's: line taxes are not extracted, so they are derived from the line taxable
- * amount and rate, which makes the line-level tax checks blind (the header checks still work).
+ * a stand-in for T-19's: the line tax is the extracted `taxAmount` when the row prints one figure;
+ * otherwise it is derived from the line taxable amount and rate, which makes the line-level tax
+ * check blind (the header check still works).
  */
 
 export type Extracted = ReadonlyMap<string, string | number | null>;
@@ -79,7 +80,10 @@ export function buildEvalInvoice(
     const g = (f: string) => x.get(`line.${n}.${f}`) ?? null;
     const taxable = num(g('lineTaxable'));
     const rate = num(g('gstRate'));
-    const tax = mulDivRoundHalfUp(taxable, rate, 10_000);
+    // The printed line tax when the row has one figure (`taxAmount`); else computed from taxable and
+    // rate, which leaves the line-level tax check blind and only the header check live.
+    const printed = g('taxAmount');
+    const tax = typeof printed === 'number' ? printed : mulDivRoundHalfUp(taxable, rate, 10_000);
     const half = Math.floor(tax / 2);
     return {
       lineNo: n,

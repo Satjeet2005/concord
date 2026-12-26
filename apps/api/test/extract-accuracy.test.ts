@@ -37,6 +37,7 @@ const label = (over: Partial<InvoiceLabel['fields']> = {}): InvoiceLabel => ({
       unitPricePaise: 500,
       taxablePaise: 1000,
       gstRateBp: 1800,
+      taxPaise: 180,
     },
   ],
 });
@@ -84,18 +85,19 @@ const perfect = (): GroundedField[] => [
   f('line.1.unitPrice', 500),
   f('line.1.gstRate', 1800),
   f('line.1.lineTaxable', 1000),
+  f('line.1.taxAmount', 180),
 ];
 
 describe('scoreInvoice', () => {
-  it('scores 14 header fields and 8 per line, all right on a perfect extraction', () => {
+  it('scores 14 header fields and 9 per line, all right on a perfect extraction', () => {
     const s = scoreInvoice(perfect(), label());
-    expect(s).toHaveLength(14 + 8);
-    expect(s.filter((x) => !x.ok)).toEqual([]);
+    expect(s).toHaveLength(14 + 9);
+    expect(s.filter((x) => !x.ok && !x.excluded)).toEqual([]);
   });
 
   it('accepts a zero tax total that the invoice does not print, but not a missing non-zero one', () => {
     const fields = perfect().map((x) => (x.key === 'header.igstTotal' ? f(x.key, null) : x));
-    const bad = scoreInvoice(fields, label()).filter((x) => !x.ok);
+    const bad = scoreInvoice(fields, label()).filter((x) => !x.ok && !x.excluded);
     expect(bad.map((x) => x.key)).toEqual(['header.igstTotal']);
   });
 
@@ -103,7 +105,7 @@ describe('scoreInvoice', () => {
     const fields = perfect()
       .filter((x) => !x.key.startsWith('line.'))
       .map((x) => (x.key === 'header.grandTotal' ? f(x.key, 1181) : x));
-    const bad = scoreInvoice(fields, label()).filter((x) => !x.ok);
+    const bad = scoreInvoice(fields, label()).filter((x) => !x.ok && !x.excluded);
     expect(bad).toHaveLength(1 + 7); // grand total, plus the seven labelled line fields that are not null (a null sku stays right)
     expect(bad.some((x) => x.key === 'header.grandTotal')).toBe(true);
   });
@@ -112,20 +114,31 @@ describe('scoreInvoice', () => {
     const fields = perfect().map((x) =>
       x.key === 'header.supplierName' ? f(x.key, 'dash  associates ltd') : x,
     );
-    expect(scoreInvoice(fields, label()).every((x) => x.ok)).toBe(true);
+    expect(scoreInvoice(fields, label()).every((x) => x.ok || x.excluded)).toBe(true);
     const off = perfect().map((x) => (x.key === 'line.1.quantity' ? f(x.key, 2001) : x));
     expect(
       scoreInvoice(off, label())
-        .filter((x) => !x.ok)
+        .filter((x) => !x.ok && !x.excluded)
         .map((x) => x.key),
     ).toEqual(['line.1.quantity']);
+  });
+
+  it('scores line.taxAmount only when a value is given: wrong counts, null is left out', () => {
+    const wrong = perfect().map((x) => (x.key === 'line.1.taxAmount' ? f(x.key, 181) : x));
+    const w = scoreInvoice(wrong, label()).find((x) => x.key === 'line.1.taxAmount');
+    expect(w).toMatchObject({ ok: false });
+    expect(w?.excluded).toBeUndefined();
+    const none = perfect().map((x) => (x.key === 'line.1.taxAmount' ? f(x.key, null) : x));
+    expect(scoreInvoice(none, label()).find((x) => x.key === 'line.1.taxAmount')).toMatchObject({
+      excluded: true,
+    });
   });
 
   it('expects a null sku to stay null', () => {
     const fields = perfect().map((x) => (x.key === 'line.1.sku' ? f(x.key, 'GLV') : x));
     expect(
       scoreInvoice(fields, label())
-        .filter((x) => !x.ok)
+        .filter((x) => !x.ok && !x.excluded)
         .map((x) => x.key),
     ).toEqual(['line.1.sku']);
   });

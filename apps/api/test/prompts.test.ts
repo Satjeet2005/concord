@@ -16,12 +16,21 @@ const PUBLISHED: Record<string, string> = {
   'extract.invoice@v2': '9f29442d1d9de68e9233947b1fe5f60122897f55387b81d1e044ff74e9365390',
   'extract.repair@v2': '4ebb32aa4951fe64ec4d47ac7bafa7c13556f8b8e7f11484bf1bd0dea3b3507f',
   'extract.invoice@v3': 'bd5973ada465fe6d0cff7ac99b3c91321d1182ebf604ad55999773ac2987011e',
+  'extract.invoice@v4': '0299a7c4e1556d018385b57ef1f3b337d918050ae89fb31ec819db2c8827b2e3',
 };
 
 describe('prompts', () => {
   it('pins the hash of every published version, and every version is pinned', () => {
     expect(Object.keys(PROMPTS).sort()).toEqual(Object.keys(PUBLISHED).sort());
     for (const [id, text] of Object.entries(PROMPTS)) expect(sha(text), id).toBe(PUBLISHED[id]);
+  });
+
+  it('v4 adds line.taxAmount, only for a single printed figure, and keeps the v3 rules', () => {
+    const v4 = PROMPTS['extract.invoice@v4'];
+    expect(v4).toMatch(/line\.taxAmount/);
+    expect(v4).toMatch(/ONE figure/);
+    expect(v4).toMatch(/square brackets/);
+    expect(PROMPTS['extract.invoice@v3']).not.toMatch(/taxAmount/);
   });
 
   it('v3 tells the model a bracketed code after a description is the SKU, and v2 does not', () => {

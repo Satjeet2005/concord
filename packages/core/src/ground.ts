@@ -32,6 +32,7 @@ export const FIELD_KINDS = {
   unitPrice: 'amount',
   gstRate: 'rate',
   lineTaxable: 'amount',
+  taxAmount: 'amount',
 } as const satisfies Record<string, FieldKind>;
 
 export type GroundFailure = 'UNKNOWN_SPAN' | 'VALUE_NOT_IN_SPANS' | 'NULL_WITH_SPANS';

@@ -117,4 +117,21 @@ describe('downstream check from extracted values', () => {
     expect(s.falseAlarms).toEqual([]);
     expect(s.falseApprovals).toEqual([]);
   });
+
+  it('uses a printed line tax: a wrong one raises TAX_MATH_ERROR, an absent one falls back to the header check', () => {
+    const clean = fixture.cases
+      .flatMap((c) => c.invoices.map((r) => ({ key: `${c.caseId}/${r.id}`, r })))
+      .find((x) => x.r.expectedRoute === 'ready');
+    if (!clean) throw new Error('no clean invoice in the fixture');
+    const withTax = (value: number | null) =>
+      run((k, m) => {
+        if (k === clean.key) m.set('line.1.taxAmount', value);
+      });
+    const line1 = (clean.r.invoice as unknown as { lines: Array<{ taxPaise: number }> }).lines[0];
+    if (!line1) throw new Error('no line');
+    expect(withTax(line1.taxPaise).routeCorrect).toBe(160);
+    expect(withTax(null).routeCorrect).toBe(160);
+    const wrong = withTax(line1.taxPaise + 5000);
+    expect(wrong.falseAlarms.map((o) => `${o.caseId}/${o.id}`)).toEqual([clean.key]);
+  });
 });
