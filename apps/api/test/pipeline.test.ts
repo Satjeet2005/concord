@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type ConcordEvent, ModelsConfig } from '@concord/contracts';
+import type { ConcordEvent } from '@concord/contracts';
 import { type ParsedDocument, pacificDate, type RoutePolicy } from '@concord/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import policy from '../config/policy/ap_policy.json';

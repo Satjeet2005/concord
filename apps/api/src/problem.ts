@@ -25,7 +25,7 @@ const TITLES: Record<ProblemCode, string> = {
 
 /** One `application/problem+json` response for the whole API. */
 export function problem(
-  c: Context,
+  _c: Context,
   status: ContentfulStatusCode,
   code: ProblemCode,
   detail: string,

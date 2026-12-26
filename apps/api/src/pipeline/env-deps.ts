@@ -37,7 +37,7 @@ export async function pipelineDeps(
       const entry = cfg.models[key];
       const { GOOGLE_GENERATIVE_AI_API_KEY: apiKey, AI_GATEWAY_TOKEN: token } = env;
       const accountId = env.CLOUDFLARE_ACCOUNT_ID;
-      if (!entry || entry.provider !== 'google' || !apiKey || !token || !accountId) return null;
+      if (entry?.provider !== 'google' || !apiKey || !token || !accountId) return null;
       return googleModel({
         apiKey,
         modelId: entry.modelId,
