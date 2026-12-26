@@ -1,0 +1,83 @@
+import { formatDate, formatInr, formatQty, formatRateBp } from '../../lib/money';
+import type { Citation, SuggestedAction } from '../../lib/types';
+
+const FACT_LABEL: Record<string, string> = {
+  invoicePricePaise: 'Invoice price',
+  poPricePaise: 'PO price',
+  qtyMilli: 'Quantity billed',
+  tolerancePct: 'Tolerance',
+  poLineNo: 'PO line',
+  billedToDateMilli: 'Already billed',
+  acceptedMilli: 'Accepted at receipt',
+  orderedMilli: 'Ordered',
+  poNumber: 'PO number',
+  duplicateOf: 'Duplicate of',
+  rule: 'Matched by',
+  gstin: 'GSTIN',
+  supplierGstin: 'Supplier GSTIN',
+  reason: 'Reason',
+  supplierState: 'Supplier state code',
+  placeOfSupply: 'Place of supply code',
+  cgstPaise: 'CGST charged',
+  sgstPaise: 'SGST charged',
+  igstPaise: 'IGST charged',
+  rateBp: 'Rate on invoice',
+  poRateBp: 'Rate on PO',
+  invoiceDate: 'Invoice date',
+  expectedTaxPaise: 'Tax expected',
+  printedTaxPaise: 'Tax printed',
+  differencePaise: 'Difference',
+  closestTaxPaise: 'Closest tax',
+  linesChecked: 'Lines checked',
+  validRatesBp: 'Valid rates',
+  failedChecks: 'Checks that failed',
+  maxGapPaise: 'Largest gap',
+  bestScorePpm: 'Best match score',
+};
+
+const humanise = (k: string) =>
+  k
+    .replace(/(Paise|Milli|Bp|Pct|Ppm)$/, '')
+    .replace(/([A-Z])/g, ' $1')
+    .toLowerCase()
+    .replace(/^./, (c) => c.toUpperCase());
+
+export const factLabel = (k: string) => FACT_LABEL[k] ?? humanise(k);
+
+/** Units come from the key suffix the core rules use: Paise, Milli, Bp. Nothing is computed here. */
+export function factValue(k: string, v: number | string): string {
+  if (typeof v === 'number') {
+    if (k.endsWith('Paise')) return formatInr(v);
+    if (k.endsWith('Milli')) return formatQty(v);
+    if (k.endsWith('Bp')) return formatRateBp(v);
+    if (k.endsWith('Pct')) return `${v}%`;
+    if (k.endsWith('Ppm')) return `${(v / 10_000).toFixed(1)}%`;
+    return String(v);
+  }
+  if (k === 'invoiceDate' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return formatDate(v);
+  if (/^[A-Z_]+$/.test(v)) return v.toLowerCase().replace(/_/g, ' ');
+  return v;
+}
+
+export function citationLabel(c: Citation): string {
+  switch (c.kind) {
+    case 'field':
+      return c.lineNo ? `${c.field} · line ${c.lineNo}` : c.field;
+    case 'clause':
+      return c.clauseId;
+    case 'po_line':
+      return `${c.poNumber} · line ${c.lineNo}`;
+    case 'grn':
+      return c.grnNumber;
+    case 'invoice':
+      return c.invoiceId;
+  }
+}
+
+export const ACTION_LABEL: Record<SuggestedAction, string> = {
+  approve: 'Approve',
+  hold: 'Hold',
+  reject: 'Reject',
+  request_credit_note: 'Ask for a credit note',
+  fix_field: 'Fix the field',
+};

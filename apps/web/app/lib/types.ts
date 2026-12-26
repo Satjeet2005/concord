@@ -65,6 +65,39 @@ export type ExceptionDetail = {
   verified: boolean;
 };
 
+/**
+ * PRD, "API contract for the UI": `GET /v1/invoices/:id`. NOT exported by @concord/contracts yet, so only
+ * the parts U-08 reads are mirrored. The line, header and vendor shapes are what the dev fixtures carry
+ * and must be confirmed against the real payload at T-24.
+ */
+export type InvoiceDetailView = {
+  id: string;
+  poNumber: string | null;
+  vendor: { name: string; gstin: string } | null;
+  header: {
+    supplierGstin: string;
+    buyerGstin: string;
+    taxablePaise: number;
+    cgstPaise: number;
+    sgstPaise: number;
+    igstPaise: number;
+    totalPaise: number;
+  };
+  lines: {
+    lineNo: number;
+    sku: string;
+    description: string;
+    hsn: string;
+    uom: string;
+    qtyMilli: number;
+    unitPricePaise: number;
+    taxablePaise: number;
+    gstRateBp: number;
+    taxPaise: number;
+  }[];
+  exceptions: ExceptionDetail[];
+};
+
 export type DecisionAction = 'approve' | 'hold' | 'reject' | 'request_credit_note';
 export type DecisionBody = {
   action: DecisionAction;

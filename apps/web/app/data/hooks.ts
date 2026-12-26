@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useStoredBatchId } from '../lib/batch';
 import { useSession } from '../lib/session';
-import type { DecisionBody, InvoiceListItem } from '../lib/types';
+import type { DecisionBody, InvoiceDetailView, InvoiceListItem } from '../lib/types';
 import { type Loadable, USE_FIXTURES } from './source';
 
 // The fixture module is only reachable through these branches. In a production build USE_FIXTURES is
@@ -122,4 +122,19 @@ export function useDecision(): {
     [endpoints, role],
   );
   return { decide, isFixture: USE_FIXTURES };
+}
+
+/**
+ * `GET /v1/invoices/:id`. isFixture while it reads the dev-split fixtures. `InvoiceDetail` is not a
+ * contract schema yet, so outside fixtures this reports `unavailable` instead of guessing a shape.
+ */
+export function useInvoiceDetail(invoiceId: string | null): Loadable<InvoiceDetailView> {
+  const fx = useFixtureStore();
+  if (!USE_FIXTURES || !invoiceId)
+    return { status: 'unavailable', data: null, error: null, isFixture: false };
+  if (!fx) return { status: 'loading', data: null, error: null, isFixture: true };
+  const d = fx.fixtureDetail(invoiceId);
+  if (!d)
+    return { status: 'error', data: null, error: new Error('Invoice not found'), isFixture: true };
+  return { status: 'ready', data: d, error: null, isFixture: true };
 }

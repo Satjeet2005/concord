@@ -76,6 +76,22 @@ async function main() {
     await shot(page, 'web', 'queue');
     await page.getByRole('checkbox', { name: /Select all eligible/ }).check();
     await shot(page, 'web', 'queue-selected');
+    await page.goto(`${base}/issues`);
+    await page
+      .getByRole('navigation', { name: 'Invoices with issues' })
+      .waitFor({ timeout: 60_000 });
+    await page.getByRole('article').first().waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await shot(page, 'web', 'issues');
+    await page
+      .getByRole('navigation', { name: 'Invoices with issues' })
+      .getByRole('button', { name: /Possible duplicate/ })
+      .first()
+      .click();
+    await page.getByRole('table', { name: /earlier one/ }).waitFor();
+    await shot(page, 'web', 'issues-duplicate');
+    await page.goto(`${base}/queue`);
+    await page.getByRole('heading', { name: /^Issues/ }).waitFor({ timeout: 60_000 });
     await page.keyboard.press('Control+k');
     await shot(page, 'web', 'palette');
     await page.keyboard.press('Escape');

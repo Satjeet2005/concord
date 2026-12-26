@@ -64,3 +64,18 @@ Data is the generator's dev split run through the real `@concord/core` rules (45
 | Sort is client-side | Justified: the API defines no `sort` values |
 | Waffle blocks narrower, wrap to a second row | Justified: G13 |
 | Columns were misaligned across stacked groups | Was different. **Fixed**: fixed column widths |
+
+## Issues: `web/issues.png`, `web/issues-duplicate.png` against `prototype/issues.png`
+
+Fixture data, as for Queue. Explanations, suggested actions and citations in the fixtures are placeholders (T-21's agent writes the real ones); the page says so.
+
+| Difference | Verdict |
+| --- | --- |
+| No pay-by, "in N days", oldest-pay-by sort or paid-on dates | Justified: G4, not in the contracts. The rail sorts by amount at risk |
+| No "resolved this week" panel or median decision time | Open: needs `MetricsSummary`, which has no field definition (see U-GAPS) |
+| No "6 of 8 fields identical" meter, no GRN or bank rows in the duplicate table | Open: the list item carries vendor, number, date and total only; richer rows need `InvoiceDetail` for the original |
+| No same-receipt timeline | Justified: G6 asks for the diff table; the timeline needs paid dates, which the contracts lack |
+| Headline sentence ("SA-2210 looks like SA-2197…") is replaced by code pill, subject and amount at risk | Justified: the sentence is agent prose; the API supplies `subject` and `explanation` |
+| Decision options are a footer bar, not radio cards | Justified: UI_BRIEF puts Skip [S] and Reject [R] in the footer; Approve is role-gated by `requiredRole` |
+| No bell, no avatar, no "Open evidence" button | Justified: G9; evidence needs the PDF viewer (U-07, pdfjs-dist not cleared) |
+| Fixture subject reads "invoice" for some codes | Fixture placeholder: the generator labels have no subject text |
