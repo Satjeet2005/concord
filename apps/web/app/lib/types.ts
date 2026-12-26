@@ -3,7 +3,7 @@
  * not export yet (the invoice-detail exception shape) are mirrored here word for word; swap each for
  * an import when it lands. Nothing here is invented: facts keys come from packages/core's rules.
  */
-import type { InvoiceStatus, Role } from '@concord/contracts';
+import type { CitedValue, HeaderField, InvoiceStatus, LineField, Role } from '@concord/contracts';
 
 export type {
   Batch,
@@ -65,37 +65,44 @@ export type ExceptionDetail = {
   verified: boolean;
 };
 
+/** PRD, "API contract for the UI": `MatchStatus` and `ScoreParts` are not exported by contracts yet. */
+export type ScoreParts = { code: number; desc: number; price: number; qty: number };
+export type MatchStatus = 'matched' | 'unmatched';
+
 /**
- * PRD, "API contract for the UI": `GET /v1/invoices/:id`. NOT exported by @concord/contracts yet, so only
- * the parts U-08 reads are mirrored. The line, header and vendor shapes are what the dev fixtures carry
- * and must be confirmed against the real payload at T-24.
+ * PRD, "API contract for the UI": `GET /v1/invoices/:id`, word for word. NOT exported by
+ * @concord/contracts yet: swap for the import when it lands (T-24).
  */
-export type InvoiceDetailView = {
+export type InvoiceDetail = {
   id: string;
-  poNumber: string | null;
-  vendor: { name: string; gstin: string } | null;
-  header: {
-    supplierGstin: string;
-    buyerGstin: string;
-    taxablePaise: number;
-    cgstPaise: number;
-    sgstPaise: number;
-    igstPaise: number;
-    totalPaise: number;
-  };
+  batchId: string;
+  docId: string;
+  status: InvoiceStatus;
+  requiredRole: Role | null;
+  amountAtRiskPaise: number;
+  vendor: { id: string; name: string; gstin: string } | null;
+  po: { id: string; poNumber: string } | null;
+  pages: { n: number; width: number; height: number }[];
+  header: Record<HeaderField, CitedValue>;
   lines: {
     lineNo: number;
-    sku: string;
-    description: string;
-    hsn: string;
-    uom: string;
-    qtyMilli: number;
-    unitPricePaise: number;
-    taxablePaise: number;
-    gstRateBp: number;
-    taxPaise: number;
+    fields: Record<LineField, CitedValue>;
+    match: {
+      poLineNo: number;
+      score: number;
+      scoreParts: ScoreParts;
+      status: MatchStatus;
+      billedToDateMilli: number;
+      acceptedToDateMilli: number;
+    } | null;
   }[];
   exceptions: ExceptionDetail[];
+  decisions: {
+    actorName: string;
+    action: DecisionAction;
+    reason: string | null;
+    createdAt: number;
+  }[];
 };
 
 export type DecisionAction = 'approve' | 'hold' | 'reject' | 'request_credit_note';

@@ -90,6 +90,10 @@ async function main() {
       .click();
     await page.getByRole('table', { name: /earlier one/ }).waitFor();
     await shot(page, 'web', 'issues-duplicate');
+    await page.getByRole('link', { name: 'Open full review' }).click();
+    await page.getByRole('heading', { name: 'Checks' }).waitFor({ timeout: 60_000 });
+    await page.evaluate(() => document.fonts.ready);
+    await shot(page, 'web', 'review', true);
     await page.goto(`${base}/queue`);
     await page.getByRole('heading', { name: /^Issues/ }).waitFor({ timeout: 60_000 });
     await page.keyboard.press('Control+k');

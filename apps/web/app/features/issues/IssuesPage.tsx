@@ -1,6 +1,5 @@
-import { ROLE_ORDER } from '@concord/contracts';
 import { ArrowUpRight, CheckCheck, Inbox } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { VendorAvatar } from '../../components/data/VendorAvatar';
 import { Button } from '../../components/ui/Button';
@@ -8,19 +7,16 @@ import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Eyebrow } from '../../components/ui/Eyebrow';
 import { Keycap } from '../../components/ui/Keycap';
-import { Modal } from '../../components/ui/Overlay';
 import { Skeleton } from '../../components/ui/Skeleton';
-import { useToast } from '../../components/ui/Toast';
-import { useCurrentBatchId, useDecision, useInvoiceDetail, useInvoiceList } from '../../data/hooks';
+import { useCurrentBatchId, useInvoiceDetail, useInvoiceList } from '../../data/hooks';
 import { cn } from '../../lib/cn';
 import { codeLabel } from '../../lib/codes';
 import { useHotkeys } from '../../lib/keyboard';
 import { formatDate, formatInr } from '../../lib/money';
-import { useSession } from '../../lib/session';
-import type { DecisionAction, InvoiceListItem } from '../../lib/types';
+import type { InvoiceListItem } from '../../lib/types';
+import { DecisionBar } from './DecisionBar';
 import { ExceptionCard } from './ExceptionCard';
 
-const ROLE_WORDS = { clerk: 'a clerk', manager: 'a manager', cfo: 'the CFO' } as const;
 const NEEDS_DECISION = ['exception', 'failed', 'on_hold'];
 
 function Rail({
@@ -71,17 +67,10 @@ function Rail({
 }
 
 export function IssuesPage() {
-  const { role, reportError } = useSession();
-  const { toast } = useToast();
   const { batchId, isFixture } = useCurrentBatchId();
   const list = useInvoiceList(batchId);
-  const { decide } = useDecision();
   const [params, setParams] = useSearchParams();
   const [skipped, setSkipped] = useState<string[]>([]);
-  const [confirm, setConfirm] = useState<'approve' | 'reject' | null>(null);
-  const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState(false);
-  const openedAt = useRef(Date.now());
 
   const all = list.data?.items ?? [];
   const queue = useMemo(
@@ -99,21 +88,12 @@ export function IssuesPage() {
     null;
   const detail = useInvoiceDetail(current?.id ?? null);
 
-  // The review clock restarts for each invoice shown.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the id is the trigger
-  useEffect(() => {
-    openedAt.current = Date.now();
-  }, [current?.id]);
-
   const original = useMemo(() => {
     const dup = detail.data?.exceptions.find((e) => e.code === 'DUPLICATE_INVOICE');
     const id = dup?.facts.duplicateOf;
     return typeof id === 'string' ? (all.find((i) => i.id === id) ?? null) : null;
   }, [detail.data, all]);
 
-  const allowed =
-    current?.requiredRole != null &&
-    ROLE_ORDER.indexOf(role) >= ROLE_ORDER.indexOf(current.requiredRole);
   const wantsCredit = detail.data?.exceptions.some(
     (e) => e.status === 'open' && e.suggestedAction === 'request_credit_note',
   );
@@ -125,36 +105,6 @@ export function IssuesPage() {
     if (target) pick(target.id);
   };
 
-  async function act(action: DecisionAction, why?: string) {
-    if (!current) return;
-    setBusy(true);
-    try {
-      await decide(current.id, {
-        action,
-        ...(why ? { reason: why } : {}),
-        reviewMs: Date.now() - openedAt.current,
-        expectedStatus: current.status,
-      });
-      const words = {
-        approve: 'approved',
-        hold: 'put on hold',
-        reject: 'rejected',
-        request_credit_note: 'sent back for a credit note',
-      } as const;
-      toast(`${current.vendorName ?? 'Invoice'} ${words[action]}`, 'success');
-      next(current);
-      list.reload();
-    } catch (e) {
-      toast(reportError(e), 'error');
-    } finally {
-      setBusy(false);
-      setConfirm(null);
-      setReason('');
-    }
-  }
-
-  const actRef = useRef(act);
-  actRef.current = act;
   const skip = () => {
     if (!current) return;
     setSkipped((s) => [...s, current.id]);
@@ -162,13 +112,10 @@ export function IssuesPage() {
   };
   const skipRef = useRef(skip);
   skipRef.current = skip;
-  const canDecide = current !== null && !busy;
+  const canSkip = current !== null;
   const keys = useMemo(
-    () => [
-      { key: 's', handler: () => canDecide && skipRef.current() },
-      { key: 'r', handler: () => canDecide && setConfirm('reject') },
-    ],
-    [canDecide],
+    () => [{ key: 's', handler: () => canSkip && skipRef.current() }],
+    [canSkip],
   );
   useHotkeys(keys);
 
@@ -275,87 +222,25 @@ export function IssuesPage() {
         </section>
       </div>
 
-      <section
-        aria-label="Decision"
-        className="fixed right-8 bottom-6 left-[calc(82px+2rem)] z-30 flex items-center justify-between gap-4 rounded-card bg-surface px-6 py-4 shadow-sticky"
-      >
-        <p className="text-[13px] text-ink-secondary">
-          {allowed
-            ? `${formatInr(current.amountAtRiskPaise)} at risk`
-            : `Approving needs ${current.requiredRole ? ROLE_WORDS[current.requiredRole] : 'a higher role'}`}
-        </p>
-        <div className="flex items-center gap-2">
-          <Button onClick={skip} disabled={busy}>
+      <DecisionBar
+        target={{
+          id: current.id,
+          status: current.status,
+          requiredRole: current.requiredRole,
+          amountAtRiskPaise: current.amountAtRiskPaise,
+          label: current.vendorName ?? 'Invoice',
+        }}
+        wantsCredit={wantsCredit ?? false}
+        onDecided={() => {
+          next(current);
+          list.reload();
+        }}
+        extra={
+          <Button onClick={skip}>
             Skip <Keycap>S</Keycap>
           </Button>
-          <Button onClick={() => void act('hold')} disabled={busy}>
-            Hold
-          </Button>
-          {wantsCredit && (
-            <Button onClick={() => void act('request_credit_note')} disabled={busy}>
-              Ask for credit note
-            </Button>
-          )}
-          <Button onClick={() => setConfirm('reject')} disabled={busy}>
-            Reject <Keycap>R</Keycap>
-          </Button>
-          <Button
-            variant="cta"
-            disabled={busy || !allowed}
-            onClick={() => setConfirm('approve')}
-            title={
-              allowed || !current.requiredRole
-                ? undefined
-                : `Needs ${ROLE_WORDS[current.requiredRole]}`
-            }
-          >
-            Approve as billed
-          </Button>
-        </div>
-      </section>
-
-      <Modal
-        open={confirm === 'reject'}
-        onClose={() => setConfirm(null)}
-        title="Reject this invoice?"
-        description="The vendor's invoice is marked rejected. Say why so the next person knows."
-      >
-        <div className="space-y-4 p-6">
-          <label className="block text-[13px] text-ink-secondary">
-            Reason
-            <textarea
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              rows={3}
-              className="mt-1 w-full rounded-[12px] border border-row-border bg-surface p-3 text-[14px] text-ink"
-            />
-          </label>
-          <div className="flex justify-end gap-2">
-            <Button onClick={() => setConfirm(null)}>Cancel</Button>
-            <Button
-              variant="cta"
-              disabled={busy || reason.trim() === ''}
-              onClick={() => void act('reject', reason.trim())}
-            >
-              Reject
-            </Button>
-          </div>
-        </div>
-      </Modal>
-
-      <Modal
-        open={confirm === 'approve'}
-        onClose={() => setConfirm(null)}
-        title="Approve as billed?"
-        description={`${formatInr(current.amountAtRiskPaise)} is at risk across the open exceptions. Approving pays the invoice as printed.`}
-      >
-        <div className="flex justify-end gap-2 p-6">
-          <Button onClick={() => setConfirm(null)}>Cancel</Button>
-          <Button variant="cta" disabled={busy} onClick={() => void act('approve')}>
-            Approve
-          </Button>
-        </div>
-      </Modal>
+        }
+      />
     </div>
   );
 }

@@ -8,7 +8,7 @@ import raw from '../../test/fixtures/dev.json';
 import { ApiError } from '../lib/http';
 import type {
   DecisionBody,
-  ExceptionDetail,
+  InvoiceDetail,
   InvoiceListItem,
   InvoiceStatus,
   Role,
@@ -17,34 +17,7 @@ import type {
 export const FIXTURE_MARKER = 'CONCORD_FIXTURE_DATA';
 export const FIXTURE_BATCH_ID = 'bat_fixture';
 
-export type FixtureLine = {
-  lineNo: number;
-  sku: string;
-  description: string;
-  hsn: string;
-  uom: string;
-  qtyMilli: number;
-  unitPricePaise: number;
-  taxablePaise: number;
-  gstRateBp: number;
-  taxPaise: number;
-};
-export type FixtureDetail = {
-  id: string;
-  poNumber: string | null;
-  vendor: { name: string; gstin: string } | null;
-  header: {
-    supplierGstin: string;
-    buyerGstin: string;
-    taxablePaise: number;
-    cgstPaise: number;
-    sgstPaise: number;
-    igstPaise: number;
-    totalPaise: number;
-  };
-  lines: FixtureLine[];
-  exceptions: ExceptionDetail[];
-};
+export type FixtureDetail = InvoiceDetail;
 type Row = { item: InvoiceListItem; detail: FixtureDetail };
 
 let rows: Row[] = structuredClone((raw as unknown as { invoices: Row[] }).invoices);
@@ -119,7 +92,22 @@ export function decideFixture(
   }
   rows = rows.map((r) =>
     r.item.id === id
-      ? { ...r, item: { ...r.item, status: next, updatedAt: r.item.updatedAt + 1 } }
+      ? {
+          item: { ...r.item, status: next, updatedAt: r.item.updatedAt + 1 },
+          detail: {
+            ...r.detail,
+            status: next,
+            decisions: [
+              ...r.detail.decisions,
+              {
+                actorName: `Demo ${actor}`,
+                action: body.action,
+                reason: body.reason ?? null,
+                createdAt: Date.now(),
+              },
+            ],
+          },
+        }
       : r,
   );
   emit();

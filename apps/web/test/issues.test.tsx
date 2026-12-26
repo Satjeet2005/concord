@@ -196,6 +196,8 @@ describe('Issues page (fixtures)', () => {
   it('Reject needs a reason, then rejects and moves on', async () => {
     renderIssues();
     await screen.findByRole('navigation', { name: 'Invoices with issues' });
+    await screen.findByRole('region', { name: 'Decision' });
+    await screen.findAllByRole('article');
     fireEvent.keyDown(document.body, { key: 'r' });
     const dialog = await screen.findByRole('dialog', { name: 'Reject this invoice?' });
     const reject = within(dialog).getByRole('button', { name: 'Reject' }) as HTMLButtonElement;

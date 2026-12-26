@@ -103,11 +103,27 @@ function sentence(code: string, facts: Record<string, number | string>): string 
   }
 }
 
+// Ids are URL-safe (`inv_` prefix, no slash) like the API's, so they fit one route segment.
+const fixtureId = (caseId: string, evalId: string) =>
+  `inv_${caseId}_${evalId.replace(/\.pdf$/, '')}`;
+
 type Item = Record<string, unknown>;
 const out: {
   vendors: { gstin: string; name: string }[];
+  placeholders: string[];
   invoices: { item: Item; detail: Item }[];
-} = { vendors: [], invoices: [] };
+} = {
+  placeholders: [
+    'detail.header[*].raw/page/bbox/confidence/grounded',
+    'detail.lines[*].fields[*].raw/page/bbox/confidence/grounded',
+    'detail.lines[*].match.billedToDateMilli/acceptedToDateMilli',
+    'detail.pages',
+    'detail.decisions',
+    'detail.exceptions[*].explanation/suggestedAction/citations',
+  ],
+  vendors: [],
+  invoices: [],
+};
 const codeCount: Record<string, number> = {};
 let clean = 0;
 
@@ -133,6 +149,7 @@ for (const c of evalFx.cases) {
     );
     const built = rows.map((r) => {
       const ex = results.get(r.id)?.exceptions ?? [];
+      const matches = results.get(r.id)?.matches ?? [];
       const date = r.invoice.invoiceDate;
       const routed = route(
         { totalPaise: r.invoice.totalPaise, failedReason: null, receivedOn: date },
@@ -140,17 +157,17 @@ for (const c of evalFx.cases) {
         routePolicy,
         date,
       );
-      return { r, ex, routed };
+      return { r, ex, routed, matches };
     });
     const wanted = built.some(({ ex }) =>
       ex.length === 0 ? clean < 10 : ex.some((e) => (codeCount[e.code] ?? 0) < 3),
     );
     if (!wanted) continue;
-    for (const { r, ex, routed } of built) {
+    for (const { r, ex, routed, matches } of built) {
       if (ex.length === 0) clean++;
       for (const e of new Set(ex.map((x) => x.code))) codeCount[e] = (codeCount[e] ?? 0) + 1;
       const gstin = r.invoice.supplierGstin;
-      const id = `${c.caseId}/${r.id}`;
+      const id = fixtureId(c.caseId, r.id);
       const vendor = vendorName.get(gstin) ?? null;
       const item = {
         id,
@@ -166,20 +183,73 @@ for (const c of evalFx.cases) {
         requiredRole: routed.requiredRole,
         updatedAt: Date.parse(`${r.invoice.invoiceDate}T09:00:00Z`),
       };
+      // PLACEHOLDERS (listed in `placeholders`): raw text, page, bbox, confidence and grounding are not
+      // in the generator labels. Values (`norm`) are the real normalised values the rules ran on.
+      const cv = (norm: string | number | null) => ({
+        raw: norm === null ? null : String(norm),
+        norm,
+        page: 1,
+        bbox: null,
+        confidence: 0.99,
+        grounded: norm !== null,
+        derived: false,
+      });
+      const inv = r.invoice;
       const detail = {
         id,
-        poNumber: r.poNumber,
-        vendor: vendor ? { name: vendor, gstin } : null,
+        batchId: 'bat_fixture',
+        docId: `doc_${id}`,
+        status: routed.status,
+        requiredRole: routed.requiredRole,
+        amountAtRiskPaise: item.amountAtRiskPaise,
+        vendor: vendor ? { id: `ven_${gstin}`, name: vendor, gstin } : null,
+        po: r.poNumber ? { id: `po_${r.poNumber}`, poNumber: r.poNumber } : null,
+        pages: [{ n: 1, width: 595, height: 842 }],
         header: {
-          supplierGstin: gstin,
-          buyerGstin: r.invoice.buyerGstin,
-          taxablePaise: r.invoice.taxablePaise,
-          cgstPaise: r.invoice.cgstPaise,
-          sgstPaise: r.invoice.sgstPaise,
-          igstPaise: r.invoice.igstPaise,
-          totalPaise: r.invoice.totalPaise,
+          invoiceNumber: cv(r.invoiceNumberRaw),
+          invoiceDate: cv(inv.invoiceDate),
+          poNumber: cv(r.poNumber),
+          supplierName: cv(vendor),
+          supplierGstin: cv(gstin),
+          buyerGstin: cv(inv.buyerGstin),
+          placeOfSupply: cv(inv.placeOfSupply),
+          bankAccount: cv(null),
+          ifsc: cv(null),
+          taxableTotal: cv(inv.taxablePaise),
+          cgstTotal: cv(inv.cgstPaise),
+          sgstTotal: cv(inv.sgstPaise),
+          igstTotal: cv(inv.igstPaise),
+          grandTotal: cv(inv.totalPaise),
         },
-        lines: r.invoice.lines,
+        lines: inv.lines.map((l) => {
+          const m = matches.find((x) => x.invoiceLineNo === l.lineNo);
+          return {
+            lineNo: l.lineNo,
+            fields: {
+              description: cv(l.description),
+              sku: cv(l.sku),
+              hsn: cv(l.hsn),
+              quantity: cv(l.qtyMilli),
+              uom: cv(l.uom),
+              unitPrice: cv(l.unitPricePaise),
+              gstRate: cv(l.gstRateBp),
+              lineTaxable: cv(l.taxablePaise),
+              taxAmount: cv(l.taxPaise),
+            },
+            match:
+              m && m.poLineNo !== null
+                ? {
+                    poLineNo: m.poLineNo,
+                    score: m.scorePpm,
+                    scoreParts: m.parts,
+                    status: m.status,
+                    billedToDateMilli: 0,
+                    acceptedToDateMilli: 0,
+                  }
+                : null,
+          };
+        }),
+        decisions: [],
         // PLACEHOLDER text, action and citations (T-21 writes the real ones); everything else is core's.
         exceptions: ex.map((e) => ({
           id: `${id}:${e.code}:${e.subject}`,
@@ -206,10 +276,10 @@ for (const c of evalFx.cases) {
 }
 // A duplicate's `facts.duplicateOf` is an evaluator id (`invoice_1.pdf`); rewrite to the fixture id.
 for (const { item, detail } of out.invoices) {
-  const caseId = String(item.id).split('/')[0];
+  const caseId = String(item.id).split('_').slice(1, 3).join('_');
   for (const e of detail.exceptions as { facts: Record<string, number | string> }[]) {
-    if (typeof e.facts.duplicateOf === 'string' && !e.facts.duplicateOf.includes('/')) {
-      e.facts = { ...e.facts, duplicateOf: `${caseId}/${e.facts.duplicateOf}` };
+    if (typeof e.facts.duplicateOf === 'string' && !e.facts.duplicateOf.startsWith('inv_')) {
+      e.facts = { ...e.facts, duplicateOf: fixtureId(caseId, e.facts.duplicateOf) };
     }
   }
 }

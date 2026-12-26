@@ -1,0 +1,373 @@
+import { HEADER_FIELDS } from '@concord/contracts';
+import { ArrowLeft, FileSearch, Inbox } from 'lucide-react';
+import { useMemo } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { type CheckItem, ChecksList } from '../../components/data/ChecksList';
+import { ConfidenceBar } from '../../components/data/ConfidenceBar';
+import { DataTable } from '../../components/data/DataTable';
+import { Button } from '../../components/ui/Button';
+import { Card } from '../../components/ui/Card';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Eyebrow } from '../../components/ui/Eyebrow';
+import { Skeleton } from '../../components/ui/Skeleton';
+import { StatusPill } from '../../components/ui/StatusPill';
+import { useCurrentBatchId, useInvoiceDetail, useInvoiceList } from '../../data/hooks';
+import { codeLabel, STATUS_LABEL } from '../../lib/codes';
+import { formatDate, formatInr, formatQty, formatRateBp } from '../../lib/money';
+import type { CitedValue, DecisionAction, InvoiceDetail } from '../../lib/types';
+import { DecisionBar } from '../issues/DecisionBar';
+import { ExceptionCard } from '../issues/ExceptionCard';
+import { ACTION_LABEL } from '../issues/facts';
+
+const HEADER_LABEL: Record<string, string> = {
+  invoiceNumber: 'Invoice number',
+  invoiceDate: 'Invoice date',
+  poNumber: 'PO number',
+  supplierName: 'Supplier',
+  supplierGstin: 'Supplier GSTIN',
+  buyerGstin: 'Buyer GSTIN',
+  placeOfSupply: 'Place of supply',
+  bankAccount: 'Bank account',
+  ifsc: 'IFSC',
+  taxableTotal: 'Taxable value',
+  cgstTotal: 'CGST',
+  sgstTotal: 'SGST',
+  igstTotal: 'IGST',
+  grandTotal: 'Grand total',
+};
+const MONEY_FIELDS = new Set(['taxableTotal', 'cgstTotal', 'sgstTotal', 'igstTotal', 'grandTotal']);
+
+/** The extraction confidence gate (PRD): fields under it are the ones to check by eye. */
+const GATE = 0.95;
+
+function fieldText(name: string, v: CitedValue): string {
+  if (v.norm === null) return 'Not found';
+  if (MONEY_FIELDS.has(name) && typeof v.norm === 'number') return formatInr(v.norm);
+  if (name === 'invoiceDate' && typeof v.norm === 'string') return formatDate(v.norm);
+  return String(v.norm);
+}
+
+function FieldRow({ name, value }: { name: string; value: CitedValue }) {
+  const label = HEADER_LABEL[name] ?? name;
+  return (
+    <li className="grid grid-cols-[150px_1fr_auto] items-center gap-3 py-2.5 text-[13px]">
+      <span className="text-ink-secondary">{label}</span>
+      <span className="min-w-0 truncate tabular-nums text-ink">
+        {fieldText(name, value)}
+        {value.derived && (
+          <span className="ml-2 text-[11.5px] text-ink-muted">summed from HSN rows</span>
+        )}
+      </span>
+      <span className="flex items-center gap-3">
+        {value.norm !== null && !value.grounded && (
+          <StatusPill tone="variance">Not found on the page</StatusPill>
+        )}
+        <ConfidenceBar value={value.confidence} gate={GATE} label={`${label} confidence`} />
+      </span>
+    </li>
+  );
+}
+
+type Line = InvoiceDetail['lines'][number];
+
+function LinesTable({ lines }: { lines: Line[] }) {
+  const num = (l: Line, k: keyof Line['fields']) => l.fields[k].norm;
+  return (
+    <DataTable
+      caption="Invoice lines and the PO line each one matched"
+      data={lines}
+      getRowId={(l) => String(l.lineNo)}
+      columns={[
+        { id: 'n', header: '#', width: '36px', cell: (l) => l.lineNo },
+        {
+          id: 'desc',
+          header: 'Item',
+          cell: (l) => (
+            <span>
+              <span className="block text-ink">{String(num(l, 'description') ?? '')}</span>
+              <span className="block text-[12px] text-ink-muted">
+                {String(num(l, 'sku') ?? '')} · HSN {String(num(l, 'hsn') ?? '')}
+              </span>
+            </span>
+          ),
+        },
+        {
+          id: 'qty',
+          header: 'Qty',
+          align: 'right',
+          width: '92px',
+          cell: (l) => formatQty(Number(num(l, 'quantity') ?? 0), String(num(l, 'uom') ?? '')),
+        },
+        {
+          id: 'price',
+          header: 'Unit price',
+          align: 'right',
+          width: '96px',
+          cell: (l) => formatInr(Number(num(l, 'unitPrice') ?? 0)),
+        },
+        {
+          id: 'rate',
+          header: 'GST',
+          align: 'right',
+          width: '56px',
+          cell: (l) => formatRateBp(Number(num(l, 'gstRate') ?? 0)),
+        },
+        {
+          id: 'match',
+          header: 'PO line',
+          width: '112px',
+          cell: (l) =>
+            l.match ? (
+              <span className="text-ink-secondary">
+                Line {l.match.poLineNo} · {(l.match.score / 10_000).toFixed(0)}%
+              </span>
+            ) : (
+              <StatusPill tone="variance">No PO line</StatusPill>
+            ),
+        },
+      ]}
+    />
+  );
+}
+
+/**
+ * Checks from what the API says: a rule that raised an open exception is a failure; a rule that raised
+ * none is shown as passed. Rules that need a PO are left out when the invoice has none (matching was
+ * skipped, so "passed" would be untrue).
+ */
+const RULE_CHECKS: { code: string; passed: string; needsPo?: boolean }[] = [
+  { code: 'GSTIN_INVALID', passed: 'Supplier GSTIN is valid' },
+  { code: 'TAX_TYPE_MISMATCH', passed: 'Tax type fits the place of supply' },
+  { code: 'GST_RATE_INVALID', passed: 'GST rates are valid' },
+  { code: 'TAX_MATH_ERROR', passed: 'Tax and totals add up' },
+  { code: 'DUPLICATE_INVOICE', passed: 'Not a duplicate' },
+  { code: 'BANK_CHANGED', passed: 'Bank account unchanged' },
+  { code: 'VENDOR_MISMATCH', passed: 'Vendor matches the master', needsPo: false },
+  { code: 'UNMATCHED_LINE', passed: 'Every line matched a PO line', needsPo: true },
+  { code: 'PRICE_VARIANCE', passed: 'Prices within tolerance', needsPo: true },
+  { code: 'QTY_OVER_ORDERED', passed: 'Quantities within the order', needsPo: true },
+  { code: 'QTY_OVER_RECEIVED', passed: 'Quantities within what was received', needsPo: true },
+  { code: 'NO_RECEIPT', passed: 'Goods receipt on file', needsPo: true },
+];
+
+function checksFor(d: InvoiceDetail): CheckItem[] {
+  const open = (c: string) => d.exceptions.some((e) => e.code === c && e.status === 'open');
+  return RULE_CHECKS.filter((c) => !c.needsPo || d.po !== null).map((c) => ({
+    key: c.code,
+    ok: !open(c.code),
+    label: open(c.code) ? codeLabel(c.code) : c.passed,
+  }));
+}
+
+function Slot() {
+  return (
+    <Card className="flex min-h-[420px] flex-col items-center justify-center gap-2 p-8 text-center">
+      <FileSearch aria-hidden="true" className="size-8 text-ink-faint" strokeWidth={1.5} />
+      <h3 className="text-[15px] font-medium text-ink">Document viewer</h3>
+      <p className="max-w-xs text-[13px] text-ink-secondary">
+        The PDF with the cited boxes arrives with the pdf.js viewer. Fields are listed beside it for
+        now.
+      </p>
+    </Card>
+  );
+}
+
+export function ReviewPage() {
+  const { invoiceId = null } = useParams();
+  const navigate = useNavigate();
+  const detail = useInvoiceDetail(invoiceId);
+  const { batchId } = useCurrentBatchId();
+  const list = useInvoiceList(batchId);
+  const items = list.data?.items ?? [];
+  const item = items.find((i) => i.id === invoiceId) ?? null;
+
+  const original = useMemo(() => {
+    const dup = detail.data?.exceptions.find((e) => e.code === 'DUPLICATE_INVOICE');
+    const id = dup?.facts.duplicateOf;
+    return typeof id === 'string' ? (items.find((i) => i.id === id) ?? null) : null;
+  }, [detail.data, items]);
+
+  if (
+    detail.status === 'loading' ||
+    (detail.status === 'ready' && !item && list.status === 'loading')
+  ) {
+    return (
+      <div aria-busy="true" className="grid grid-cols-2 gap-6">
+        <Skeleton className="h-96 w-full" />
+        <Skeleton className="h-96 w-full" />
+      </div>
+    );
+  }
+  if (detail.status !== 'ready' || !item) {
+    return (
+      <Card>
+        <EmptyState
+          icon={Inbox}
+          title={
+            detail.status === 'unavailable'
+              ? 'Invoice details are not available yet'
+              : 'Could not load this invoice'
+          }
+          action={
+            <Link to="/queue" className="text-[13.5px] font-medium text-action-ink underline">
+              Back to the queue
+            </Link>
+          }
+        >
+          {detail.status === 'error'
+            ? detail.error.message
+            : 'The invoice detail endpoint is not wired to the live API.'}
+        </EmptyState>
+      </Card>
+    );
+  }
+
+  const d = detail.data;
+  const decidable = ['ready', 'exception', 'on_hold'].includes(d.status);
+  const wantsCredit = d.exceptions.some(
+    (e) => e.status === 'open' && e.suggestedAction === 'request_credit_note',
+  );
+  const after = (_a: DecisionAction) => {
+    list.reload();
+    navigate('/queue');
+  };
+
+  return (
+    <div className="space-y-4 pb-28">
+      {detail.isFixture && (
+        <p
+          role="note"
+          className="rounded-full bg-variance-wash px-4 py-2 text-center text-[12.5px] text-variance-ink"
+        >
+          Showing generator fixtures, not live data. Confidence, grounding and explanations are
+          placeholders.
+        </p>
+      )}
+      <Card className="flex flex-wrap items-center justify-between gap-4 p-6">
+        <div className="space-y-1">
+          <Link
+            to="/queue"
+            className="inline-flex items-center gap-1 text-[12.5px] font-medium text-action-ink"
+          >
+            <ArrowLeft aria-hidden="true" className="size-3.5" /> Queue
+          </Link>
+          <h2 className="text-[22px] font-medium tracking-[-0.02em] text-ink">
+            {d.vendor?.name ?? 'Unknown vendor'}
+          </h2>
+          <p className="text-[13px] text-ink-muted">
+            {item.invoiceNumber ?? 'No number'}
+            {item.invoiceDate && ` · ${formatDate(item.invoiceDate)}`}
+            {d.po && ` · ${d.po.poNumber}`}
+          </p>
+        </div>
+        <div className="flex items-center gap-8">
+          <StatusPill
+            tone={
+              d.status === 'approved' ? 'proven' : d.status === 'rejected' ? 'blocked' : 'neutral'
+            }
+            icon={null}
+          >
+            {STATUS_LABEL[d.status]}
+          </StatusPill>
+          <div className="text-right">
+            <Eyebrow>Total</Eyebrow>
+            <p className="text-[22px] font-medium tabular-nums text-ink">
+              {formatInr(item.totalPaise ?? 0)}
+            </p>
+          </div>
+          <div className="text-right">
+            <Eyebrow>At risk</Eyebrow>
+            <p className="text-[22px] font-medium tabular-nums text-ink">
+              {formatInr(d.amountAtRiskPaise)}
+            </p>
+          </div>
+        </div>
+      </Card>
+
+      <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,6fr)] items-start gap-6">
+        <div className="sticky top-6">
+          <Slot />
+        </div>
+        <div className="space-y-4">
+          {d.exceptions.length > 0 && (
+            <section aria-label="Exceptions" className="space-y-4">
+              {d.exceptions.map((ex) => (
+                <ExceptionCard key={ex.id} exception={ex} item={item} original={original} />
+              ))}
+            </section>
+          )}
+
+          <Card className="p-6" aria-labelledby="rv-checks">
+            <h3 id="rv-checks" className="mb-2 text-[15px] font-medium text-ink">
+              Checks
+            </h3>
+            <ChecksList items={checksFor(d)} />
+            {d.po === null && (
+              <p className="mt-2 text-[12.5px] text-ink-muted">
+                No purchase order, so line, price, quantity and receipt checks did not run.
+              </p>
+            )}
+          </Card>
+
+          <Card className="p-6" aria-labelledby="rv-fields">
+            <h3 id="rv-fields" className="mb-1 text-[15px] font-medium text-ink">
+              Fields
+            </h3>
+            <p className="mb-2 text-[12.5px] text-ink-muted">
+              What was read from the document. The bar marks the 95% confidence gate.
+            </p>
+            <ul className="list-none divide-y divide-row-border p-0">
+              {HEADER_FIELDS.map((name) => (
+                <FieldRow key={name} name={name} value={d.header[name]} />
+              ))}
+            </ul>
+          </Card>
+
+          <Card className="p-6" aria-labelledby="rv-lines">
+            <h3 id="rv-lines" className="mb-2 text-[15px] font-medium text-ink">
+              Lines
+            </h3>
+            <LinesTable lines={d.lines} />
+          </Card>
+
+          <Card className="p-6" aria-labelledby="rv-decisions">
+            <h3 id="rv-decisions" className="mb-2 text-[15px] font-medium text-ink">
+              Decisions
+            </h3>
+            {d.decisions.length === 0 ? (
+              <p className="text-[13px] text-ink-muted">No one has decided on this invoice yet.</p>
+            ) : (
+              <ol className="list-none space-y-2 p-0">
+                {d.decisions.map((x) => (
+                  <li key={`${x.createdAt}-${x.actorName}`} className="text-[13px] text-ink">
+                    <span className="font-medium">{x.actorName}</span>{' '}
+                    {ACTION_LABEL[x.action].toLowerCase()}
+                    {x.reason && <span className="text-ink-secondary"> — {x.reason}</span>}
+                    <span className="ml-2 text-[12px] text-ink-muted">
+                      {new Date(x.createdAt).toLocaleString('en-IN')}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+        </div>
+      </div>
+
+      {decidable && (
+        <DecisionBar
+          target={{
+            id: d.id,
+            status: d.status,
+            requiredRole: d.requiredRole,
+            amountAtRiskPaise: d.amountAtRiskPaise,
+            label: d.vendor?.name ?? 'Invoice',
+          }}
+          wantsCredit={wantsCredit}
+          onDecided={after}
+          extra={<Button onClick={() => navigate('/queue')}>Back to queue</Button>}
+        />
+      )}
+    </div>
+  );
+}

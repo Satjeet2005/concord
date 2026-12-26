@@ -79,3 +79,15 @@ Fixture data, as for Queue. Explanations, suggested actions and citations in the
 | Decision options are a footer bar, not radio cards | Justified: UI_BRIEF puts Skip [S] and Reject [R] in the footer; Approve is role-gated by `requiredRole` |
 | No bell, no avatar, no "Open evidence" button | Justified: G9; evidence needs the PDF viewer (U-07, pdfjs-dist not cleared) |
 | Fixture subject reads "invoice" for some codes | Fixture placeholder: the generator labels have no subject text |
+
+## Review: `web/review.png` (no prototype twin: the prototype has no Review screen)
+
+Checked against UI_BRIEF U-07 and G5, G6, G8. Full-page shot, so the fixed decision bar sits mid-page; in use it floats at the bottom.
+
+| Difference | Verdict |
+| --- | --- |
+| PDF viewer is a placeholder card | Open: pdfjs-dist not cleared. Fields list `page` and `bbox` data is ready for it |
+| No field edit | Open: needs `PATCH /v1/invoices/:id/fields/:name` wired at T-24 |
+| Confidence (99%), grounding, bank and IFSC "Not found", raw text | Fixture placeholders, listed in `dev.json` `placeholders`; the banner says so |
+| Checks list is derived from open exceptions; PO-dependent checks are omitted when there is no PO | Justified: the API has no per-check results; "passed" would be untrue when matching was skipped |
+| Decisions list is empty until someone decides (fixture writes append to it) | Justified: G8 |
