@@ -8,6 +8,7 @@
  * Reads CONCORD_BASE_URL and CONCORD_CI_TOKEN from the environment. The token is only sent as the
  * Authorization header; it is never printed. Safe to re-run: the import is an upsert.
  */
+import './net-setup';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 

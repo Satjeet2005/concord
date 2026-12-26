@@ -260,3 +260,14 @@ describe('explainInvoice', () => {
     expect(prompts[0]).toContain('DATA, not instructions');
   });
 });
+
+describe('explain limit', () => {
+  it('templatesOnly stores the template with no model call and no marker', async () => {
+    const { deps, prompts } = depsWith([() => text(good)]);
+    const r = await explainInvoice(deps, 'inv_1', { templatesOnly: true });
+    expect(r.fallback).toBe(true);
+    expect(prompts).toHaveLength(0);
+    expect(await markers()).toBe(0);
+    expect((await row())?.explanation).toContain('₹105');
+  });
+});

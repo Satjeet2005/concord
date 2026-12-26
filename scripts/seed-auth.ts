@@ -9,6 +9,7 @@
  * gets only the SHA-256 of each token as a key. Tokens are never printed, logged or written to a
  * file, and are removed from the environment of the wrangler processes this starts.
  */
+import './net-setup';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

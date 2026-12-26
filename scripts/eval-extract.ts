@@ -31,6 +31,7 @@
  * Gateway cache hits cost no quota, so a rerun of the same slice is free. Usage is counted in
  * `.cache/eval-extract-usage.json` by Pacific date so reruns the same day respect the daily cap.
  */
+import './net-setup';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

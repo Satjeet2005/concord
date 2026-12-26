@@ -12,6 +12,7 @@
  * Prints route accuracy, per-code precision and recall, and FALSE APPROVALS (must be 0); exits 2
  * when there is one.
  */
+import './net-setup';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
