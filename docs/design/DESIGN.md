@@ -1,7 +1,7 @@
-# Concord — Pixel-Exact Design System Specification (`DESIGN.md`)
+# Concord design system (`DESIGN.md`), inspired by Assay
 
-**Aesthetic Benchmark:** Assay (Puji Ari / North for Dipa Inhouse, Oct 2026) — *Modern Paper Ledger*  
-**Verified Retina Reference Set:**
+**Visual direction inspired by** Assay (Puji Ari / North for Dipa Inhouse, Oct 2026) — *Modern Paper Ledger*  
+**Reference shots (inspiration only):**
 - Matching / Evidence View: `https://dribbble.com/shots/27806261-Assay-AI-Invoice-Matching-Dashboard-UI-Animation` (`1600×1200`)
 - Issues / Duplicate Diff: `https://dribbble.com/shots/27808889-Assay-AI-Invoice-Issues-Dashboard-Animation` (`3200×2400`)
 - Invoice Queue: `https://dribbble.com/shots/27813228-Assay-AI-Invoice-Queue-Dashboard-Animation` (`3200×2400`)
@@ -15,7 +15,7 @@
 
 ## 1. Design Philosophy & Visual Rules
 
-Concord is a **calm, light-first precision financial ledger** built with pixel-to-pixel, color-to-color, font-to-font, and component-to-component fidelity to Assay.
+Concord is a **calm, light-first precision financial ledger** with a visual direction inspired by Assay.
 
 1. **Calm slate canvas, elevated pure-white cards.** The workspace rests on `#F2F3F6` with `#FFFFFF` `rounded-[22px]` cards separated by crisp hairlines (`#ECEDF1` / `#F0F1F5`) and whisper-soft ambient elevation. Secondary inset trays (PDF document viewer, drop tray) use `#F7F8FA` (`rounded-[24px]` / `rounded-[20px]`).
 2. **One color per semantic meaning.** Never use color decoratively:
@@ -372,3 +372,18 @@ Load **`Geist`** (`400;500;600;700`) and **`Geist Mono`** (`400;500;600`) in `<h
 - **Never rely on color alone:** Every semantic pill pairs an explicit Lucide icon (`check`, `alert-triangle`, `pause`, `shield-alert`) with text.
 - **WCAG AA contrast:** `#0E1116` on `#FFFFFF` (`18.9:1`), `#52565E` on `#FFFFFF` (`7.3:1`), `#218E62` on `#E6F7EE` (`4.2:1` medium/large), `#9A5B00` on `#FDF6E7` (`5.4:1`), `#356CD6` on `#E8F0FE` (`4.9:1`).
 - **Reduced motion:** All animations and shimmers collapse to `120ms` opacity/color transitions under `prefers-reduced-motion: reduce`.
+
+---
+
+## 9. Contrast fixes in `apps/web/app/styles/app.css` (U-01)
+
+`app.css` is the source for colour values; where it differs from the tables above, it wins. Each change is asserted by `apps/web/test/contrast.test.ts` (every text pair at least 4.5:1).
+
+| Token | Change | Reason |
+| --- | --- | --- |
+| `proven-ink` `#1B7A53` (new) | Green text on mint wash and white | `#218E62` is 3.70:1 on `#E6F7EE` and 4.11:1 on white. `proven` stays for fills, dots and icons |
+| `action-ink` `#2D5FC4` (new) | Cobalt text on `action-wash` and white | `#356CD6` is 4.29:1 on `#E8F0FE` |
+| `action-cta` `#356CD6`, `action-cta-hover` `#2D5FC4` (new) | Fill behind white CTA text | White on `#447DE9` is 3.92:1. `action` stays for fills that carry no text |
+| `ink-faint` | Icons, ticks and decoration only | 3.02:1 on white. Text uses `ink-muted` |
+| `variance-ink` `#9A5B00` | Used on `variance-wash` `#FDF2DF` (4.89:1) | Lighter variance inks from the old table are dropped |
+| `check-divider`, `card-border`, `dashed`, `muted-pill` (new) | Named tokens for values the prototype hard-coded | Border is `#ECEDF1`, the card-border `#E6E8EE` only on consequence cards |
