@@ -7,7 +7,7 @@ export function Keycap({
   className,
 }: {
   children: string;
-  tone?: 'inherit' | 'wash';
+  tone?: 'inherit' | 'wash' | 'white';
   className?: string;
 }) {
   return (
@@ -15,6 +15,7 @@ export function Keycap({
       aria-hidden="true"
       className={cn(
         'inline-flex size-[22px] items-center justify-center rounded-[6px] border border-current/25 font-mono text-[11px] font-medium',
+        tone === 'white' && 'border-card-border bg-surface text-ink-secondary',
         tone === 'wash' && 'border-transparent bg-footer-wash text-ink-secondary',
         className,
       )}

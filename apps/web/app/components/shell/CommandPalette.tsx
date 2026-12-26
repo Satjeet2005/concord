@@ -1,15 +1,36 @@
-import { CornerDownLeft, Search } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { CornerDownLeft, FileText, type LucideIcon } from 'lucide-react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { cn } from '../../lib/cn';
 import { Keycap } from '../ui/Keycap';
 import { Modal } from '../ui/Overlay';
+import { BrandOrb } from './BrandOrb';
 import { NAV } from './IconRail';
 
 export type PaletteInvoice = {
   id: string;
   vendorName: string | null;
   invoiceNumber: string | null;
+};
+
+/** Queue first: it is the landing screen. Short static descriptions, no data. */
+const ABOUT: Record<string, string> = {
+  '/queue': 'Triage and approve the batch',
+  '/drop': 'Upload invoices and start a run',
+  '/live': 'Watch a batch reconcile',
+  '/issues': 'Exceptions that need a person',
+  '/impact': 'Metrics from the ledger',
+  '/evals': 'Detection quality by exception code',
+};
+const ORDER = ['/queue', '/drop', '/live', '/issues', '/impact', '/evals'];
+
+type Item = {
+  key: string;
+  group: 'Screens' | 'Invoices';
+  label: string;
+  sub: string;
+  to: string;
+  icon: LucideIcon;
 };
 
 /**
@@ -29,7 +50,6 @@ export function CommandPalette({
   const [active, setActive] = useState(0);
   const navigate = useNavigate();
   const listId = useId();
-  const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open) {
@@ -38,24 +58,35 @@ export function CommandPalette({
     }
   }, [open]);
 
-  const items = useMemo(() => {
+  const items = useMemo<Item[]>(() => {
     const needle = q.trim().toLowerCase();
-    const screens = NAV.filter((n) => n.label.toLowerCase().includes(needle)).map((n) => ({
-      key: n.to,
-      group: 'Screens',
-      label: n.label,
-      to: n.to,
-    }));
-    const inv = invoices
+    const screens: Item[] = ORDER.flatMap((to) => {
+      const n = NAV.find((x) => x.to === to);
+      return n
+        ? [
+            {
+              key: to,
+              group: 'Screens' as const,
+              label: n.label,
+              sub: ABOUT[to] ?? '',
+              to,
+              icon: n.icon,
+            },
+          ]
+        : [];
+    }).filter((i) => `${i.label} ${i.sub}`.toLowerCase().includes(needle));
+    const inv: Item[] = invoices
       .filter((i) =>
         `${i.vendorName ?? ''} ${i.invoiceNumber ?? ''}`.toLowerCase().includes(needle),
       )
       .slice(0, 8)
       .map((i) => ({
         key: i.id,
-        group: 'Invoices',
-        label: `${i.vendorName ?? 'Unknown vendor'} ${i.invoiceNumber ?? ''}`.trim(),
+        group: 'Invoices' as const,
+        label: i.vendorName ?? 'Unknown vendor',
+        sub: i.invoiceNumber ?? '',
         to: `/queue/${i.id}`,
+        icon: FileText,
       }));
     return [...screens, ...inv];
   }, [q, invoices]);
@@ -69,15 +100,16 @@ export function CommandPalette({
 
   return (
     <Modal
+      bare
       open={open}
       onClose={onClose}
       title="Command palette"
       description="Jump to a screen or an invoice"
+      className="top-[11vh]"
     >
-      <div className="flex items-center gap-3 border-b border-border px-5 py-3">
-        <Search aria-hidden="true" className="size-4 text-ink-muted" />
+      <div className="flex items-center gap-3 border-b border-border px-5 py-3.5">
+        <BrandOrb size={26} />
         <input
-          ref={input}
           role="combobox"
           aria-expanded="true"
           aria-controls={listId}
@@ -100,9 +132,12 @@ export function CommandPalette({
               go(active);
             }
           }}
-          placeholder="Search screens and invoices"
-          className="h-9 flex-1 bg-transparent text-[14.5px] text-ink outline-none placeholder:text-ink-muted"
+          placeholder="Jump to a screen or search invoices"
+          className="h-8 flex-1 bg-transparent text-[14.5px] text-ink outline-none placeholder:text-ink-muted"
         />
+        <Keycap tone="wash" className="w-auto min-w-[22px] px-1.5">
+          Esc
+        </Keycap>
       </div>
       {items.length === 0 ? (
         <p className="px-5 py-8 text-center text-[13.5px] text-ink-secondary">
@@ -110,41 +145,76 @@ export function CommandPalette({
         </p>
       ) : (
         <div id={listId} role="listbox" aria-label="Results" className="max-h-80 overflow-auto p-2">
-          {items.map((it, i) => (
-            // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard is handled on the combobox input (aria-activedescendant)
-            <div
-              key={it.key}
-              tabIndex={-1}
-              id={`${listId}-${i}`}
-              role="option"
-              aria-selected={i === active}
-              onMouseEnter={() => setActive(i)}
-              onClick={() => go(i)}
-              className={cn(
-                'flex cursor-pointer items-center justify-between rounded-[12px] px-3 py-2.5 text-[13.5px] text-ink',
-                i === active && 'bg-surface-selected',
-              )}
-            >
-              <span>
-                <span className="mr-2 font-mono text-[10.5px] uppercase tracking-[0.065em] text-ink-muted">
-                  {it.group}
-                </span>
-                {it.label}
-              </span>
-              {i === active && (
-                <CornerDownLeft aria-hidden="true" className="size-4 text-action-ink" />
-              )}
-            </div>
-          ))}
+          {items.map((it, i) => {
+            const Icon = it.icon;
+            const first = i === 0 || items[i - 1]?.group !== it.group;
+            return (
+              <div key={it.key}>
+                {first && (
+                  <p className="px-3 pt-2 pb-1 font-mono text-[10.5px] font-medium uppercase tracking-[0.065em] text-ink-muted">
+                    {it.group}
+                  </p>
+                )}
+                {/* biome-ignore lint/a11y/useKeyWithClickEvents: keyboard is handled on the combobox input (aria-activedescendant) */}
+                <div
+                  id={`${listId}-${i}`}
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={i === active}
+                  onMouseEnter={() => setActive(i)}
+                  onClick={() => go(i)}
+                  className={cn(
+                    'flex cursor-pointer items-center gap-3 rounded-[12px] px-3 py-2',
+                    i === active && 'bg-surface-selected',
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'flex size-[30px] shrink-0 items-center justify-center rounded-full',
+                      i === active
+                        ? 'bg-action-wash text-action-ink'
+                        : 'bg-tray text-ink-secondary',
+                    )}
+                  >
+                    <Icon className="size-4" strokeWidth={1.5} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13.5px] font-medium text-ink">
+                      {it.label}
+                    </span>
+                    {it.sub && (
+                      <span
+                        className={cn(
+                          'block truncate text-[12px] text-ink-muted',
+                          it.group === 'Invoices' && 'font-mono',
+                        )}
+                      >
+                        {it.sub}
+                      </span>
+                    )}
+                  </span>
+                  {i === active && (
+                    <span
+                      aria-hidden="true"
+                      className="flex size-6 items-center justify-center rounded-[7px] bg-action-cta text-ink-inverse"
+                    >
+                      <CornerDownLeft className="size-3.5" />
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
       <div className="flex items-center gap-4 border-t border-border bg-footer-wash px-5 py-2.5 text-[12px] text-ink-secondary">
         <span className="inline-flex items-center gap-1.5">
-          <Keycap tone="wash">↑</Keycap>
-          <Keycap tone="wash">↓</Keycap> move
+          <Keycap tone="white">↑</Keycap>
+          <Keycap tone="white">↓</Keycap> move
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <Keycap tone="wash">↵</Keycap> open
+          <Keycap tone="white">↵</Keycap> open
         </span>
       </div>
     </Modal>

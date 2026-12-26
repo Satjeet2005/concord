@@ -286,7 +286,7 @@ export function Gallery() {
       </Section>
 
       <Section title="Loading and empty">
-        <div aria-busy="true" className="w-72 space-y-2">
+        <div aria-busy="true" className="w-72 space-y-2 rounded-card bg-surface p-5 shadow-card">
           <Skeleton className="h-6 w-40" />
           <Skeleton className="h-4 w-64" />
           <Skeleton className="h-4 w-52" />
@@ -325,8 +325,12 @@ export function Gallery() {
           </div>
         </Card>
         <Card className="space-y-3 p-5">
-          <ConfidenceBar label="Extraction confidence" value={0.941} gate={0.95} />
-          <ConfidenceBar label="Extraction confidence" value={0.982} gate={0.95} />
+          <div>
+            <ConfidenceBar label="Extraction confidence" value={0.941} gate={0.95} />
+          </div>
+          <div>
+            <ConfidenceBar label="Extraction confidence" value={0.982} gate={0.95} />
+          </div>
         </Card>
         <Card className="w-80 space-y-3 p-5">
           <SegmentedProgress

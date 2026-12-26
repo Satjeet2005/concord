@@ -19,10 +19,10 @@ export function useBatch(opts: {
   const [state, setState] = useState<BatchState | null>(null);
   const [events, setEvents] = useState<ConcordEvent[]>([]);
   const [status, setStatus] = useState<SocketStatus>('closed');
-  const resync = useRef(opts.onResync);
-  resync.current = opts.onResync;
   const getToken = useRef(opts.getToken);
   getToken.current = opts.getToken;
+  const resync = useRef(opts.onResync);
+  resync.current = opts.onResync;
 
   const { batchId, wsBaseUrl, WebSocketImpl } = opts;
   useEffect(() => {

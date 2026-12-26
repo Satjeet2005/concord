@@ -13,6 +13,8 @@ type OverlayProps = {
   title: string;
   children: ReactNode;
   description?: string;
+  /** No visible header: the title is read by assistive tech only (the command palette). */
+  bare?: boolean;
 };
 
 function Panel({
@@ -23,6 +25,7 @@ function Panel({
   children,
   className,
   from,
+  bare,
 }: OverlayProps & { className: string; from: 'center' | 'right' }) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -56,29 +59,35 @@ function Panel({
             exit={reduce ? { opacity: 0 } : hidden}
             transition={{ duration: reduce ? 0.12 : 0.2, ease: EASE }}
           >
-            <div className="flex items-center justify-between gap-4 border-b border-border px-6 py-4">
-              <div>
-                <h2 id={titleId} className="text-[16px] font-medium text-ink">
-                  {title}
-                </h2>
-                {description && (
-                  <p id={`${titleId}-d`} className="text-[12px] text-ink-muted">
-                    {description}
-                  </p>
-                )}
+            {bare ? (
+              <h2 id={titleId} className="sr-only">
+                {title}
+              </h2>
+            ) : (
+              <div className="flex items-center justify-between gap-4 border-b border-border px-6 py-4">
+                <div>
+                  <h2 id={titleId} className="text-[16px] font-medium text-ink">
+                    {title}
+                  </h2>
+                  {description && (
+                    <p id={`${titleId}-d`} className="text-[12px] text-ink-muted">
+                      {description}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-tray px-3 text-[12px] text-ink-secondary"
+                >
+                  <Keycap tone="wash" className="w-auto min-w-[22px] px-1">
+                    Esc
+                  </Keycap>
+                  <X aria-hidden="true" className="size-3.5" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close"
-                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-tray px-3 text-[12px] text-ink-secondary"
-              >
-                <Keycap tone="wash" className="w-auto min-w-[22px] px-1">
-                  Esc
-                </Keycap>
-                <X aria-hidden="true" className="size-3.5" />
-              </button>
-            </div>
+            )}
             {children}
           </motion.div>
         </div>

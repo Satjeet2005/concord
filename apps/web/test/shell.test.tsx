@@ -62,7 +62,7 @@ describe('AppShell', () => {
     expect(nav.querySelectorAll('a')).toHaveLength(6);
     expect(screen.getByRole('link', { name: /Issues/ }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('link', { name: /Issues/ }).textContent).toContain('3 open issues');
-    expect(screen.queryByRole('link', { name: /Policy|Help/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Policy/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /notification/i })).toBeNull();
   });
 
@@ -91,6 +91,7 @@ describe('AppShell', () => {
     input.focus();
     fireEvent.keyDown(input, { key: '/' });
     expect(screen.queryByRole('dialog')).toBeNull();
+    input.remove();
   });
 
   it('closes the palette with Esc and returns focus', async () => {
@@ -102,6 +103,20 @@ describe('AppShell', () => {
     fireEvent.keyDown(box, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.activeElement).toBe(trigger);
+  });
+});
+
+describe('Help', () => {
+  it('opens a static shortcuts sheet from the rail and with ?, and is axe clean', async () => {
+    renderShell();
+    fireEvent.click(screen.getByRole('button', { name: 'Help' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
+    expect(sheet.textContent).toContain('Approve');
+    expect(await axeViolations()).toEqual([]);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.keyDown(document.body, { key: '?' });
+    expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })).toBeTruthy();
   });
 });
 

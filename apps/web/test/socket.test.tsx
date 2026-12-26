@@ -33,13 +33,43 @@ describe('parseFrame', () => {
   });
 });
 
+describe('BatchSocket subprotocol contract', () => {
+  const base = {
+    baseUrl: 'ws://api.test',
+    batchId: 'b',
+    onState: () => {},
+    onEvent: () => {},
+    onResync: () => {},
+    WebSocketImpl: FakeWS,
+  };
+  it('offers only concord.v1 when there is no token, or the token has characters a subprotocol cannot carry', () => {
+    new BatchSocket({ ...base, getToken: () => null, onStatus: () => {} }).connect();
+    expect(FakeSocket.last.protocols).toEqual(['concord.v1']);
+    new BatchSocket({ ...base, getToken: () => 'bad token;x', onStatus: () => {} }).connect();
+    expect(FakeSocket.last.protocols).toEqual(['concord.v1']);
+  });
+  it('stops, and does not retry, when the server does not echo concord.v1', () => {
+    FakeSocket.echo = '';
+    const status: string[] = [];
+    new BatchSocket({ ...base, getToken: () => 'tok', onStatus: (x) => status.push(x) }).connect();
+    FakeSocket.last.open();
+    vi.advanceTimersByTime(60_000);
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(status.at(-1)).toBe('closed');
+  });
+  it('never puts the token in the URL', () => {
+    new BatchSocket({ ...base, getToken: () => 'secret-token', onStatus: () => {} }).connect();
+    expect(FakeSocket.last.url).not.toContain('secret-token');
+  });
+});
+
 describe('BatchSocket', () => {
   function make(extra: Partial<ConstructorParameters<typeof BatchSocket>[0]> = {}) {
     const calls = { status: [] as string[], resync: 0, events: [] as unknown[] };
     const s = new BatchSocket({
       baseUrl: 'ws://api.test',
       batchId: 'bat 1',
-      getToken: () => 'tok/en',
+      getToken: () => 'tok.en-1_x',
       onState: () => {},
       onEvent: (e) => calls.events.push(e),
       onStatus: (x) => calls.status.push(x),
@@ -52,10 +82,11 @@ describe('BatchSocket', () => {
     return { s, calls };
   }
 
-  it('connects to the Agents route with the token and reports open', () => {
+  it('connects to the Agents route with the token in the subprotocols, not the URL', () => {
     const { s, calls } = make();
     s.connect();
-    expect(FakeSocket.last.url).toBe('ws://api.test/agents/batch-agent/bat%201?token=tok%2Fen');
+    expect(FakeSocket.last.url).toBe('ws://api.test/agents/batch-agent/bat%201');
+    expect(FakeSocket.last.protocols).toEqual(['concord.v1', 'bearer.tok.en-1_x']);
     FakeSocket.last.open();
     expect(calls.status).toEqual(['connecting', 'open']);
     expect(calls.resync).toBe(0);
@@ -109,6 +140,7 @@ describe('useBatch', () => {
         batchId: 'b1',
         wsBaseUrl: 'ws://api.test',
         getToken: () => null,
+
         onResync,
         WebSocketImpl: FakeWS,
       }),
@@ -146,6 +178,7 @@ describe('useBatch', () => {
         batchId: null,
         wsBaseUrl: 'ws://api.test',
         getToken: () => null,
+
         WebSocketImpl: FakeWS,
       }),
     );
