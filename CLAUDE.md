@@ -117,6 +117,8 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 - `node --env-file=.env --import tsx scripts/check-blob-limit.ts`: finding F14 on a deployed API (uploads 1,900,000 and 1,900,001 bytes; needs `CONCORD_TOKEN_CLERK`)
 - `node --import tsx scripts/measure-parse-cpu.ts`: parse CPU per layout in Node (finding F1; needs rendered dev PDFs)
 - `node --env-file=.env --import tsx scripts/eval-extract.ts --slice 30`: T-17 offline extraction accuracy on the dev split through AI Gateway (needs `GOOGLE_GENERATIVE_AI_API_KEY`, `AI_GATEWAY_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`; optional `AI_GATEWAY_ID`); drop `--slice` for the whole split; `--oracle` runs the same path with no network; refuses `--split test`
+- `node --import tsx scripts/eval-extract.ts --rescore <report.json>`: grounding, repair accounting and scoring again from the model output a report stored (reports from T-17b on); no provider request, no key
+- `node --import tsx scripts/downstream-check.ts --report <report.json> [--simulate-payee]`: runs the extracted values (not the labels) through `evaluateSequence` and `route` on the dev split; route accuracy, per-code precision and recall, false approvals (exit 2 if any)
 - `pnpm tsx scripts/seed-auth.ts --target local|staging`: seed the demo users and token hashes (needs `CONCORD_TOKEN_CLERK`, `CONCORD_TOKEN_MANAGER`, `CONCORD_TOKEN_CFO`; never prints them)
 - `uv run python -m datagen.masters_fixture --write`: regenerate the masters sample that the API tests read
 - `pnpm e2e`: end-to-end smoke test against a running API (planned)

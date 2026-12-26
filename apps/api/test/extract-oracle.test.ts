@@ -58,7 +58,8 @@ describe('oracle scores 100% on the five layout fixtures', () => {
       expect(res.stats.failedBeforeRepair).toEqual([]);
       // This tally fixture is single-rate, so its line rates are derived from the tax total and
       // counted; nothing is left out. (Multi-rate tally invoices are excluded, see accuracy.ts.)
-      expect(report.excluded).toEqual([]);
+      // Only the optional line tax figure may be left out (a row that prints no single one).
+      expect(report.excluded.filter((e) => e.name !== 'line.taxAmount')).toEqual([]);
       if (layout === 'tally') {
         const rates = ex.fields.filter((x) => x.scope === 'line' && x.field === 'gstRate');
         expect(rates).toHaveLength(entry.lines.length);
@@ -94,6 +95,37 @@ describe('oracle scores 100% on the five layout fixtures', () => {
       wrongLabel,
       ex,
     );
-    expect(res.scores.filter((s) => !s.ok).map((s) => s.key)).toEqual(['header.grandTotal']);
+    expect(res.scores.filter((s) => !s.ok && !s.excluded).map((s) => s.key)).toEqual([
+      'header.grandTotal',
+    ]);
+  });
+
+  it('raises FIELD_UNVERIFIED for a missing bank account only when the vendor master has one', async () => {
+    const entry = (labels as Record<string, Entry>).classic as Entry;
+    const bytes = new Uint8Array(readFileSync(join(dir, 'classic.pdf')));
+    const parsed = await parseBytes('fixture/classic', bytes, new UnpdfExtractor());
+    if (!parsed.ok) throw new Error('parse');
+    // A model that returns no bank details although the invoice prints them.
+    const noBank: Entry = {
+      ...entry,
+      fields: { ...entry.fields, bank_account: '', ifsc: '' },
+    } as Entry;
+    const model = oracleModel(() => ({ doc: parsed.doc, label: noBank }));
+    const run = (vendorHasBank: boolean) =>
+      extractInvoice(
+        {
+          models: ModelsConfig.parse(models),
+          prices: null,
+          resolve: () => ({ model }),
+          sink: memorySink(),
+          sleep: async () => {},
+        },
+        parsed.doc,
+        { contentId: 'x', stepKey: 'x', policy: { taxRoundingPaise: 100, vendorHasBank } },
+      );
+    const keys = (ex: Awaited<ReturnType<typeof run>>) =>
+      ex.fields.filter((f) => f.critical && !f.grounded).map((f) => f.key);
+    expect(keys(await run(true))).toEqual(['header.bankAccount', 'header.ifsc']);
+    expect(keys(await run(false))).toEqual([]);
   });
 });

@@ -55,29 +55,47 @@ describe('ground: span ids', () => {
 describe('ground: amounts, quantities, dates and rates compare parsed values, not strings', () => {
   const rows: Array<[FieldKind, string, string, boolean]> = [
     // kind, model value, span text, grounds?
-    ['amount', '6,57,500.00', 'Total ₹ 6,57,500.00', true],
+    ['amount', '6,57,500.00', '₹ 6,57,500.00', true],
     ['amount', '657500', 'Rs.6,57,500/-', true],
-    ['amount', '₹ 6,57,500.00', 'Grand total 657500.00', true],
-    ['amount', '6,57,500.00', 'Total 6,57,000.00', false],
-    ['amount', '6,57,500.00', 'Qty 10 Total 65,750.00 other 6,57,500.00', true],
-    ['amount', '6,57,500.001', 'Total 6,57,500.00', false], // more than 2 decimals is not a valid value
-    ['amount', 'abc', 'Total 6,57,500.00', false],
-    ['quantity', '10', 'Qty 10.000 PCS', true],
+    ['amount', '₹ 6,57,500.00', '657500.00', true],
+    ['amount', '6,57,500.00', 'INR 6,57,500.00', true],
+    ['amount', '6,57,500.00', '6,57,000.00', false],
+    ['amount', '6,57,500.001', '6,57,500.00', false], // more than 2 decimals is not a valid value
+    ['amount', 'abc', '6,57,500.00', false],
+    // the number must be the whole span: a number inside other text does not ground it
+    ['amount', '6,57,500.00', 'Total ₹ 6,57,500.00', false],
+    ['amount', '6,57,500.00', 'Qty 10 Total 65,750.00 other 6,57,500.00', false],
+    ['quantity', '10', '10.000 PCS', true],
+    ['quantity', '10', '10', true],
     ['quantity', '2.5 kg', '2.500 KG', true],
-    ['quantity', '10', 'Qty 100', false],
-    ['quantity', '10.000', 'Qty 10', true],
+    ['quantity', '10', '100', false],
+    ['quantity', '10.000', '10', true],
+    ['quantity', '10', 'Qty 10.000 PCS', false],
+    // c_0072 line 4: the model said 3, the true quantity was 1; the 3 sits in the description
+    ['quantity', '3', 'conduit pipe 25mm 3 metre', false],
+    ['amount', '9,44,792.00', 'Taxable Value: Rs.9,44,792.00', true],
+    ['amount', '944792.00', 'Taxable Value: Rs.9,44,792.00', true],
+    ['amount', '3', 'Qty 3 at Rs 5 per box: 3', false],
+    ['quantity', '3', 'Item 3: 12 pcs', false],
+    ['quantity', '12', 'Item 3: 12 pcs', false],
+    ['quantity', '12', 'Qty: 12 pcs', true],
+    ['quantity', '12', 'Qty: 12 pcs extra words', false],
+    ['quantity', '25', 'conduit pipe 25mm 3 metre', false],
+    ['quantity', '1', '1 metre', true],
     ['date', '2026-11-03', 'Date: 03/11/2026', true],
     ['date', '03-Nov-26', 'Invoice Date 3rd Nov 2026', true],
     ['date', '03/11/2026', 'Invoice Date 2026-11-03', true],
     ['date', '2026-11-03', 'Date: 11/03/2026', false], // slashes are DD/MM, so this is 11 March
     ['date', '2026-11-03', 'Date: 04/11/2026', false],
     ['date', '31/02/2026', 'Date: 31/02/2026', false], // an impossible date never grounds
-    ['rate', '18%', 'Rate 18.00 %', true],
-    ['rate', '18', 'IGST @18', true],
+    ['rate', '18%', '18.00 %', true],
+    ['rate', '18', '@18', true],
+    ['rate', '18%', 'Rate 18.00 %', false],
+    ['rate', '18', 'IGST @18', false],
     ['rate', '18%', 'Rate 12%', false],
     ['rate', '18', '18', true], // a span that is only the number
     ['rate', '18', '18 PCS', false], // a bare number inside other text is not a rate
-    ['rate', '1800', 'Rate 18%', false],
+    ['rate', '1800', '18%', false],
   ];
   it.each(rows)('%s %j against %j: %s', (kind, value, text, expected) => {
     const doc = docOf(text);
@@ -87,10 +105,12 @@ describe('ground: amounts, quantities, dates and rates compare parsed values, no
   });
 
   it('reads the cited spans together, in reading order', () => {
-    const doc = docOf('Total', '₹ 6,57,500.00', 'Other 1.00');
-    expect(run('amount', '657500', [1, 2], doc).ok).toBe(true);
+    const doc = docOf('Total', '₹ 6,57,500.00', '1.00');
+    expect(run('amount', '657500', [1, 2], doc).ok).toBe(true); // a label span may be cited with it
     expect(run('amount', '1', [1, 2], doc).ok).toBe(false); // span 3 is not cited
     expect(run('amount', '1', [3], doc).ok).toBe(true);
+    // the number has to be a span of its own, not the join of the cited spans
+    expect(run('amount', '657500', [1], doc).ok).toBe(false);
   });
 });
 
@@ -244,7 +264,7 @@ describe('ground: properties', () => {
             inr: `INR ${indian}.${frac}/-`,
           }[style];
           const model = `${indian}.${frac}`;
-          const res = run('amount', model, [1], docOf(`Total ${printed}`));
+          const res = run('amount', model, [1], docOf(printed));
           expect(res.ok, `${printed} vs ${model}`).toBe(style === 'rs' ? frac === '00' : true);
         },
       ),

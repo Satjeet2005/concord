@@ -171,6 +171,13 @@ export function oracleExtraction(doc: ParsedDocument, label: InvoiceLabel): unkn
         return nul;
       })(),
       lineTaxable: findNumber(doc, l.taxablePaise, amount, row),
+      // a "0%" span is not a tax amount of 0
+      taxAmount: findNumber(
+        doc,
+        l.taxPaise,
+        amount,
+        row.filter((x) => !x.text.includes('%')),
+      ),
     };
   });
   return {

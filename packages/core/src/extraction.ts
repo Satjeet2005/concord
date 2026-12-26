@@ -49,6 +49,7 @@ export const LINE_FIELDS = [
   'unitPrice',
   'gstRate',
   'lineTaxable',
+  'taxAmount',
 ] as const;
 export const HSN_FIELDS = ['hsn', 'taxable', 'rate', 'cgst', 'sgst', 'igst'] as const;
 
@@ -94,7 +95,8 @@ export type ExtractionIn = Record<HeaderField, CitedIn> & {
   hsnRows: Array<Record<HsnField, CitedIn>>;
 };
 
-export type FieldFailure = GroundFailure | 'LOW_CONFIDENCE' | 'DERIVED_ROW_UNGROUNDED';
+export type FieldFailure =
+  GroundFailure | 'LOW_CONFIDENCE' | 'DERIVED_ROW_UNGROUNDED' | 'PAYEE_MISSING';
 
 export interface GroundedField {
   /** `header.invoiceNumber`, `line.2.quantity`, `hsn.1.cgst` (lines and rows count from 1). */
@@ -251,7 +253,15 @@ function deriveTotals(fields: GroundedField[], doc: ParsedDocument): GroundedFie
 export interface FinishPolicy {
   /** `taxRoundingPaise` from the AP policy: the tolerance for the implied-rate check. */
   taxRoundingPaise: number;
+  /**
+   * The vendor master holds a bank account for this invoice's vendor. Then the invoice's bank
+   * account and IFSC are critical: BANK_CHANGED cannot be evaluated without them, so a null
+   * value must not pass as "nothing printed".
+   */
+  vendorHasBank?: boolean;
 }
+
+const PAYEE_FIELDS = new Set(['bankAccount', 'ifsc']);
 
 /**
  * An invoice that prints no GST rate on any line (the tally layout) gets one from its tax total:
@@ -311,7 +321,13 @@ export function finishExtraction(
 ): GroundedField[] {
   const withTotals = deriveTotals(fields, doc);
   const withRates = policy ? deriveLineRates(withTotals, doc, policy) : withTotals;
-  return withRates.map((f) => {
+  const payee = policy?.vendorHasBank === true;
+  return withRates.map((g) => {
+    const isPayee = payee && g.scope === 'header' && PAYEE_FIELDS.has(g.field);
+    const f = isPayee ? { ...g, critical: true } : g;
+    if (isPayee && f.grounded && f.norm === null) {
+      return { ...f, grounded: false, reason: 'PAYEE_MISSING' as const };
+    }
     if (f.grounded && f.critical && f.confidence < CRITICAL_CONFIDENCE) {
       return { ...f, grounded: false, reason: 'LOW_CONFIDENCE' as const };
     }

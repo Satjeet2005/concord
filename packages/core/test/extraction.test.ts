@@ -76,7 +76,7 @@ describe('groundExtraction: normalised values', () => {
     ['Invoice No.: INV/0042', 'Date: 03/11/2026'],
     ['GSTIN: 29 AABCN 4821K 1ZA', 'Place of Supply: 27-Maharashtra'],
     ['IFSC icic0cgk4yx', 'A/c 1451-9605-482'],
-    ['Total ₹ 6,57,500.00', 'Qty 2.500 kg', 'Rate 18 %', 'Unit 1,200.50'],
+    ['₹ 6,57,500.00', '2.500 kg', '18 %', '1,200.50'],
   ]);
   // spans: 1 Invoice No.; 2 Date; 3 GSTIN; 4 Place; 5 IFSC; 6 A/c; 7 Total; 8 Qty; 9 Rate; 10 Unit
   const ext: ExtractionIn = {
@@ -98,6 +98,7 @@ describe('groundExtraction: normalised values', () => {
         unitPrice: c('1,200.50', [10]),
         gstRate: c('18 %', [9]),
         lineTaxable: nul,
+        taxAmount: nul,
       },
     ],
   };
@@ -199,7 +200,7 @@ describe('groundExtraction: normalised values', () => {
 describe('finishExtraction: derived tax totals from HSN rows', () => {
   // row 0 header, rows 1-2 are HSN rows: hsn, taxable, rate, cgst, sgst, igst
   const doc = grid([
-    ['Total 1,000.00'],
+    ['1,000.00'],
     ['2201', '249', '18%', '22.41', '22.41', '0'],
     ['8471', '77837', '18%', '7005.33', '7005.33', '0'],
   ]);
@@ -315,6 +316,7 @@ describe('finishExtraction: line GST rate derived from the printed tax total (ta
     unitPrice: nul,
     gstRate: rate,
     lineTaxable: taxable,
+    taxAmount: nul,
   });
   const ext: ExtractionIn = {
     ...blank(),
@@ -472,7 +474,7 @@ describe('finishExtraction: line GST rate derived from the printed tax total (ta
 });
 
 describe('finishExtraction: policy after repair', () => {
-  const doc = grid([['Invoice No.: INV81', 'Supplier: Dash Associates Ltd', 'Total 100.00']]);
+  const doc = grid([['Invoice No.: INV81', 'Supplier: Dash Associates Ltd', '100.00']]);
   const base = {
     ...blank(),
     invoiceNumber: c('INV81', [1]),
@@ -572,6 +574,7 @@ describe('applyRepair', () => {
           unitPrice: nul,
           gstRate: nul,
           lineTaxable: nul,
+          taxAmount: nul,
         },
       ],
       hsnRows: [row({ cgst: c('1', [3]) })],
@@ -621,5 +624,58 @@ describe('formatSpanLines', () => {
       '[page 1]\nL02  #2 b\nL03  #3 c\nL04  #4 d',
     );
     expect(formatSpanLines(doc, { aroundSpanIds: [], radius: 1 })).toContain('L06  #6 f'); // nothing cited: everything
+  });
+});
+
+describe('finishExtraction: payee fields when the vendor master has a bank account', () => {
+  const doc = grid([['A/c 1451-9605-482', 'IFSC icic0cgk4yx']]);
+  const full = {
+    ...blank(),
+    bankAccount: c('1451-9605-482', [1]),
+    ifsc: c('icic0cgk4yx', [2]),
+  };
+  const policy = { taxRoundingPaise: 100, vendorHasBank: true };
+  const keys = (f: ReturnType<typeof groundExtraction>) => unverifiedFields(f).map((x) => x.key);
+
+  it('raises on a null bank account or IFSC, so BANK_CHANGED is never silently skipped', () => {
+    const noAcct = finishExtraction(
+      groundExtraction({ ...full, bankAccount: nul }, doc),
+      doc,
+      policy,
+    );
+    expect(keys(noAcct)).toEqual(['header.bankAccount']);
+    expect(get(noAcct, 'header.bankAccount')).toMatchObject({
+      critical: true,
+      reason: 'PAYEE_MISSING',
+    });
+    const noIfsc = finishExtraction(groundExtraction({ ...full, ifsc: nul }, doc), doc, policy);
+    expect(keys(noIfsc)).toEqual(['header.ifsc']);
+    const neither = finishExtraction(
+      groundExtraction({ ...full, bankAccount: nul, ifsc: nul }, doc),
+      doc,
+      policy,
+    );
+    expect(keys(neither)).toEqual(['header.bankAccount', 'header.ifsc']);
+  });
+
+  it('does not raise when both are extracted and grounded', () => {
+    expect(keys(finishExtraction(groundExtraction(full, doc), doc, policy))).toEqual([]);
+  });
+
+  it('does not raise when the vendor master has no bank account, or when no master is known', () => {
+    const none = groundExtraction({ ...full, bankAccount: nul, ifsc: nul }, doc);
+    expect(keys(finishExtraction(none, doc, { ...policy, vendorHasBank: false }))).toEqual([]);
+    expect(keys(finishExtraction(none, doc, { taxRoundingPaise: 100 }))).toEqual([]);
+    expect(keys(finishExtraction(none, doc))).toEqual([]);
+  });
+
+  it('a printed value that fails grounding is still a critical failure, not a dropped field', () => {
+    const bad = finishExtraction(
+      groundExtraction({ ...full, bankAccount: c('9999999999', [1]) }, doc),
+      doc,
+      policy,
+    );
+    expect(keys(bad)).toEqual(['header.bankAccount']);
+    expect(get(bad, 'header.bankAccount').dropped).toBe(false);
   });
 });

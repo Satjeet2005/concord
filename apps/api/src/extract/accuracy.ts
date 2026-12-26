@@ -5,7 +5,7 @@ import {
   normalisePlaceOfSupply,
   unverifiedFields,
 } from '@concord/core';
-import type { ExtractResult, ExtractStats } from './extract-invoice';
+import type { ExtractResult, ExtractStats, RawAnswers } from './extract-invoice';
 
 /** The part of datagen `labels/{case}.json` an invoice is scored against. */
 export interface InvoiceLabel {
@@ -35,6 +35,7 @@ export interface InvoiceLabel {
     unitPricePaise: number;
     taxablePaise: number;
     gstRateBp: number;
+    taxPaise: number;
   }>;
 }
 
@@ -53,8 +54,15 @@ export const NOT_PRINTED: ReadonlyArray<{ layout: string; name: string; why: str
     why: 'the tally layout prints no GST rate per line, and on a multi-rate invoice no single rate can be derived from the tax total (path 2 checks it against the PO instead)',
   },
 ];
+/**
+ * `line.taxAmount` is optional (T-17b): a row that prints no single tax figure has nothing to read,
+ * so a null is left out of the denominator, while a value the model does give is scored.
+ */
+export const OPTIONAL_LINE_FIELD = 'line.taxAmount';
+const OPTIONAL_WHY =
+  'optional: the row prints no single line tax figure (CGST, SGST or IGST columns, or none); a value that is given is scored';
 export const isNotPrinted = (layout: string, name: string): boolean =>
-  NOT_PRINTED.some((n) => n.layout === layout && n.name === name);
+  name === OPTIONAL_LINE_FIELD || NOT_PRINTED.some((n) => n.layout === layout && n.name === name);
 
 export interface FieldScore {
   /** `header.invoiceNumber` or `line.2.quantity`. */
@@ -139,6 +147,7 @@ export function scoreInvoice(
       unitPrice: l.unitPricePaise,
       gstRate: l.gstRateBp,
       lineTaxable: l.taxablePaise,
+      taxAmount: l.taxPaise,
     };
     for (const [name, exp] of Object.entries(expected)) {
       const act = actualText(name, get(`line.${n}.${name}`));
@@ -184,6 +193,22 @@ export interface InvoiceResult {
   ungrounded: string[];
   /** Ungrounded fields that raise no FIELD_UNVERIFIED and were not nulled: must be empty. */
   invariantViolations: string[];
+  /** The model's answers before grounding, so the run can be re-scored with no provider request. */
+  raw: RawAnswers;
+  /** The values that came out of grounding and the policy, as the pipeline would store them. */
+  extracted: ExtractedField[];
+}
+
+export interface ExtractedField {
+  key: string;
+  raw: string | null;
+  norm: string | number | null;
+  grounded: boolean;
+  reason?: string;
+  derived: boolean;
+  dropped: boolean;
+  critical: boolean;
+  confidence: number;
 }
 
 /** One scored invoice, ready for `buildReport`. */
@@ -199,6 +224,18 @@ export function resultOf(
     unverified: unverifiedFields(extraction.fields).map((f) => f.key),
     invariantViolations: ungroundedWithoutException(extraction.fields).map((f) => f.key),
     ungrounded: extraction.fields.filter((f) => !f.grounded).map((f) => f.key),
+    raw: extraction.raw,
+    extracted: extraction.fields.map((f) => ({
+      key: f.key,
+      raw: f.raw,
+      norm: f.norm,
+      grounded: f.grounded,
+      ...(f.reason ? { reason: f.reason } : {}),
+      derived: f.derived,
+      dropped: f.dropped,
+      critical: f.critical,
+      confidence: f.confidence,
+    })),
   };
 }
 
@@ -324,7 +361,10 @@ export function buildReport(results: InvoiceResult[], topN = 8): Report {
         layout,
         name,
         count,
-        why: NOT_PRINTED.find((n) => n.layout === layout && n.name === name)?.why ?? '',
+        why:
+          name === OPTIONAL_LINE_FIELD
+            ? OPTIONAL_WHY
+            : (NOT_PRINTED.find((n) => n.layout === layout && n.name === name)?.why ?? ''),
       };
     }),
     requests,

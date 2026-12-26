@@ -344,6 +344,7 @@ export const InvoiceExtraction = z.object({
   lines: z.array(z.object({
     description: Str, sku: Str, hsn: Str, quantity: Str, uom: Str,
     unitPrice: Str, gstRate: Str, lineTaxable: Str,
+    taxAmount: Str,                              // optional: the line's GST amount when the row prints ONE figure (prompt extract.invoice@v4)
   })).max(50),
   hsnRows: z.array(z.object({                   // the HSN/SAC tax summary table, when printed
     hsn: Str, taxable: Str, rate: Str, cgst: Str, sgst: Str, igst: Str,
@@ -393,7 +394,7 @@ const { output, usage } = await generateText({
 
 **Derived line rates (decision 0026).** The `tally` layout prints no GST rate on any line, only invoice-level Output CGST, SGST or IGST. When every line's rate comes back `null` and every input is grounded (the invoice date, each line's taxable value, at least one tax total), `packages/core` takes Σ tax ÷ Σ taxable, with Σ taxable the sum of the line taxable values and Σ tax the printed CGST + SGST + IGST. If, within the tax rounding tolerance (₹1), exactly one slab valid on the invoice date fits, that slab becomes every line's rate: `derived: true`, a citation that is the union of the tax-total and line-taxable spans, confidence the lowest of those inputs. The line-level rate rules then run on it as normal. When no single slab fits (a multi-rate invoice, or an invalid rate) no rate is derived and the field stays `null`; the rate is then checked at invoice level (see `GST_RATE_INVALID`). The tolerance is `taxRoundingPaise` from the AP policy.
 
-**Repair and fallback.** All failed fields go back to the model once in a single call (`extract.repair@v1`) with the failure reason and the relevant lines. A field that still fails, or a critical field with confidence under 0.80, is stored with `grounded = 0` and raises `FIELD_UNVERIFIED`. A non-critical field that still fails is stored as null, so no ungrounded value can sit on a `ready` invoice. Critical fields: invoice number and date, supplier GSTIN, the four totals, and each line’s quantity and unit price.
+**Repair and fallback.** All failed fields go back to the model once in a single call (`extract.repair@v1`) with the failure reason and the relevant lines. A field that still fails, or a critical field with confidence under 0.80, is stored with `grounded = 0` and raises `FIELD_UNVERIFIED`. A non-critical field that still fails is stored as null, so no ungrounded value can sit on a `ready` invoice. Critical fields: invoice number and date, supplier GSTIN, the five header totals (taxable, CGST, SGST, IGST, grand), and each line’s quantity and unit price. When the vendor master holds a bank account for the invoice’s vendor, the invoice’s bank account and IFSC are critical too: a null value then raises `FIELD_UNVERIFIED`, because `BANK_CHANGED` cannot be evaluated without them (T-17b).
 
 Results are upserted into `field_extractions` keyed on `(invoice_id, line_no, field, prompt_version)`, and the normalised values into `invoices` and `invoice_lines`.
 
@@ -907,6 +908,8 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
   Done when a dev run shows exception recall of at least 0.90 and zero false approvals.
 
   Sub-task (from T-09): extend failure-stage tagging with matching and rule.
+
+  Sub-task (from T-17b): the normalised-invoice builder takes each line's tax from the grounded `line.taxAmount` when the row prints one figure. When it is absent, line-level tax math is not evaluated and the header check (`TAX_MATH_ERROR` on the invoice totals) is the only one. This is the existing `TAX_MATH_ERROR` rule, not new scope. The builder also sets `vendorHasBank` for the payee-critical rule and adds `FIELD_UNVERIFIED` from `unverifiedFields`; `scripts/downstream-check.ts` is its offline prototype.
 - [ ] T-20 Policy indexing and `searchPolicy`
 
   Done when recall@3 is at least 0.9 on the 30 labelled questions.
