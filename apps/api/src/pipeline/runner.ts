@@ -1,14 +1,17 @@
 import { type BatchState, type DocState, recount, type StepName } from '@concord/contracts';
 import { pacificDate } from '@concord/core';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { batches, documents, invoices } from '../db/schema';
 import { isCpuLimitError } from '../parse/parse-document';
+import { explainInvoice } from './explain';
 import { matchGroup, planMatch } from './match';
 import { classifyStep, extractStep, failStep, parseStep, sweepHolds } from './steps';
 import { isFailed, type PipelineDeps, type StepRunner } from './types';
 
 /** Documents processed at once. The model's requests-per-minute throttle paces the extract calls. */
 export const DOC_CONCURRENCY = 5;
+/** Agent calls at once; each is a short tool loop, and the throttle paces the requests. */
+export const EXPLAIN_CONCURRENCY = 3;
 
 const errText = (e: unknown): string => (e instanceof Error ? e.message : 'unknown error');
 
@@ -143,6 +146,32 @@ export async function reconcileBatch(
     } catch (e) {
       console.log(`match ${key}: failed after retries: ${errText(e).slice(0, 200)}`);
       throw e;
+    }
+  });
+
+  // The agent explains after routing has decided; it cannot change a status (PRD "Exception agent").
+  const toExplain = await step.do('plan-explain', { kind: 'pure' }, async () => {
+    const rows = await deps.db
+      .select()
+      .from(invoices)
+      .where(
+        and(eq(invoices.batchId, batchId), inArray(invoices.status, ['exception', 'on_hold'])),
+      );
+    return rows
+      .map((r) => ({ invoiceId: r.id, docId: r.docId ?? '' }))
+      .sort((a, b) => a.invoiceId.localeCompare(b.invoiceId));
+  });
+  await pool(toExplain, EXPLAIN_CONCURRENCY, async ({ invoiceId, docId }) => {
+    try {
+      await emit(docId, 'explain', 'running');
+      const r = await step.do(`explain:${invoiceId}`, { kind: 'llm' }, () =>
+        explainInvoice(deps, invoiceId),
+      );
+      await emit(docId, 'explain', 'done', { summary: r.fallback ? 'template' : 'verified' });
+    } catch (e) {
+      // An explanation is never worth failing the batch: the exception and its status are already stored.
+      console.log(`explain ${invoiceId}: failed after retries: ${errText(e).slice(0, 200)}`);
+      await emit(docId, 'explain', 'done', { summary: 'explanation failed' });
     }
   });
 

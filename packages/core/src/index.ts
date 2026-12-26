@@ -1,4 +1,13 @@
 export type {
+  AgentCitation,
+  AgentEntry,
+  AgentExceptionCtx,
+  AgentResultT,
+  SuggestedAction,
+  VerifyContext,
+} from './agent';
+export { allowedActions, explainTemplate, sourceClause, verifyAgent } from './agent';
+export type {
   CitedIn,
   ExtractionIn,
   FieldFailure,

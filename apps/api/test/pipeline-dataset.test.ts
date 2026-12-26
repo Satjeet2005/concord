@@ -126,7 +126,26 @@ describe.skipIf(!have)('the pipeline on all 160 dev invoices', () => {
     const model = {
       ...oracleModel(() => undefined),
       doGenerate: async (o: Parameters<ReturnType<typeof oracleModel>['doGenerate']>[0]) => {
-        const id = /sha256:([0-9a-f]{16})/.exec(JSON.stringify(o.prompt))?.[1] ?? '';
+        const promptText = JSON.stringify(o.prompt);
+        if (promptText.includes('<facts>')) {
+          // The exception agent: a verifiable stand-in with no numbers, citing each rule's own clause.
+          const entries = [
+            ...promptText.matchAll(
+              /exceptionId: (\w+)\\ncode: \w+ \(\w+\)\\nsubject: [^\\]*\\nrule clause: ([A-Z]+-[\d.]+)/g,
+            ),
+          ].map((m) => ({
+            exceptionId: m[1],
+            summary: 'A person needs to look at this.',
+            suggestedAction: 'hold',
+            citations: [{ kind: 'clause', clauseId: m[2] }],
+          }));
+          const base = await oracleModel(() => undefined).doGenerate(o);
+          return {
+            ...base,
+            content: [{ type: 'text' as const, text: JSON.stringify({ perException: entries }) }],
+          };
+        }
+        const id = /sha256:([0-9a-f]{16})/.exec(promptText)?.[1] ?? '';
         const raw = replay.get(keyOf.get(id) ?? '');
         if (replay.size > 0 && raw) {
           const isRepair = JSON.stringify(o.prompt).includes('correcting some fields');
