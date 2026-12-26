@@ -9,6 +9,21 @@ export interface PdfTextExtractor {
   readonly name: string;
   /** One RawPage per page. Throws PdfReadError when the file cannot be read. */
   extract(bytes: Uint8Array): Promise<RawPage[]>;
+  /** Like `extract`, and says which extractor served the file (a chain serves with one of several). */
+  extractNamed?(bytes: Uint8Array): Promise<{ pages: RawPage[]; extractor: string }>;
+}
+
+/**
+ * The custom extractor cannot read this file with certainty (a construct it does not model, a font
+ * it cannot map). It never returns partial or guessed text; the chain falls back to unpdf. Never
+ * carries document text.
+ */
+export class UnsupportedPdfError extends Error {
+  readonly code = 'UNSUPPORTED_PDF';
+  constructor(readonly why: string) {
+    super(why);
+    this.name = 'UnsupportedPdfError';
+  }
 }
 
 /** The file could not be read as a PDF (corrupt, encrypted, truncated). Never carries document text. */

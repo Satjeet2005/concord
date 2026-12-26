@@ -13,6 +13,11 @@ Status: pre-UI backend phase (milestones M0 to M5). The spec is [docs/PRD.md](do
 Everything is designed to run on free tiers: Cloudflare Workers Free and the Gemini free tier. Limits and the
 places they may bite are listed in [docs/setup-cloudflare.md](docs/setup-cloudflare.md).
 
+> **PDF support.** The Worker reads the text layer of PDFs like the generator's (WeasyPrint: Type0 fonts with a
+> ToUnicode map, upright text, no encryption) with its own small reader, and hands anything else to unpdf. Scans
+> without a text layer, encrypted files and exotic fonts are not supported. See
+> [decision 0028](docs/decisions/0028-t16b-custom-text-extractor.md).
+
 ## Quick start
 
 ```bash
