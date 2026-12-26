@@ -47,3 +47,20 @@ No prototype twin; the components are checked against the prototype's equivalent
 
 The first run of the script showed a blank page: the dev server's first load re-optimises dependencies and reloads,
 so the screenshot ran before the app mounted. The script now waits for the app.
+
+## Queue: `web/queue.png`, `web/queue-selected.png` against `prototype/queue.png`
+
+Data is the generator's dev split run through the real `@concord/core` rules (45 invoices, 13 codes). The page says so in a banner.
+
+| Difference | Verdict |
+| --- | --- |
+| No confidence column | Justified: G2 |
+| No rule strip | Justified: G1; each row says why it waits instead |
+| No pay-by or early-pay card | Justified: G4, not in the contracts |
+| No INV / PO / RCV match dots | Open: the list item has no per-document result and exception codes cannot give one reliably |
+| Tab reads "Approved", not "Approved by rules" | Justified: contracts cannot tell auto-approval from a human one |
+| Approve asks a plain confirm, no hold-to-confirm | Justified: G3, the policy tier is not readable |
+| Banner "Showing generator fixtures" | Justified: `isFixture`; it disappears when the hooks go live |
+| Sort is client-side | Justified: the API defines no `sort` values |
+| Waffle blocks narrower, wrap to a second row | Justified: G13 |
+| Columns were misaligned across stacked groups | Was different. **Fixed**: fixed column widths |

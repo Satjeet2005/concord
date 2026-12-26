@@ -250,3 +250,9 @@ Copy this block to the top of the list below.
 - what the code did: the first `downstream.ts` derived every line's tax from its taxable amount and rate, so the line-level `TAX_MATH_ERROR` check compared a value with itself and could never fire. The 100% recall figure for that code came only from the header check.
 - how it was caught: the user's review of the downstream report.
 - tests added: `downstream.test.ts` (a printed `line.taxAmount` that is wrong raises the code; an absent one falls back to the header check), `extract-accuracy.test.ts` (an optional field is scored when given, left out when null).
+
+## 2026-12-26 · U-06 · fixture module shipped in the production bundle · status: draft
+
+- **What the code did:** `hooks.ts` loaded fixtures with `import('./fixtures')` behind `USE_FIXTURES`, a constant exported from another module. The bundler still emitted the fixtures chunk, with `CONCORD_FIXTURE_DATA` and vendor names, in `build/client`.
+- **How it was caught:** the new production-build test (`apps/web/test/prod-build.test.tsx`) greps the built output.
+- **Fix and test:** the import is now guarded by a literal `import.meta.env.DEV` at the call site; the same test passes.

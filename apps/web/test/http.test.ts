@@ -84,20 +84,7 @@ describe('endpoints', () => {
   });
 
   it('parses a list built from dev-split fixtures and passes query parameters', async () => {
-    const items = fixtures.invoices.slice(0, 3).map((i) => ({
-      id: i.id,
-      docId: i.docId,
-      filename: i.filename,
-      invoiceNumber: i.invoiceNumber,
-      vendorName: i.vendorName,
-      invoiceDate: i.invoiceDate,
-      totalPaise: i.totalPaise,
-      status: i.status,
-      amountAtRiskPaise: i.amountAtRiskPaise,
-      exceptionCodes: i.exceptionCodes,
-      requiredRole: i.requiredRole,
-      updatedAt: i.updatedAt,
-    }));
+    const items = fixtures.invoices.slice(0, 3).map((i) => i.item);
     const ep = make(() => Response.json({ items, nextCursor: null }));
     const r = await ep.listInvoices('b1', { status: 'exception', limit: 25 });
     expect(r.items).toHaveLength(3);

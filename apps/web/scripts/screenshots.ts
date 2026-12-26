@@ -66,10 +66,16 @@ async function main() {
     await page.getByRole('heading', { level: 1, name: 'Components' }).waitFor({ timeout: 60_000 });
     await page.evaluate(() => document.fonts.ready);
     await shot(page, 'web', 'components', true);
-    await page.goto(`${base}/queue`);
+    await page.goto(`${base}/impact`);
     await page.getByRole('navigation', { name: 'Main' }).waitFor({ timeout: 60_000 });
     await page.evaluate(() => document.fonts.ready);
     await shot(page, 'web', 'shell');
+    await page.goto(`${base}/queue`);
+    await page.getByRole('heading', { name: /^Issues/ }).waitFor({ timeout: 60_000 });
+    await page.evaluate(() => document.fonts.ready);
+    await shot(page, 'web', 'queue');
+    await page.getByRole('checkbox', { name: /Select all eligible/ }).check();
+    await shot(page, 'web', 'queue-selected');
     await page.keyboard.press('Control+k');
     await shot(page, 'web', 'palette');
     await page.keyboard.press('Escape');
