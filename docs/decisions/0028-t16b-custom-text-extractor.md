@@ -1,6 +1,6 @@
-# 0028. T-16b custom text-layer extractor: built, spans match unpdf, CPU gate not yet met
+# 0028. T-16b custom text-layer extractor: merged with the CPU gate missed on two cells
 
-Date: 2026-12-18 · Status: open (the CPU half of the Done-when is not met; see "Open")
+Date: 2026-12-18, closed 2026-12-26 · Status: accepted; the CPU half of the Done-when was NOT fully met (see "Outcome")
 
 ## Context
 
@@ -91,4 +91,16 @@ measured. Relative to unpdf in the same window the custom extractor costs about 
 | tally | **54** / 145 | **0.37** | 16.5 / 50 | 0.33 |
 | two_page | 29 / 174 | 0.17 | 12.5 / 50.5 | 0.25 |
 
-By the letter gate 4 fails twice: minimal warm (ratio 0.65; unpdf's warm median was unusually low, 14 to 62 ms) and tally cold (ratio 0.37 and 54 ms, over the 35 ms ceiling; the five custom samples were 14, 20, 54, 58, 60, two clusters). Each cell has 5 or 6 samples and single calls vary 3 to 4 times, so a median moves with one sample. Absolute ceilings otherwise hold (cold at most 29, warm at most 21.5 apart from tally cold). Not merged.
+By the letter gate 4 fails twice: minimal warm (ratio 0.65; unpdf's warm median was unusually low, 14 to 62 ms) and tally cold (ratio 0.37 and 54 ms, over the 35 ms ceiling; the five custom samples were 14, 20, 54, 58, 60, two clusters). Each cell has 5 or 6 samples and single calls vary 3 to 4 times, so a median moves with one sample. Absolute ceilings otherwise hold (cold at most 29, warm at most 21.5 apart from tally cold).
+
+## Outcome (user, 2026-12-26): merge, no further measuring
+
+Plainly:
+
+- **The gate was missed on two cells.** Tally cold: custom 54 ms against unpdf 145 ms, ratio 0.37 (limit 1/3, and over the 35 ms ceiling). Minimal warm: ratio 0.65 (15.5 against 24 ms).
+- **Custom beat unpdf on every one of the ten cells.** The ratios run from 0.09 to 0.65, and the worst absolute gap is minimal warm (8.5 ms faster).
+- The original 10 ms target is the documented free-plan limit; it is not enforced on this account today. The measured cold medians are 16 to 54 ms.
+- Each cell has 5 or 6 samples, so a median moves with one sample; no more samples were taken, by decision.
+- Spans equal unpdf's on all 714 generated PDFs (432 dev, 282 test). The PRD said 694, measured at T-05, before T-06's `duplicate` and `split_over_billing` injections added second invoices.
+
+Mitigations: (1) parse is its own Workflow step (T-18), so a CPU-limit kill retries and probably lands warm; (2) the unpdf fallback is unchanged; (3) Workers Paid is a config-only switch. T-18 maps a CPU-limit step failure to `PARSE_CPU_LIMIT` only after the step retries are exhausted.
