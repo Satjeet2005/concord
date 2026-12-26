@@ -91,3 +91,14 @@ Checked against UI_BRIEF U-07 and G5, G6, G8. Full-page shot, so the fixed decis
 | Confidence (99%), grounding, bank and IFSC "Not found", raw text | Fixture placeholders, listed in `dev.json` `placeholders`; the banner says so |
 | Checks list is derived from open exceptions; PO-dependent checks are omitted when there is no PO | Justified: the API has no per-check results; "passed" would be untrue when matching was skipped |
 | Decisions list is empty until someone decides (fixture writes append to it) | Justified: G8 |
+
+## Document viewer: `web/viewer-<layout>.png` (landscape_hsn, two_page, classic, minimal, tally)
+
+No prototype twin. Each shot is the real generator PDF with the real citations from the oracle path (parse, oracle answer, grounding), every box outlined, Grand total highlighted. Checked by eye: on all five layouts the boxes sit on the text they cite, including page 2 of `two_page`.
+
+| Note | Verdict |
+| --- | --- |
+| Not every field has a box (supplier name, buyer name, some tax lines) | Expected: the oracle only cites values it can find in a recognised form; the real model's citations will cover more |
+| pdf.js is the build bundled with `unpdf` 3.1.0 (the API's version), loaded on demand | Decision: no new dependency; lockfile adds `unpdf` to the web importer only |
+| Boxes are not in the tab order | Justified: the field list is the keyboard route; a box click or hover is a pointer extra |
+| PDFs are served by a dev-only Vite plugin from `CONCORD_DATAGEN_OUT` | Dev only: the production-build test proves no PDF, fixture or `/__dev/pdf` string reaches the bundle |

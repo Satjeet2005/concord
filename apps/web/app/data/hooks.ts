@@ -138,3 +138,23 @@ export function useInvoiceDetail(invoiceId: string | null): Loadable<InvoiceDeta
     return { status: 'error', data: null, error: new Error('Invoice not found'), isFixture: true };
   return { status: 'ready', data: d, error: null, isFixture: true };
 }
+
+export type ViewerSource = {
+  url: string;
+  fields: { key: string; boxes: { page: number; x: number; y: number; w: number; h: number }[] }[];
+};
+
+/**
+ * The document and the page/box of every cited field. isFixture while it reads the generator PDFs
+ * and the citations the oracle path produced. Live, it will come from `pdfUrl` plus the `page` and
+ * `bbox` on `InvoiceDetail`'s CitedValues; until T-24 it reports `unavailable`.
+ */
+export function useViewerSource(invoiceId: string | null): Loadable<ViewerSource> {
+  const fx = useFixtureStore();
+  if (!USE_FIXTURES || !invoiceId)
+    return { status: 'unavailable', data: null, error: null, isFixture: false };
+  if (!fx) return { status: 'loading', data: null, error: null, isFixture: true };
+  const v = fx.viewerSource(invoiceId);
+  if (!v) return { status: 'unavailable', data: null, error: null, isFixture: true };
+  return { status: 'ready', data: v, error: null, isFixture: true };
+}

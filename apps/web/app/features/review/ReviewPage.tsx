@@ -1,6 +1,6 @@
 import { HEADER_FIELDS } from '@concord/contracts';
 import { ArrowLeft, FileSearch, Inbox } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { type CheckItem, ChecksList } from '../../components/data/ChecksList';
 import { ConfidenceBar } from '../../components/data/ConfidenceBar';
@@ -11,13 +11,20 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { Eyebrow } from '../../components/ui/Eyebrow';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { StatusPill } from '../../components/ui/StatusPill';
-import { useCurrentBatchId, useInvoiceDetail, useInvoiceList } from '../../data/hooks';
+import {
+  useCurrentBatchId,
+  useInvoiceDetail,
+  useInvoiceList,
+  useViewerSource,
+} from '../../data/hooks';
+import { cn } from '../../lib/cn';
 import { codeLabel, STATUS_LABEL } from '../../lib/codes';
 import { formatDate, formatInr, formatQty, formatRateBp } from '../../lib/money';
 import type { CitedValue, DecisionAction, InvoiceDetail } from '../../lib/types';
 import { DecisionBar } from '../issues/DecisionBar';
 import { ExceptionCard } from '../issues/ExceptionCard';
 import { ACTION_LABEL } from '../issues/facts';
+import { DocumentViewer, type ViewerField } from '../viewer/DocumentViewer';
 
 const HEADER_LABEL: Record<string, string> = {
   invoiceNumber: 'Invoice number',
@@ -47,10 +54,20 @@ function fieldText(name: string, v: CitedValue): string {
   return String(v.norm);
 }
 
-function FieldRow({ name, value }: { name: string; value: CitedValue }) {
+type Hover = { active: string | null; set: (k: string | null) => void };
+
+function FieldRow({ name, value, hover }: { name: string; value: CitedValue; hover: Hover }) {
   const label = HEADER_LABEL[name] ?? name;
   return (
-    <li className="grid grid-cols-[150px_1fr_auto] items-center gap-3 py-2.5 text-[13px]">
+    <li
+      id={`fld-header.${name}`}
+      onMouseEnter={() => hover.set(`header.${name}`)}
+      onMouseLeave={() => hover.set(null)}
+      className={cn(
+        'grid grid-cols-[150px_1fr_auto] items-center gap-3 rounded-[10px] px-2 py-2.5 text-[13px] transition-colors duration-[120ms]',
+        hover.active === `header.${name}` && 'bg-action-wash',
+      )}
+    >
       <span className="text-ink-secondary">{label}</span>
       <span className="min-w-0 truncate tabular-nums text-ink">
         {fieldText(name, value)}
@@ -70,7 +87,7 @@ function FieldRow({ name, value }: { name: string; value: CitedValue }) {
 
 type Line = InvoiceDetail['lines'][number];
 
-function LinesTable({ lines }: { lines: Line[] }) {
+function LinesTable({ lines, hover }: { lines: Line[]; hover: Hover }) {
   const num = (l: Line, k: keyof Line['fields']) => l.fields[k].norm;
   return (
     <DataTable
@@ -83,7 +100,16 @@ function LinesTable({ lines }: { lines: Line[] }) {
           id: 'desc',
           header: 'Item',
           cell: (l) => (
-            <span>
+            // biome-ignore lint/a11y/noStaticElementInteractions: pointer-only highlight of the line's boxes; the text itself is the keyboard path
+            <span
+              id={`fld-line.${l.lineNo}`}
+              onMouseEnter={() => hover.set(`line.${l.lineNo}`)}
+              onMouseLeave={() => hover.set(null)}
+              className={cn(
+                '-mx-1 block rounded-[8px] px-1',
+                hover.active === `line.${l.lineNo}` && 'bg-action-wash',
+              )}
+            >
               <span className="block text-ink">{String(num(l, 'description') ?? '')}</span>
               <span className="block text-[12px] text-ink-muted">
                 {String(num(l, 'sku') ?? '')} · HSN {String(num(l, 'hsn') ?? '')}
@@ -159,18 +185,22 @@ function checksFor(d: InvoiceDetail): CheckItem[] {
   }));
 }
 
-function Slot() {
+function Slot({ note }: { note: string }) {
   return (
     <Card className="flex min-h-[420px] flex-col items-center justify-center gap-2 p-8 text-center">
       <FileSearch aria-hidden="true" className="size-8 text-ink-faint" strokeWidth={1.5} />
       <h3 className="text-[15px] font-medium text-ink">Document viewer</h3>
-      <p className="max-w-xs text-[13px] text-ink-secondary">
-        The PDF with the cited boxes arrives with the pdf.js viewer. Fields are listed beside it for
-        now.
-      </p>
+      <p className="max-w-xs text-[13px] text-ink-secondary">{note}</p>
     </Card>
   );
 }
+
+const keyLabel = (key: string) => {
+  const [scope, a, b] = key.split('.');
+  if (scope === 'header') return HEADER_LABEL[a ?? ''] ?? key;
+  if (scope === 'line') return `Line ${a} · ${b ?? ''}`;
+  return key;
+};
 
 export function ReviewPage() {
   const { invoiceId = null } = useParams();
@@ -180,6 +210,21 @@ export function ReviewPage() {
   const list = useInvoiceList(batchId);
   const items = list.data?.items ?? [];
   const item = items.find((i) => i.id === invoiceId) ?? null;
+
+  const source = useViewerSource(invoiceId);
+  const [active, setActive] = useState<string | null>(null);
+  const hover: Hover = { active, set: setActive };
+  const viewerFields: ViewerField[] = useMemo(
+    () => (source.data?.fields ?? []).map((f) => ({ ...f, label: keyLabel(f.key) })),
+    [source.data],
+  );
+  // A box was clicked: bring its field into view and keep it highlighted.
+  const pick = (key: string) => {
+    const [scope, a] = key.split('.');
+    const el = document.getElementById(scope === 'line' ? `fld-line.${a}` : `fld-${key}`);
+    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setActive(scope === 'line' ? `line.${a}` : key);
+  };
 
   const original = useMemo(() => {
     const dup = detail.data?.exceptions.find((e) => e.code === 'DUPLICATE_INVOICE');
@@ -286,7 +331,23 @@ export function ReviewPage() {
 
       <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,6fr)] items-start gap-6">
         <div className="sticky top-6">
-          <Slot />
+          {source.status === 'ready' ? (
+            <DocumentViewer
+              url={source.data.url}
+              fields={viewerFields}
+              activeKey={active}
+              onHover={setActive}
+              onPick={pick}
+            />
+          ) : (
+            <Slot
+              note={
+                source.status === 'loading'
+                  ? 'Loading the document…'
+                  : 'The PDF is not available for this invoice yet. Fields are listed beside it.'
+              }
+            />
+          )}
         </div>
         <div className="space-y-4">
           {d.exceptions.length > 0 && (
@@ -318,7 +379,7 @@ export function ReviewPage() {
             </p>
             <ul className="list-none divide-y divide-row-border p-0">
               {HEADER_FIELDS.map((name) => (
-                <FieldRow key={name} name={name} value={d.header[name]} />
+                <FieldRow key={name} name={name} value={d.header[name]} hover={hover} />
               ))}
             </ul>
           </Card>
@@ -327,7 +388,7 @@ export function ReviewPage() {
             <h3 id="rv-lines" className="mb-2 text-[15px] font-medium text-ink">
               Lines
             </h3>
-            <LinesTable lines={d.lines} />
+            <LinesTable lines={d.lines} hover={hover} />
           </Card>
 
           <Card className="p-6" aria-labelledby="rv-decisions">
