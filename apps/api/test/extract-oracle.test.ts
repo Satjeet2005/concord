@@ -96,4 +96,33 @@ describe('oracle scores 100% on the five layout fixtures', () => {
     );
     expect(res.scores.filter((s) => !s.ok).map((s) => s.key)).toEqual(['header.grandTotal']);
   });
+
+  it('raises FIELD_UNVERIFIED for a missing bank account only when the vendor master has one', async () => {
+    const entry = (labels as Record<string, Entry>).classic as Entry;
+    const bytes = new Uint8Array(readFileSync(join(dir, 'classic.pdf')));
+    const parsed = await parseBytes('fixture/classic', bytes, new UnpdfExtractor());
+    if (!parsed.ok) throw new Error('parse');
+    // A model that returns no bank details although the invoice prints them.
+    const noBank: Entry = {
+      ...entry,
+      fields: { ...entry.fields, bank_account: '', ifsc: '' },
+    } as Entry;
+    const model = oracleModel(() => ({ doc: parsed.doc, label: noBank }));
+    const run = (vendorHasBank: boolean) =>
+      extractInvoice(
+        {
+          models: ModelsConfig.parse(models),
+          prices: null,
+          resolve: () => ({ model }),
+          sink: memorySink(),
+          sleep: async () => {},
+        },
+        parsed.doc,
+        { contentId: 'x', stepKey: 'x', policy: { taxRoundingPaise: 100, vendorHasBank } },
+      );
+    const keys = (ex: Awaited<ReturnType<typeof run>>) =>
+      ex.fields.filter((f) => f.critical && !f.grounded).map((f) => f.key);
+    expect(keys(await run(true))).toEqual(['header.bankAccount', 'header.ifsc']);
+    expect(keys(await run(false))).toEqual([]);
+  });
 });

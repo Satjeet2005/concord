@@ -15,6 +15,8 @@ export interface BatchItem {
   bytes: Uint8Array;
   /** Stable content id shown to the model (a content hash prefix). */
   contentId: string;
+  /** The vendor master holds a bank account for this invoice's vendor (payee fields become critical). */
+  vendorHasBank?: boolean;
 }
 
 export interface BatchOutcome {
@@ -54,7 +56,10 @@ export async function runExtractBatch(o: {
         const ex = await extractInvoice(o.deps, parsed.doc, {
           contentId: it.contentId,
           stepKey: `eval:${id}`,
-          policy: o.policy,
+          policy:
+            it.vendorHasBank === undefined
+              ? o.policy
+              : { ...o.policy, vendorHasBank: it.vendorHasBank },
         });
         out.results.push(
           resultOf(

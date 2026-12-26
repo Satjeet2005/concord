@@ -623,3 +623,56 @@ describe('formatSpanLines', () => {
     expect(formatSpanLines(doc, { aroundSpanIds: [], radius: 1 })).toContain('L06  #6 f'); // nothing cited: everything
   });
 });
+
+describe('finishExtraction: payee fields when the vendor master has a bank account', () => {
+  const doc = grid([['A/c 1451-9605-482', 'IFSC icic0cgk4yx']]);
+  const full = {
+    ...blank(),
+    bankAccount: c('1451-9605-482', [1]),
+    ifsc: c('icic0cgk4yx', [2]),
+  };
+  const policy = { taxRoundingPaise: 100, vendorHasBank: true };
+  const keys = (f: ReturnType<typeof groundExtraction>) => unverifiedFields(f).map((x) => x.key);
+
+  it('raises on a null bank account or IFSC, so BANK_CHANGED is never silently skipped', () => {
+    const noAcct = finishExtraction(
+      groundExtraction({ ...full, bankAccount: nul }, doc),
+      doc,
+      policy,
+    );
+    expect(keys(noAcct)).toEqual(['header.bankAccount']);
+    expect(get(noAcct, 'header.bankAccount')).toMatchObject({
+      critical: true,
+      reason: 'PAYEE_MISSING',
+    });
+    const noIfsc = finishExtraction(groundExtraction({ ...full, ifsc: nul }, doc), doc, policy);
+    expect(keys(noIfsc)).toEqual(['header.ifsc']);
+    const neither = finishExtraction(
+      groundExtraction({ ...full, bankAccount: nul, ifsc: nul }, doc),
+      doc,
+      policy,
+    );
+    expect(keys(neither)).toEqual(['header.bankAccount', 'header.ifsc']);
+  });
+
+  it('does not raise when both are extracted and grounded', () => {
+    expect(keys(finishExtraction(groundExtraction(full, doc), doc, policy))).toEqual([]);
+  });
+
+  it('does not raise when the vendor master has no bank account, or when no master is known', () => {
+    const none = groundExtraction({ ...full, bankAccount: nul, ifsc: nul }, doc);
+    expect(keys(finishExtraction(none, doc, { ...policy, vendorHasBank: false }))).toEqual([]);
+    expect(keys(finishExtraction(none, doc, { taxRoundingPaise: 100 }))).toEqual([]);
+    expect(keys(finishExtraction(none, doc))).toEqual([]);
+  });
+
+  it('a printed value that fails grounding is still a critical failure, not a dropped field', () => {
+    const bad = finishExtraction(
+      groundExtraction({ ...full, bankAccount: c('9999999999', [1]) }, doc),
+      doc,
+      policy,
+    );
+    expect(keys(bad)).toEqual(['header.bankAccount']);
+    expect(get(bad, 'header.bankAccount').dropped).toBe(false);
+  });
+});

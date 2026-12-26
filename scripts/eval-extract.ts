@@ -73,6 +73,7 @@ if (!existsSync(join(dir, 'labels'))) die(`No labels in ${dir}. Run: uv run data
 
 interface Case {
   caseId: string;
+  vendorId: string;
   layout: string;
   injections: Array<{ type: string }>;
   invoices: Array<{ docFile: string } & InvoiceLabel>;
@@ -84,6 +85,7 @@ const cases: Case[] = readdirSync(join(dir, 'labels'))
 const all = cases.flatMap((c) =>
   c.invoices.map((inv) => ({
     caseId: c.caseId,
+    vendorId: c.vendorId,
     layout: c.layout,
     injections: [...new Set(c.injections.map((i) => i.type))],
     inv,
@@ -252,6 +254,12 @@ if (!oracle) {
   );
 }
 
+// The vendor the case's PO belongs to: when its master row has a bank account, the invoice's payee fields are critical.
+const banked = new Set(
+  (readJson(join(dir, 'masters', 'vendors.json')) as Array<{ id: string; bank_account?: string }>)
+    .filter((v) => v.bank_account)
+    .map((v) => v.id),
+);
 const policy = readJson('apps/api/config/policy/ap_policy.json') as {
   taxRoundingPaise: { value: number };
 };
@@ -265,6 +273,7 @@ const items: BatchItem[] = work.map((it) => {
     layout: it.layout,
     injections: it.injections,
     label: it.inv,
+    vendorHasBank: banked.has(it.vendorId),
     bytes,
     contentId: `sha256:${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}`,
   };
