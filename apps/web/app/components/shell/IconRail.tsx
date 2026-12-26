@@ -1,5 +1,6 @@
 import {
   Activity,
+  CircleHelp,
   Layers,
   type LucideIcon,
   ShieldCheck,
@@ -24,7 +25,7 @@ export const NAV: { to: string; label: string; icon: LucideIcon; shortcut?: stri
  * 82px left rail. Policy and Help from the prototype are not here: the PRD has no policy read
  * endpoint (G15) and no help content. `issueCount` badges Issues when the batch has exceptions.
  */
-export function IconRail({ issueCount = 0 }: { issueCount?: number }) {
+export function IconRail({ issueCount = 0, onHelp }: { issueCount?: number; onHelp?: () => void }) {
   return (
     <nav
       aria-label="Main"
@@ -59,6 +60,17 @@ export function IconRail({ issueCount = 0 }: { issueCount?: number }) {
           </li>
         ))}
       </ul>
+      {onHelp && (
+        <button
+          type="button"
+          onClick={onHelp}
+          aria-keyshortcuts="?"
+          className="mt-auto flex h-[60px] w-[62px] flex-col items-center justify-center gap-1 rounded-[16px] text-[11px] font-medium text-ink-secondary transition-colors duration-[120ms] hover:bg-tray"
+        >
+          <CircleHelp aria-hidden="true" className="size-5" strokeWidth={1.5} />
+          Help
+        </button>
+      )}
     </nav>
   );
 }

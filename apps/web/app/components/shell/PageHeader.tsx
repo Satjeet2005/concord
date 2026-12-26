@@ -7,18 +7,20 @@ export function PageHeader({
   actions,
 }: {
   title: string;
-  subtitle?: ReactNode;
+  subtitle?: ReactNode | undefined;
   actions?: ReactNode;
 }) {
   return (
     <header className="flex min-h-16 flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 className="text-[25px] leading-tight font-medium tracking-[-0.025em] text-ink">
-          {title}
-        </h1>
+        {title && (
+          <h1 className="text-[25px] leading-tight font-medium tracking-[-0.025em] text-ink">
+            {title}
+          </h1>
+        )}
         {subtitle && <p className="text-[13.5px] text-ink-muted tabular-nums">{subtitle}</p>}
       </div>
-      {actions && <div className="flex items-center gap-3">{actions}</div>}
+      {actions && <div className="ml-auto flex items-center gap-3">{actions}</div>}
     </header>
   );
 }

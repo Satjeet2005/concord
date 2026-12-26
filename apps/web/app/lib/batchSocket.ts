@@ -19,6 +19,8 @@ export type BatchSocketOptions = {
 
 export const defaultBackoff = (attempt: number) => Math.min(8000, 500 * 2 ** attempt);
 
+export const PROTOCOL = 'concord.v1';
+const TOKEN_OK = /^[A-Za-z0-9._-]+$/;
 const EVENT_TYPES = new Set(['step', 'invoice.status', 'agent.delta', 'agent.tool', 'batch.done']);
 
 /**
@@ -68,16 +70,25 @@ export class BatchSocket {
 
   private open(): void {
     const Impl = this.o.WebSocketImpl ?? WebSocket;
-    const token = this.o.getToken();
-    // Browsers cannot set headers on a WebSocket, so the demo token travels as a query parameter.
-    // Open question for the backend (flagged in the U-03 report).
-    const qs = token ? `?token=${encodeURIComponent(token)}` : '';
     this.o.onStatus(this.everOpened ? 'reconnecting' : 'connecting');
+    // Decision 0031: the token travels in Sec-WebSocket-Protocol, never in the URL. The server echoes
+    // only `concord.v1`, so the token is never reflected back. Demo tokens are letters, digits, - _ .
+    const token = this.o.getToken();
+    const protocols = token && TOKEN_OK.test(token) ? [PROTOCOL, `bearer.${token}`] : [PROTOCOL];
     const ws = new Impl(
-      `${this.o.baseUrl.replace(/\/$/, '')}/agents/batch-agent/${encodeURIComponent(this.o.batchId)}${qs}`,
+      `${this.o.baseUrl.replace(/\/$/, '')}/agents/batch-agent/${encodeURIComponent(this.o.batchId)}`,
+      protocols,
     );
     this.ws = ws;
     ws.onopen = () => {
+      // The server must accept the subprotocol by echoing exactly `concord.v1` (and nothing carrying
+      // the token). Anything else means we are not talking to the BatchAgent contract: stop.
+      if (ws.protocol !== PROTOCOL) {
+        this.stopped = true;
+        ws.close();
+        this.o.onStatus('closed');
+        return;
+      }
       this.attempt = 0;
       this.o.onStatus('open');
       if (this.everOpened) this.o.onResync();

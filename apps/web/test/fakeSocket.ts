@@ -6,7 +6,13 @@ export class FakeSocket {
   onerror: (() => void) | null = null;
   onmessage: ((e: { data: unknown }) => void) | null = null;
   closed = false;
-  constructor(readonly url: string) {
+  /** What the server echoed. Tests set `FakeSocket.echo` to simulate a bad server. */
+  static echo = 'concord.v1';
+  protocol = '';
+  constructor(
+    readonly url: string,
+    readonly protocols?: string[],
+  ) {
     FakeSocket.all.push(this);
   }
   close() {
@@ -14,6 +20,7 @@ export class FakeSocket {
     this.onclose?.();
   }
   open() {
+    this.protocol = FakeSocket.echo;
     this.onopen?.();
   }
   send(data: unknown) {
@@ -24,6 +31,7 @@ export class FakeSocket {
   }
   static reset() {
     FakeSocket.all = [];
+    FakeSocket.echo = 'concord.v1';
   }
   static get last(): FakeSocket {
     const s = FakeSocket.all[FakeSocket.all.length - 1];

@@ -8,9 +8,11 @@
     "build": "react-router build",
     "typecheck": "tsc -b ../api && react-router typegen && tsc --noEmit",
     "test": "vitest run",
-    "check": "biome check . && pnpm typecheck && vitest run"
+    "check": "biome check . && pnpm typecheck && vitest run",
+    "screenshots": "node --import tsx scripts/screenshots.ts"
   },
   "dependencies": {
+    "@concord/contracts": "workspace:*",
     "@react-router/dev": "^8.5.5",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-table": "^9.3.8",
@@ -23,7 +25,6 @@
     "react-router": "^8.5.5",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.6",
-    "@concord/contracts": "workspace:*",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -33,6 +34,7 @@
     "@types/react-dom": "^19.3.0",
     "axe-core": "^4.14.1",
     "jsdom": "^31.3.0",
+    "playwright": "^1.66.1",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   }

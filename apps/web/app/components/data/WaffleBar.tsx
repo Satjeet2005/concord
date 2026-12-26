@@ -34,7 +34,7 @@ export function WaffleBar({ blocks, label }: { blocks: WaffleKind[]; label: stri
           <span
             key={id}
             className={cn(
-              'h-7 min-w-6 flex-1 basis-6 rounded-[4px] transition-colors duration-[320ms] ease-assay',
+              'h-7 max-w-9 min-w-6 flex-1 basis-6 rounded-[4px] transition-colors duration-[320ms] ease-assay',
               FILL[b],
             )}
           />

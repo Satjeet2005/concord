@@ -1,13 +1,9 @@
 import { TrendingUp } from 'lucide-react';
 import { Placeholder } from '../features/placeholder/Placeholder';
 
+/** The shell reads this to draw the page header (title and subtitle) next to the utility pills. */
+export const handle = { title: 'Impact', subtitle: 'Metrics from the ledger' };
+
 export default function Impact() {
-  return (
-    <Placeholder
-      title="Impact"
-      subtitle="Metrics from the ledger"
-      icon={TrendingUp}
-      ticket="U-10"
-    />
-  );
+  return <Placeholder title="Impact" icon={TrendingUp} ticket="U-10" />;
 }
