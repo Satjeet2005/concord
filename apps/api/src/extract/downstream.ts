@@ -119,6 +119,9 @@ export function buildEvalInvoice(
     bankHash: typeof h('bankAccount') === 'string' ? str(h('bankAccount')) : null,
     ratesPrinted: row.ratesPrinted,
     unverified: unverified.flatMap(lineField),
+    unverifiedTotals: (
+      ['taxableTotal', 'cgstTotal', 'sgstTotal', 'igstTotal', 'grandTotal'] as const
+    ).filter((n) => unverified.includes(`header.${n}`)),
     invoice: {
       invoiceDate: str(h('invoiceDate')),
       supplierGstin: str(h('supplierGstin')),

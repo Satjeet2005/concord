@@ -190,3 +190,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0029 | 2026-12-26 | T-18: pipeline in `src/pipeline`, parse before classify, `invoice_failures` table, BatchAgent and AgentWorkflow, agent WebSocket auth by `?token=` | `docs/decisions/0029-t18-pipeline-agent-workflow.md` |
 | 0030 | 2026-12-26 | T-19: match groups by PO or vendor across batches, token Jaccard only (no embeddings), `FIELD_UNVERIFIED`, TAX_MATH_ERROR on null total open | `docs/decisions/0030-t19-match-route.md` |
 | 0031 | 2026-12-26 | WebSocket auth via Sec-WebSocket-Protocol (`concord.v1`, `bearer.<token>`), no query token; chained routes and `AppType` for `hc` | `docs/decisions/0031-ws-auth-and-typed-client.md` |
+| 0032 | 2026-12-26 | Unverified totals suppress TAX_MATH_ERROR checks that read them; line matching stays Jaccard-only (embeddings for policy RAG only); account id as a var; two items move to T-26 | `docs/decisions/0032-t19-followups.md` |
