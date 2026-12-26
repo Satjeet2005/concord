@@ -7,13 +7,16 @@ import { masters } from './routes/masters';
 import { samples } from './routes/samples';
 import { BlobTooLargeError } from './storage';
 
-export const app = new Hono<{ Bindings: Env }>();
+const base = new Hono<{ Bindings: Env }>();
 
 // Liveness only for now. Binding checks (D1, KV, Vectorize) arrive with T-15.
-app.get('/v1/health', (c) => c.json({ status: 'ok' }));
-app.route('/v1/masters', masters);
-app.route('/v1/batches', batchRoutes);
-app.route('/v1/samples', samples);
+// Registrations are chained so `AppType` carries every route for the typed `hc` client.
+export const app = base
+  .get('/v1/health', (c) => c.json({ status: 'ok' }))
+  .route('/v1/masters', masters)
+  .route('/v1/batches', batchRoutes)
+  .route('/v1/samples', samples);
+export type AppType = typeof app;
 
 // One error shape for the whole API: RFC 9457 problem+json with a stable `code`.
 app.onError((err, c) => {

@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MastersImport, ModelsConfig } from '@concord/contracts';
+import { MastersImport } from '@concord/contracts';
 import type { ParsedDocument } from '@concord/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import fixture from '../../../packages/core/test/fixtures/evaluate-dev.json';

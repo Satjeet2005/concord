@@ -14,18 +14,23 @@ setBatchStarter(async (env, batchId) => {
   await agent.start(batchId);
 });
 
+const WS_PROTOCOL = 'concord.v1';
+const wsProtocolToken = (req: Request): string => {
+  const offered = (req.headers.get('sec-websocket-protocol') ?? '').split(',').map((p) => p.trim());
+  return offered.find((p) => p.startsWith('bearer.'))?.slice(7) ?? '';
+};
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     // `/agents/batch-agent/:batchId` is the WebSocket for live state; everything else is the REST
-    // API. A browser WebSocket cannot set headers, so the demo token may travel as `?token=`
-    // (decision 0029); a header works too. Without a valid token the upgrade gets 401.
+    // API. A browser WebSocket cannot set headers, so the client offers two subprotocols,
+    // `new WebSocket(url, ['concord.v1', 'bearer.<token>'])`, and the token travels in
+    // Sec-WebSocket-Protocol (decision 0031). It never goes in the URL, so no log records it.
+    // The server echoes `concord.v1` only. A header works for non-browser clients.
     const routed = await routeAgentRequest(request, env as never, {
       onBeforeConnect: async (req) => {
-        const url = new URL(req.url);
         const header = req.headers.get('authorization') ?? '';
-        const token = header.startsWith('Bearer ')
-          ? header.slice(7).trim()
-          : (url.searchParams.get('token') ?? '');
+        const token = header.startsWith('Bearer ') ? header.slice(7).trim() : wsProtocolToken(req);
         if (!(await userForToken(env, token))) return new Response('Unauthorized', { status: 401 });
       },
       onBeforeRequest: async (req) => {
@@ -34,6 +39,13 @@ export default {
         if (!(await userForToken(env, token))) return new Response('Unauthorized', { status: 401 });
       },
     });
+    if (routed?.status === 101 && routed.webSocket) {
+      const headers = new Headers(routed.headers);
+      if (request.headers.get('sec-websocket-protocol')) {
+        headers.set('Sec-WebSocket-Protocol', WS_PROTOCOL);
+      }
+      return new Response(null, { status: 101, webSocket: routed.webSocket, headers });
+    }
     return routed ?? app.fetch(request, env, ctx);
   },
 };

@@ -70,7 +70,7 @@ export interface ExtractOptions {
 }
 
 /** Spans cited by the failed fields, plus every id the model used, so the repair prompt is short. */
-const repairContext = (doc: ParsedDocument, failed: GroundedField[]): string => {
+const _repairContext = (doc: ParsedDocument, failed: GroundedField[]): string => {
   const ids = failed.flatMap((f) => f.spanIds);
   return formatSpanLines(doc, ids.length > 0 ? { aroundSpanIds: ids, radius: 3 } : {});
 };
