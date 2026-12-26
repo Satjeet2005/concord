@@ -76,7 +76,7 @@ describe('groundExtraction: normalised values', () => {
     ['Invoice No.: INV/0042', 'Date: 03/11/2026'],
     ['GSTIN: 29 AABCN 4821K 1ZA', 'Place of Supply: 27-Maharashtra'],
     ['IFSC icic0cgk4yx', 'A/c 1451-9605-482'],
-    ['Total ₹ 6,57,500.00', 'Qty 2.500 kg', 'Rate 18 %', 'Unit 1,200.50'],
+    ['₹ 6,57,500.00', '2.500 kg', '18 %', '1,200.50'],
   ]);
   // spans: 1 Invoice No.; 2 Date; 3 GSTIN; 4 Place; 5 IFSC; 6 A/c; 7 Total; 8 Qty; 9 Rate; 10 Unit
   const ext: ExtractionIn = {
@@ -199,7 +199,7 @@ describe('groundExtraction: normalised values', () => {
 describe('finishExtraction: derived tax totals from HSN rows', () => {
   // row 0 header, rows 1-2 are HSN rows: hsn, taxable, rate, cgst, sgst, igst
   const doc = grid([
-    ['Total 1,000.00'],
+    ['1,000.00'],
     ['2201', '249', '18%', '22.41', '22.41', '0'],
     ['8471', '77837', '18%', '7005.33', '7005.33', '0'],
   ]);
@@ -472,7 +472,7 @@ describe('finishExtraction: line GST rate derived from the printed tax total (ta
 });
 
 describe('finishExtraction: policy after repair', () => {
-  const doc = grid([['Invoice No.: INV81', 'Supplier: Dash Associates Ltd', 'Total 100.00']]);
+  const doc = grid([['Invoice No.: INV81', 'Supplier: Dash Associates Ltd', '100.00']]);
   const base = {
     ...blank(),
     invoiceNumber: c('INV81', [1]),

@@ -89,51 +89,61 @@ const DATE_TOKENS = [
   /\d{1,2}(?:st|nd|rd|th)?[ -][A-Za-z]{3,9}\.?,?[ -]\d{2,4}/g,
 ];
 
-function matches(kind: Exclude<FieldKind, 'text'>, value: string, text: string): boolean {
+/**
+ * amount, quantity and rate: the number has to BE a cited span (currency marks, separators and a
+ * trailing unit allowed), not a token inside other text. A model that cites a description like
+ * "conduit pipe 25mm 3 metre" for a quantity of 3 would otherwise pass (c_0072 line 4).
+ */
+/** A short label ending in a colon ("Taxable Value: Rs.9,44,792.00") may lead the number in one span.
+ * Free text without a colon before the number (the c_0072 description) still does not ground it. */
+const LABEL_PREFIX = /^\s*[A-Za-z][A-Za-z .&/()'-]{0,40}:\s*/;
+const NUMBER_SPAN = {
+  amount: /^\s*(?:₹|Rs\.?|INR)?\s*\d[\d,]*(?:\.\d+)?\s*(?:\/-|INR|only)?\s*$/i,
+  quantity: /^\s*\d[\d,]*(?:\.\d+)?\s*(?:[A-Za-z][A-Za-z.]{0,9})?\s*$/,
+  rate: /^\s*(?:@\s*)?\d+(?:\.\d+)?\s*%?\s*$/,
+} as const;
+
+function numberSpanMatches(
+  kind: 'amount' | 'quantity' | 'rate',
+  value: string,
+  rawSpanText: string,
+): boolean {
+  const spanText = rawSpanText.replace(LABEL_PREFIX, '');
+  if (!NUMBER_SPAN[kind].test(spanText)) return false;
   switch (kind) {
     case 'amount': {
       const want = normaliseAmount(value);
-      if (!want.ok) return false;
-      return (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).some((t) => {
-        const r = normaliseAmount(t);
-        return r.ok && r.value === want.value;
-      });
+      const got = normaliseAmount(spanText.replace(/\/-|only|INR$/gi, ''));
+      return want.ok && got.ok && got.value === want.value;
     }
     case 'quantity': {
       const want = normaliseQuantity(value);
-      if (!want.ok) return false;
-      // Each number, with and without the unit printed after it.
-      const tokens = [
-        ...(text.match(/\d[\d,]*(?:\.\d+)?(?:\s*[A-Za-z]+)?/g) ?? []),
-        ...(text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []),
-      ];
-      return tokens.some((t) => {
-        const r = normaliseQuantity(t);
-        return r.ok && r.value.milli === want.value.milli;
-      });
-    }
-    case 'date': {
-      const want = normaliseDate(value);
-      if (!want.ok) return false;
-      return DATE_TOKENS.flatMap((re) => text.match(re) ?? []).some((t) => {
-        const r = normaliseDate(t);
-        return r.ok && r.value === want.value;
-      });
+      const got = normaliseQuantity(spanText);
+      return want.ok && got.ok && got.value.milli === want.value.milli;
     }
     case 'rate': {
       const want = normaliseRate(value);
-      if (!want.ok) return false;
-      const tokens = [
-        ...(text.match(/\d+(?:\.\d+)?\s*%/g) ?? []),
-        ...(text.match(/@\s*\d+(?:\.\d+)?/g) ?? []),
-        ...(/^\s*\d+(?:\.\d+)?\s*$/.test(text) ? [text] : []),
-      ];
-      return tokens.some((t) => {
-        const r = normaliseRate(t);
-        return r.ok && r.value === want.value;
-      });
+      const got = normaliseRate(spanText.replace(/^\s*@/, ''));
+      return want.ok && got.ok && got.value === want.value;
     }
   }
+}
+
+function matches(
+  kind: Exclude<FieldKind, 'text'>,
+  value: string,
+  texts: string[],
+  text: string,
+): boolean {
+  if (kind === 'date') {
+    const want = normaliseDate(value);
+    if (!want.ok) return false;
+    return DATE_TOKENS.flatMap((re) => text.match(re) ?? []).some((t) => {
+      const r = normaliseDate(t);
+      return r.ok && r.value === want.value;
+    });
+  }
+  return texts.some((t) => numberSpanMatches(kind, value, t));
 }
 
 function textMatches(value: string, text: string): boolean {
@@ -182,7 +192,9 @@ export function ground({ kind, value, spanIds, doc }: GroundInput): GroundResult
   if (spanIds.some((id) => !known.has(id))) return { ok: false, reason: 'UNKNOWN_SPAN' };
   if (spanIds.length === 0) return { ok: false, reason: 'VALUE_NOT_IN_SPANS' };
   const text = spanText(doc, spanIds);
-  const found = kind === 'text' ? textMatches(value, text) : matches(kind, value, text);
+  const want = new Set(spanIds);
+  const texts = doc.spans.filter((sp) => want.has(sp.id)).map((sp) => sp.text);
+  const found = kind === 'text' ? textMatches(value, text) : matches(kind, value, texts, text);
   return found
     ? { ok: true, citation: citationOf(doc, spanIds) }
     : { ok: false, reason: 'VALUE_NOT_IN_SPANS' };

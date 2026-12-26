@@ -226,3 +226,19 @@ Copy this block to the top of the list below.
 - what the code did: `extract.invoice@v2` did not say what to do with "led torch [trc-led]". On tally invoices the model put the whole text in `line.description`, so 22 descriptions scored wrong (all 22 wrong values in the slice).
 - how it was caught: the user's slice, per-field failures grouped by layout. The oracle could not show it because it answers from the labels.
 - test added: `prompts.test.ts` pins `extract.invoice@v3` and its bracket rule (v2 untouched). The real check is the tally run recorded in the T-17 report.
+
+### 2026-12-26 · T-17b · numeric grounding accepted a number inside other text
+
+- status: draft
+- ticket: T-17b
+- what the code did: `ground()` accepted an amount, quantity or rate if the normalised value appeared as a token anywhere in the cited spans' text. For c_0072 line 4 the model returned quantity 3 (expected 1 metre = 1000) citing the description span "conduit pipe 25mm 3 metre", and it grounded because "3" is in that text.
+- how it was caught: the user's reading of the full dev eval, not by any test; the oracle cites exact spans, so it could never show it.
+- tests added: `ground.test.ts` (c_0072 rows, labelled-span rows, a "Label: value" span still grounds). Fixing it also exposed 5 existing fixtures that cited label-merged spans, and the tally layout, which prints "Taxable Value: Rs.9,44,792.00" in one span; a short `Label:` prefix is therefore allowed.
+
+### 2026-12-26 · T-16b · committed with a failing check, because I judged it by grep
+
+- status: draft
+- ticket: T-16b
+- what the code did: not code; commit `0780bca` went in while `pnpm check` failed on lint. I had grepped the output for the test summary, saw it passing and committed.
+- how it was caught: the next `pnpm check` run (fixed by `d323117`).
+- guard added: the rule "gate commits on exit codes" in CLAUDE.md (`pnpm check && git commit`). No test applies.
