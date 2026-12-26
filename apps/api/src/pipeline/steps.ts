@@ -3,6 +3,7 @@ import type { ParsedDocument } from '@concord/core';
 import { addDays, type ExceptionView, pacificDate, route, unverifiedFields } from '@concord/core';
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
+import { inChunks } from '../db/client';
 import { documents, exceptions, grns, invoices, purchaseOrders } from '../db/schema';
 import { extractInvoice } from '../extract/extract-invoice';
 import { callLlm } from '../llm';
@@ -127,7 +128,9 @@ export async function extractStep(
   const ex = await extractInvoice(deps.llm, spans, {
     contentId: `sha256:${doc.sha256?.slice(0, 16) ?? docId}`,
     stepKey: `extract:${docId}`,
-    policy: deps.policy,
+    // Every master vendor has a bank account, so the payee fields are critical (T-17b); a vendor
+    // that is not in the master is blocked by VENDOR_MISMATCH whatever they say.
+    policy: { ...deps.policy, vendorHasBank: true },
     batchId: doc.batchId,
     invoiceId: invId,
   });
@@ -187,15 +190,10 @@ export async function sweepHolds(
   const holdDays = deps.routePolicy.receiptHoldDays.value;
   const expired = rows.filter((r) => asOf > addDays(pacificDate(r.createdAt), holdDays));
   if (expired.length === 0) return { rerouted: [] };
-  const excs = await deps.db
-    .select()
-    .from(exceptions)
-    .where(
-      inArray(
-        exceptions.invoiceId,
-        expired.map((r) => r.id),
-      ),
-    );
+  const excs = await inChunks(
+    expired.map((r) => r.id),
+    (slice) => deps.db.select().from(exceptions).where(inArray(exceptions.invoiceId, slice)),
+  );
   const rerouted: string[] = [];
   for (const inv of expired) {
     const views: ExceptionView[] = excs

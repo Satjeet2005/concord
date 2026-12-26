@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { type ConcordEvent, ModelsConfig } from '@concord/contracts';
 import { type ParsedDocument, pacificDate, type RoutePolicy } from '@concord/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import models from '../config/models.default.json';
 import policy from '../config/policy/ap_policy.json';
 import { makeDb } from '../src/db/client';
 import type { InvoiceLabel } from '../src/extract/accuracy';
@@ -20,6 +19,7 @@ import { D1BlobStore } from '../src/storage';
 import labels from './fixtures/parse/labels.json';
 import { openDb } from './helpers/d1';
 import { fakePdf } from './helpers/env';
+import { noPacing } from './helpers/models';
 import { FakeSteps } from './helpers/steps';
 
 type Opened = Awaited<ReturnType<typeof openDb>>;
@@ -37,7 +37,9 @@ const NOW = Date.UTC(2026, 11, 20, 6, 0, 0);
 
 const clear = async () => {
   for (const table of [
+    'line_matches',
     'exceptions',
+    'decisions',
     'invoice_failures',
     'field_extractions',
     'invoice_lines',
@@ -109,7 +111,7 @@ async function makeDeps(opts: { reports?: ConcordEvent[]; extractorFails?: boole
     blobs: new D1BlobStore(t.d1),
     extractor: ex,
     llm: {
-      models: ModelsConfig.parse(models),
+      models: noPacing(),
       prices: null,
       resolve: () => ({ model }),
       sink,
@@ -136,12 +138,15 @@ const counts = async () => ({
   lines: await count('invoice_lines'),
   fields: await count('field_extractions'),
   failures: await count('invoice_failures'),
+  exceptions: await count('exceptions'),
+  matches: await count('line_matches'),
   calls: await count('llm_calls'),
 });
 
 describe('classifyHeuristic', () => {
   it.each([
     ['TAX INVOICE\nInvoice No: INV/1', 'invoice'],
+    ['TAX INVOICE\nPO No: PO/26-27/0001\nPurchase order ref, GRN ref', 'invoice'],
     ['PURCHASE ORDER PO/26-27/0001', 'po'],
     ['GOODS RECEIPT NOTE GRN/26-27/0001', 'grn'],
     ['GRN number 7', 'grn'],
@@ -163,7 +168,13 @@ describe('reconcileBatch', () => {
     expect(await count('invoices')).toBe(5);
     expect((await counts()).lines).toBeGreaterThan(5);
     const statuses = await t.d1.prepare('SELECT DISTINCT status FROM invoices').all();
-    expect(statuses.results).toEqual([{ status: 'extracted' }]);
+    // no vendor or PO master is loaded here, so each invoice is blocked and routed to a person
+    expect(statuses.results).toEqual([{ status: 'exception' }]);
+    const codes = await t.d1
+      .prepare('SELECT DISTINCT code FROM exceptions ORDER BY code')
+      .all<{ code: string }>();
+    expect(codes.results.map((c) => c.code)).toContain('VENDOR_MISMATCH');
+    expect(codes.results.map((c) => c.code)).toContain('NO_PO');
     const batch = await t.d1.prepare('SELECT status FROM batches').first();
     expect(batch).toEqual({ status: 'done' });
     // every document reported parse, classify and extract, each running then done
@@ -241,7 +252,7 @@ describe('reconcileBatch', () => {
     expect(
       (
         await t.d1
-          .prepare("SELECT count(*) AS n FROM invoices WHERE status = 'extracted'")
+          .prepare("SELECT count(*) AS n FROM invoices WHERE status = 'exception'")
           .first<{ n: number }>()
       )?.n,
     ).toBe(4);

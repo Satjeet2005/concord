@@ -1,0 +1,432 @@
+import {
+  amountAtRisk,
+  type EvalInvoice,
+  type EvalLine,
+  type EvalPolicy,
+  type ExceptionView,
+  evaluateSequence,
+  isCritical,
+  mulDivRoundHalfUp,
+  type PoInput,
+  pacificDate,
+  type RuleException,
+  route,
+} from '@concord/core';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { type Db, inChunks } from '../db/client';
+import { detId, exceptionId, lineMatchId } from '../db/ids';
+import {
+  decisions,
+  exceptions,
+  fieldExtractions,
+  grnLines,
+  grns,
+  invoiceLines,
+  invoices,
+  lineMatches,
+  poLines,
+  purchaseOrders,
+  vendors,
+} from '../db/schema';
+import { evalPolicy } from './policy';
+import type { PipelineDeps } from './types';
+
+/** Statuses an invoice may be re-routed from. Approved, rejected and failed invoices are never touched. */
+const ROUTABLE = ['extracted', 'validated', 'matched', 'ready', 'exception', 'on_hold'] as const;
+const COUNTED = [...ROUTABLE, 'approved', 'rejected'] as const;
+
+const compact = (s: string | null | undefined): string =>
+  (s ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+
+export interface MatchGroup {
+  /** `po:{poId}` or `vendor:{gstin}`: invoices evaluated together, in (date, id) order. */
+  key: string;
+}
+
+/**
+ * `plan-match`: resolves each extracted invoice's vendor (by supplier GSTIN) and PO (by the printed
+ * number, ignoring case and punctuation), writes `vendor_id` and `po_id`, and returns the groups.
+ * Invoices on one PO are matched together because they share running totals; invoices with no PO
+ * group by supplier GSTIN so duplicates are still found.
+ */
+export async function planMatch(
+  deps: Pick<PipelineDeps, 'db'>,
+  batchId: string,
+): Promise<string[]> {
+  const { db } = deps;
+  const rows = await db
+    .select()
+    .from(invoices)
+    .where(and(eq(invoices.batchId, batchId), inArray(invoices.status, [...ROUTABLE])));
+  if (rows.length === 0) return [];
+  const pos = await db.select().from(purchaseOrders);
+  const byPo = new Map(pos.map((p) => [compact(p.poNumber), p]));
+  const vs = await db.select().from(vendors);
+  const byGstin = new Map(vs.map((v) => [v.gstin ?? '', v]));
+  const poFields = await inChunks(
+    rows.map((r) => r.id),
+    (slice) =>
+      db
+        .select()
+        .from(fieldExtractions)
+        .where(
+          and(
+            inArray(fieldExtractions.invoiceId, slice),
+            eq(fieldExtractions.field, 'poNumber'),
+            eq(fieldExtractions.lineNo, 0),
+          ),
+        ),
+  );
+  const poText = new Map(poFields.map((f) => [f.invoiceId ?? '', f.valueRaw ?? f.valueNorm]));
+  const keys = new Set<string>();
+  for (const r of rows) {
+    const po = byPo.get(compact(poText.get(r.id)));
+    const vendor = byGstin.get(r.supplierGstin ?? '');
+    await db
+      .update(invoices)
+      .set({ vendorId: vendor?.id ?? null, poId: po?.id ?? null })
+      .where(eq(invoices.id, r.id));
+    keys.add(po ? `po:${po.id}` : `vendor:${r.supplierGstin ?? 'none'}`);
+  }
+  return [...keys].sort();
+}
+
+async function loadPo(
+  db: Db,
+  poId: string,
+): Promise<{ po: PoInput; ids: Map<number, string> } | null> {
+  const [p] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, poId));
+  if (!p) return null;
+  const [vendor] = p.vendorId
+    ? await db.select().from(vendors).where(eq(vendors.id, p.vendorId))
+    : [];
+  const lines = await db.select().from(poLines).where(eq(poLines.poId, poId));
+  const ids = new Map(lines.map((l) => [l.lineNo ?? 0, l.id]));
+  const lineById = new Map(lines.map((l) => [l.id, l.lineNo ?? 0]));
+  const receipts = await db
+    .select({
+      line: grnLines.poLineId,
+      got: grnLines.qtyReceivedMilli,
+      bad: grnLines.qtyRejectedMilli,
+    })
+    .from(grnLines)
+    .innerJoin(grns, eq(grns.id, grnLines.grnId))
+    .where(eq(grns.poId, poId));
+  const accepted: Record<number, number> = {};
+  for (const r of receipts) {
+    const n = lineById.get(r.line ?? '');
+    if (n !== undefined) accepted[n] = (accepted[n] ?? 0) + (r.got ?? 0) - (r.bad ?? 0);
+  }
+  return {
+    ids,
+    po: {
+      poNumber: p.poNumber ?? '',
+      vendorGstin: vendor?.gstin ?? '',
+      acceptedByLine: accepted,
+      lines: lines
+        .map((l) => ({
+          lineNo: l.lineNo ?? 0,
+          sku: l.sku,
+          hsn: l.hsn,
+          description: l.description ?? '',
+          uom: l.uom ?? '',
+          packSizeMilli: l.packSizeMilli,
+          qtyMilli: l.qtyMilli ?? 0,
+          unitPricePaise: l.unitPricePaise ?? 0,
+          gstRateBp: l.gstRateBp ?? 0,
+        }))
+        .sort((a, b) => a.lineNo - b.lineNo),
+    },
+  };
+}
+
+type InvRow = typeof invoices.$inferSelect;
+type LineRow = typeof invoiceLines.$inferSelect;
+type FieldRow = typeof fieldExtractions.$inferSelect;
+
+/** An invoice's stored rows as the evaluator's input. The T-19 normalised-invoice builder. */
+export function toEvalInvoice(inv: InvRow, lines: LineRow[], fields: FieldRow[]): EvalInvoice {
+  const igst = inv.igstPaise ?? 0;
+  const gstField = fields.filter((f) => f.field === 'gstRate' && (f.lineNo ?? 0) > 0);
+  // A rate that came from the tax total (decision 0026) has no printed text, so the rate rules use the invoice-level path.
+  const ratesPrinted = gstField.some((f) => f.valueRaw !== null);
+  const unverified = fields
+    .filter(
+      (f) =>
+        f.grounded === 0 &&
+        (f.lineNo ?? 0) > 0 &&
+        (f.field === 'quantity' || f.field === 'unitPrice'),
+    )
+    .map((f) => ({
+      lineNo: f.lineNo ?? 0,
+      field: f.field === 'quantity' ? ('qty' as const) : ('price' as const),
+    }));
+  const evalLines: EvalLine[] = [...lines]
+    .sort((a, b) => (a.lineNo ?? 0) - (b.lineNo ?? 0))
+    .map((l) => {
+      const taxable = l.taxablePaise ?? 0;
+      const rate = l.gstRateBp ?? 0;
+      // The printed line tax when the row had one figure; else computed, which leaves the line-level check blind.
+      const tax = l.taxPaise ?? mulDivRoundHalfUp(taxable, rate, 10_000);
+      const half = Math.floor(tax / 2);
+      return {
+        lineNo: l.lineNo ?? 0,
+        qtyMilli: l.qtyMilli ?? 0,
+        unitPricePaise: l.unitPricePaise ?? 0,
+        taxablePaise: taxable,
+        gstRateBp: rate,
+        taxPaise: tax,
+        cgstPaise: igst > 0 ? 0 : half,
+        sgstPaise: igst > 0 ? 0 : tax - half,
+        igstPaise: igst > 0 ? tax : 0,
+        sku: l.sku,
+        hsn: l.hsn,
+        description: l.description ?? '',
+        uom: l.uom,
+      };
+    });
+  const poText = fields.find((f) => f.field === 'poNumber' && f.lineNo === 0);
+  return {
+    id: inv.id,
+    invoiceNumber: inv.invoiceNumberNorm ?? '',
+    poNumber: poText?.valueRaw ?? null,
+    bankHash: inv.bankAccountHash,
+    ratesPrinted,
+    rejected: inv.status === 'rejected',
+    unverified,
+    invoice: {
+      invoiceDate: inv.invoiceDate ?? '',
+      supplierGstin: inv.supplierGstin ?? '',
+      buyerGstin: inv.buyerGstin,
+      placeOfSupply: inv.placeOfSupply ?? '',
+      taxablePaise: inv.taxablePaise ?? 0,
+      cgstPaise: inv.cgstPaise ?? 0,
+      sgstPaise: inv.sgstPaise ?? 0,
+      igstPaise: igst,
+      totalPaise: inv.totalPaise ?? 0,
+      lines: evalLines,
+    },
+  };
+}
+
+/** FIELD_UNVERIFIED: one per line that has an unverified quantity or price, one per other unverified critical field. */
+export function unverifiedExceptions(fields: FieldRow[]): RuleException[] {
+  const bad = fields.filter((f) => f.grounded === 0);
+  const byLine = new Map<number, string[]>();
+  const out: RuleException[] = [];
+  for (const f of bad) {
+    const line = f.lineNo ?? 0;
+    const name = f.field ?? '';
+    if (name.startsWith('hsn.')) continue;
+    if (line === 0) {
+      out.push({
+        code: 'FIELD_UNVERIFIED',
+        subject: `field:${name}`,
+        severity: 'review',
+        facts: { field: name },
+        amountAtRiskPaise: 0,
+      });
+    } else if (isCritical('line', name)) {
+      byLine.set(line, [...(byLine.get(line) ?? []), name]);
+    }
+  }
+  for (const [line, names] of [...byLine].sort((a, b) => a[0] - b[0])) {
+    out.push({
+      code: 'FIELD_UNVERIFIED',
+      subject: `line:${line}`,
+      severity: 'review',
+      facts: { fields: names.sort().join(',') },
+      amountAtRiskPaise: 0,
+    });
+  }
+  return out;
+}
+
+/**
+ * `match:{key}`: evaluates every counted invoice of the group, from all batches, in (date, id)
+ * order, so the running totals and duplicate checks are the same whichever batch an invoice came
+ * from; then writes exceptions, line matches and the routed status for the invoices that may still
+ * change. Every write is an upsert on a deterministic id, and a second run changes nothing.
+ */
+export async function matchGroup(
+  deps: Pick<PipelineDeps, 'db' | 'routePolicy' | 'report' | 'now'>,
+  key: string,
+  asOf: string,
+): Promise<{ invoices: number; exceptions: number; docIds: string[] }> {
+  const { db } = deps;
+  const [kind, ...rest] = key.split(':');
+  const id = rest.join(':');
+  const where =
+    kind === 'po'
+      ? eq(invoices.poId, id)
+      : and(
+          isNull(invoices.poId),
+          id === 'none' ? isNull(invoices.supplierGstin) : eq(invoices.supplierGstin, id),
+        );
+  const rows = await db
+    .select()
+    .from(invoices)
+    .where(and(where, inArray(invoices.status, [...COUNTED])));
+  if (rows.length === 0) return { invoices: 0, exceptions: 0, docIds: [] };
+  const ids = rows.map((r) => r.id);
+  const lineRows = await inChunks(ids, (slice) =>
+    db.select().from(invoiceLines).where(inArray(invoiceLines.invoiceId, slice)),
+  );
+  const fieldRows = await inChunks(ids, (slice) =>
+    db.select().from(fieldExtractions).where(inArray(fieldExtractions.invoiceId, slice)),
+  );
+  const vs = await db.select().from(vendors);
+  const vendorsByGstin = Object.fromEntries(
+    vs.map((v) => [v.gstin ?? '', { bankHash: v.bankAccountHash ?? '' }]),
+  );
+  const loaded = kind === 'po' ? await loadPo(db, id) : null;
+
+  const evalInvoices = rows.map((r) =>
+    toEvalInvoice(
+      r,
+      lineRows.filter((l) => l.invoiceId === r.id),
+      fieldRows.filter((f) => f.invoiceId === r.id),
+    ),
+  );
+  const results = evaluateSequence(
+    { po: loaded?.po ?? null, vendors: vendorsByGstin, policy: evalPolicy as EvalPolicy },
+    evalInvoices,
+  );
+
+  let written = 0;
+  const docIds: string[] = [];
+  for (const r of rows) {
+    if (!(ROUTABLE as readonly string[]).includes(r.status)) continue;
+    const res = results.get(r.id);
+    if (!res) continue;
+    const fields = fieldRows.filter((f) => f.invoiceId === r.id);
+    const excs: RuleException[] = [...res.exceptions, ...unverifiedExceptions(fields)];
+    const existing = await db.select().from(exceptions).where(eq(exceptions.invoiceId, r.id));
+    const keep = await Promise.all(excs.map((e) => exceptionId(r.id, e.code, e.subject)));
+    const stale = existing
+      .filter((e) => (e.status ?? 'open') === 'open' && !keep.includes(e.id))
+      .map((e) => e.id);
+    const status = new Map(existing.map((e) => [e.id, e.status ?? 'open']));
+
+    const views: ExceptionView[] = excs.map((e, i) => ({
+      code: e.code,
+      severity: e.severity,
+      status: (status.get(keep[i] ?? '') as 'open' | 'resolved' | 'waived' | undefined) ?? 'open',
+      amountAtRiskPaise: e.amountAtRiskPaise,
+    }));
+    const receivedOn = pacificDate(r.createdAt);
+    const routed = route(
+      { totalPaise: r.totalPaise ?? 0, failedReason: null, receivedOn },
+      views,
+      deps.routePolicy,
+      asOf,
+    );
+    const risk = amountAtRisk(r.totalPaise ?? 0, views);
+    const lineIdByNo = new Map(
+      lineRows.filter((l) => l.invoiceId === r.id).map((l) => [l.lineNo ?? 0, l.id]),
+    );
+    const matchRows = res.matches.flatMap((m) => {
+      const lid = lineIdByNo.get(m.invoiceLineNo);
+      if (!lid) return [];
+      const variance = res.exceptions.some(
+        (e) => e.code === 'PRICE_VARIANCE' && e.subject === `line:${m.invoiceLineNo}`,
+      );
+      return [
+        {
+          lid,
+          poLineId: m.poLineNo === null ? null : (loaded?.ids.get(m.poLineNo) ?? null),
+          score: m.scorePpm / 1_000_000,
+          parts: JSON.stringify(m.parts),
+          status: m.status === 'unmatched' ? 'unmatched' : variance ? 'variance' : 'matched',
+        },
+      ];
+    });
+
+    // Ids first: awaiting a drizzle query builder would run it, so builders are built synchronously.
+    const matchIds = await Promise.all(matchRows.map((m) => lineMatchId(m.lid)));
+    const stmts = [
+      ...(stale.length > 0 ? [db.delete(exceptions).where(inArray(exceptions.id, stale))] : []),
+      ...excs.map((e, i) =>
+        db
+          .insert(exceptions)
+          .values({
+            id: keep[i] as string,
+            invoiceId: r.id,
+            code: e.code,
+            severity: e.severity,
+            amountAtRiskPaise: e.amountAtRiskPaise,
+            facts: JSON.stringify(e.facts),
+            status: 'open',
+            subject: e.subject,
+            createdAt: deps.now(),
+          })
+          .onConflictDoUpdate({
+            target: exceptions.id,
+            set: {
+              severity: e.severity,
+              amountAtRiskPaise: e.amountAtRiskPaise,
+              facts: JSON.stringify(e.facts),
+            },
+          }),
+      ),
+      ...matchRows.map((m, i) =>
+        db
+          .insert(lineMatches)
+          .values({
+            id: matchIds[i] as string,
+            invoiceLineId: m.lid,
+            poLineId: m.poLineId,
+            score: m.score,
+            scoreParts: m.parts,
+            status: m.status,
+          })
+          .onConflictDoUpdate({
+            target: lineMatches.id,
+            set: {
+              poLineId: sql`excluded.po_line_id`,
+              score: sql`excluded.score`,
+              scoreParts: sql`excluded.score_parts`,
+              status: sql`excluded.status`,
+            },
+          }),
+      ),
+      db
+        .update(invoices)
+        .set({
+          status: routed.status,
+          requiredRole: routed.requiredRole,
+          amountAtRiskPaise: risk,
+          updatedAt: deps.now(),
+        })
+        .where(eq(invoices.id, r.id)),
+      ...(routed.status === 'approved'
+        ? [
+            db
+              .insert(decisions)
+              .values({
+                id: await detId('dec', r.id, 'auto'),
+                invoiceId: r.id,
+                actorId: 'system:policy',
+                action: 'approve',
+                reason: 'Auto-approved by policy: clean invoice under the auto-approve limit.',
+                reviewMs: 0,
+                createdAt: deps.now(),
+              })
+              .onConflictDoNothing(),
+          ]
+        : []),
+    ];
+    await db.batch(stmts as unknown as Parameters<typeof db.batch>[0]);
+    written += excs.length;
+    if (r.docId) docIds.push(r.docId);
+    await deps.report({
+      v: 1,
+      type: 'invoice.status',
+      invoiceId: r.id,
+      status: routed.status,
+      amountAtRiskPaise: risk,
+      exceptionCodes: [...new Set(excs.map((e) => e.code))],
+    });
+  }
+  return { invoices: rows.length, exceptions: written, docIds };
+}
