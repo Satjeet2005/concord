@@ -1,11 +1,24 @@
 /**
- * Types the PRD's API contract defines that packages/contracts does not export yet (they land with
- * T-22 to T-24). They mirror the PRD text exactly. When the contract freezes, replace each with an
- * import from @concord/contracts; nothing else in the web app should need to change.
+ * Contract types come from @concord/contracts. The few the PRD defines in text but the package does
+ * not export yet (the invoice-detail exception shape) are mirrored here word for word; swap each for
+ * an import when it lands. Nothing here is invented: facts keys come from packages/core's rules.
  */
 import type { InvoiceStatus, Role } from '@concord/contracts';
 
-export type { Batch, InvoiceListItem, InvoiceStatus, Role } from '@concord/contracts';
+export type {
+  Batch,
+  BatchCounts,
+  BatchState,
+  CitedValue,
+  ConcordEvent,
+  DocKind,
+  HeaderField,
+  InvoiceListItem,
+  InvoiceStatus,
+  LineField,
+  Role,
+  StepName,
+} from '@concord/contracts';
 
 export const EXCEPTION_CODES = [
   'FIELD_UNVERIFIED',
@@ -26,65 +39,31 @@ export const EXCEPTION_CODES = [
 ] as const;
 export type ExceptionCode = (typeof EXCEPTION_CODES)[number];
 
-/** Step names in `ConcordEvent` (PRD step plan). */
-export type StepName =
-  | 'classify'
-  | 'parse'
-  | 'extract'
-  | 'ground'
-  | 'validate'
-  | 'match'
-  | 'route'
-  | 'explain'
-  | 'finalize';
-export type DocKind = 'invoice' | 'po' | 'grn' | 'other';
+/** PRD, "Exception agent": the five actions an explanation may suggest. */
+export type SuggestedAction = 'approve' | 'hold' | 'reject' | 'request_credit_note' | 'fix_field';
 
-export type BatchState = {
-  batchId: string;
-  status: 'idle' | 'processing' | 'done' | 'failed';
-  docs: Record<
-    string,
-    {
-      kind: DocKind | null;
-      invoiceId?: string;
-      step: StepName;
-      status: 'pending' | 'running' | 'done' | 'failed';
-      error?: string;
-    }
-  >;
-  counts: {
-    docs: number;
-    invoices: number;
-    ready: number;
-    exception: number;
-    on_hold: number;
-    approved: number;
-    failed: number;
-  };
+/** PRD, "Exception agent": what an explanation may cite. */
+export type Citation =
+  | { kind: 'field'; field: string; lineNo?: number }
+  | { kind: 'clause'; clauseId: string }
+  | { kind: 'po_line'; poNumber: string; lineNo: number }
+  | { kind: 'grn'; grnNumber: string }
+  | { kind: 'invoice'; invoiceId: string };
+
+/** PRD, "API contract for the UI": one entry of `InvoiceDetail.exceptions`. */
+export type ExceptionDetail = {
+  id: string;
+  code: ExceptionCode;
+  severity: 'block' | 'review';
+  subject: string;
+  amountAtRiskPaise: number;
+  facts: Record<string, number | string>;
+  explanation: string;
+  suggestedAction: SuggestedAction;
+  citations: Citation[];
+  status: 'open' | 'resolved' | 'waived';
+  verified: boolean;
 };
-
-export type ConcordEvent =
-  | {
-      v: 1;
-      type: 'step';
-      docId: string;
-      invoiceId?: string;
-      step: StepName;
-      status: 'running' | 'done' | 'failed';
-      ms?: number;
-      summary?: string;
-    }
-  | {
-      v: 1;
-      type: 'invoice.status';
-      invoiceId: string;
-      status: InvoiceStatus;
-      amountAtRiskPaise: number;
-      exceptionCodes: ExceptionCode[];
-    }
-  | { v: 1; type: 'agent.delta'; invoiceId: string; text: string }
-  | { v: 1; type: 'agent.tool'; invoiceId: string; tool: string; input: unknown }
-  | { v: 1; type: 'batch.done'; counts: BatchState['counts'] };
 
 export type DecisionAction = 'approve' | 'hold' | 'reject' | 'request_credit_note';
 export type DecisionBody = {

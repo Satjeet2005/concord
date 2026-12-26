@@ -1,0 +1,125 @@
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useStoredBatchId } from '../lib/batch';
+import { useSession } from '../lib/session';
+import type { DecisionBody, InvoiceListItem } from '../lib/types';
+import { type Loadable, USE_FIXTURES } from './source';
+
+// The fixture module is only reachable through these branches. In a production build USE_FIXTURES is
+// the constant `false`, so the dynamic imports (and the fixture data) are dropped from the bundle.
+const loadFixtures = (): Promise<typeof import('./fixtures')> =>
+  import.meta.env.DEV
+    ? import('./fixtures')
+    : Promise.reject(new Error('fixtures are not part of a production build'));
+
+/** The batch to show: a fixed fixture batch in dev, the one Drop stored otherwise. */
+export function useCurrentBatchId(): { batchId: string | null; isFixture: boolean } {
+  const stored = useStoredBatchId();
+  if (USE_FIXTURES) return { batchId: 'bat_fixture', isFixture: true };
+  return { batchId: stored, isFixture: false };
+}
+
+type FixtureMod = Awaited<ReturnType<typeof loadFixtures>>;
+
+/** Loads the fixture module and re-renders on every change to its store. */
+function useFixtureStore(): FixtureMod | null {
+  const [mod, setMod] = useState<FixtureMod | null>(null);
+  useEffect(() => {
+    if (!USE_FIXTURES) return;
+    let live = true;
+    loadFixtures().then((m) => live && setMod(m));
+    return () => {
+      live = false;
+    };
+  }, []);
+  useSyncExternalStore(
+    (fn) => (mod ? mod.subscribe(fn) : () => {}),
+    () => (mod ? mod.getVersion() : -1),
+    () => -1,
+  );
+  return mod;
+}
+
+export type InvoiceListResult = Loadable<{
+  items: InvoiceListItem[];
+  nextCursor: string | null;
+}> & { reload: () => void; loadMore: () => void; loadingMore: boolean };
+
+/** `GET /v1/batches/:id/invoices`. isFixture while it reads the dev-split fixtures. */
+export function useInvoiceList(batchId: string | null): InvoiceListResult {
+  const { endpoints } = useSession();
+  const fx = useFixtureStore();
+  const [state, setState] = useState<
+    Loadable<{ items: InvoiceListItem[]; nextCursor: string | null }>
+  >({ status: 'loading', data: null, error: null, isFixture: USE_FIXTURES });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [tick, setTick] = useState(0);
+  const reload = useCallback(() => setTick((t) => t + 1), []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `tick` is the reload trigger; fx.getVersion re-runs on fixture writes
+  useEffect(() => {
+    if (USE_FIXTURES) {
+      if (fx)
+        setState({
+          status: 'ready',
+          data: { items: fx.fixtureItems(), nextCursor: null },
+          error: null,
+          isFixture: true,
+        });
+      return;
+    }
+    if (!batchId) {
+      setState({ status: 'unavailable', data: null, error: null, isFixture: false });
+      return;
+    }
+    let live = true;
+    setState({ status: 'loading', data: null, error: null, isFixture: false });
+    endpoints
+      .listInvoices(batchId, { limit: 100 })
+      .then((r) => live && setState({ status: 'ready', data: r, error: null, isFixture: false }))
+      .catch(
+        (e: Error) => live && setState({ status: 'error', data: null, error: e, isFixture: false }),
+      );
+    return () => {
+      live = false;
+    };
+  }, [batchId, endpoints, tick, fx, fx?.getVersion()]);
+
+  const loadMore = useCallback(() => {
+    if (USE_FIXTURES || !batchId || state.status !== 'ready' || !state.data.nextCursor) return;
+    const { items, nextCursor } = state.data;
+    setLoadingMore(true);
+    endpoints
+      .listInvoices(batchId, { limit: 100, cursor: nextCursor })
+      .then((r) =>
+        setState({
+          status: 'ready',
+          data: { items: [...items, ...r.items], nextCursor: r.nextCursor },
+          error: null,
+          isFixture: false,
+        }),
+      )
+      .catch((e: Error) => setState({ status: 'error', data: null, error: e, isFixture: false }))
+      .finally(() => setLoadingMore(false));
+  }, [batchId, endpoints, state]);
+
+  return useMemo(
+    () => ({ ...state, reload, loadMore, loadingMore }) as InvoiceListResult,
+    [state, reload, loadMore, loadingMore],
+  );
+}
+
+/** `POST /v1/invoices/:id/decision`. isFixture while it writes to the in-memory fixture store. */
+export function useDecision(): {
+  decide: (invoiceId: string, body: DecisionBody) => Promise<{ status: string }>;
+  isFixture: boolean;
+} {
+  const { endpoints, role } = useSession();
+  const decide = useCallback(
+    async (invoiceId: string, body: DecisionBody) => {
+      if (USE_FIXTURES) return (await loadFixtures()).decideFixture(invoiceId, body, role);
+      return endpoints.decide(invoiceId, body);
+    },
+    [endpoints, role],
+  );
+  return { decide, isFixture: USE_FIXTURES };
+}

@@ -10,9 +10,9 @@ describe('/dev/components', () => {
     expect(fixtures.invoices.length).toBeGreaterThan(10);
     expect(screen.getByRole('heading', { level: 1, name: 'Components' })).toBeTruthy();
     // A real vendor from the dev split shows up in the table.
-    expect(screen.getAllByText(fixtures.invoices[0]?.vendorName as string).length).toBeGreaterThan(
-      0,
-    );
+    expect(
+      screen.getAllByText(fixtures.invoices[0]?.item.vendorName as string).length,
+    ).toBeGreaterThan(0);
     expect(await axeViolations()).toEqual([]);
   });
 

@@ -1,0 +1,32 @@
+// .tsx on purpose: keeps the root `vitest run` (which globs *.test.ts) from running a second build.
+import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import fixtures from './fixtures/dev.json';
+
+function walk(dir: string): string[] {
+  return readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? walk(p) : [p];
+  });
+}
+
+describe('production build', () => {
+  it('contains no fixture data and no fixture module', () => {
+    rmSync('build', { recursive: true, force: true });
+    execFileSync('npx', ['react-router', 'build'], {
+      env: { ...process.env, NODE_ENV: 'production', VITE_USE_API: '' },
+      stdio: 'pipe',
+    });
+    const files = walk('build/client').filter((f) => /\.(js|css|html|json)$/.test(f));
+    expect(files.length).toBeGreaterThan(0);
+    const text = files.map((f) => readFileSync(f, 'utf8')).join('\n');
+    expect(text).not.toContain('CONCORD_FIXTURE_DATA');
+    const vendors = [
+      ...new Set(fixtures.invoices.map((i) => i.item.vendorName).filter(Boolean)),
+    ] as string[];
+    expect(vendors.length).toBeGreaterThan(5);
+    for (const v of vendors) expect(text, `vendor "${v}" leaked into the bundle`).not.toContain(v);
+  }, 180_000);
+});

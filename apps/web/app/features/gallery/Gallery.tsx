@@ -29,7 +29,9 @@ import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { StatusPill } from '../../components/ui/StatusPill';
 import { useToast } from '../../components/ui/Toast';
+import type { FixtureDetail } from '../../data/fixtures';
 import { formatDate, formatInr } from '../../lib/money';
+import type { InvoiceListItem } from '../../lib/types';
 
 /** Shape written by scripts/make-fixtures.ts (JSON inference alone types empty arrays as never[]). */
 type Fx = {
@@ -51,7 +53,32 @@ type Fx = {
   lines: unknown[];
   exceptions: { code: string; facts: Record<string, number | string> }[];
 };
-const invoices = fixtures.invoices as unknown as Fx[];
+const all = fixtures.invoices as unknown as { item: InvoiceListItem; detail: FixtureDetail }[];
+const invoices: Fx[] = all.map(({ item, detail }) => {
+  const dup = detail.exceptions.find((e) => e.code === 'DUPLICATE_INVOICE');
+  const orig = dup ? all.find((x) => x.item.id === dup.facts.duplicateOf) : undefined;
+  return {
+    id: item.id,
+    invoiceNumber: item.invoiceNumber ?? '',
+    vendorName: item.vendorName ?? '',
+    vendorGstin: detail.vendor?.gstin ?? '',
+    invoiceDate: item.invoiceDate ?? '',
+    totalPaise: item.totalPaise ?? 0,
+    status: item.status,
+    amountAtRiskPaise: item.amountAtRiskPaise,
+    exceptionCodes: item.exceptionCodes,
+    original: orig
+      ? {
+          invoiceNumber: orig.item.invoiceNumber ?? '',
+          invoiceDate: orig.item.invoiceDate ?? '',
+          totalPaise: orig.item.totalPaise ?? 0,
+          lineCount: orig.detail.lines.length,
+        }
+      : null,
+    lines: detail.lines,
+    exceptions: detail.exceptions.map((e) => ({ code: e.code, facts: e.facts })),
+  };
+});
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -130,7 +157,7 @@ export function Gallery() {
   const dup = invoices.find((i) => i.original);
   const price = invoices.find((i) => i.exceptions.some((e) => e.code === 'PRICE_VARIANCE'));
   const pv = price?.exceptions.find((e) => e.code === 'PRICE_VARIANCE')?.facts as
-    | { poUnitPricePaise: number; invoiceUnitPricePaise: number }
+    | { poPricePaise: number; invoicePricePaise: number }
     | undefined;
   const sample = invoices[0];
   const blocks = invoices.map((i) => waffleKind(i.status));
@@ -217,8 +244,7 @@ export function Gallery() {
             title="Request credit note"
             suggested
           >
-            {formatInr(pv ? pv.invoiceUnitPricePaise - pv.poUnitPricePaise : 0)} per unit over the
-            PO
+            {formatInr(pv ? pv.invoicePricePaise - pv.poPricePaise : 0)} per unit over the PO
           </RadioCard>
           <RadioCard
             name="res"
@@ -358,10 +384,7 @@ export function Gallery() {
       <Section title="Evidence visuals">
         {pv && (
           <Card className="w-96 p-5">
-            <HatchedStepChart
-              poPaise={pv.poUnitPricePaise}
-              invoicePaise={pv.invoiceUnitPricePaise}
-            />
+            <HatchedStepChart poPaise={pv.poPricePaise} invoicePaise={pv.invoicePricePaise} />
           </Card>
         )}
         {dup?.original && (

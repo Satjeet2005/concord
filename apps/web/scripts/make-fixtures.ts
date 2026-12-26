@@ -1,211 +1,225 @@
 /**
- * Builds test/fixtures/dev.json from the generator's dev split (labels and masters). Nothing is typed
- * by hand: vendor names, GSTINs, invoice numbers, totals, prices and quantities all come from the
- * generator. Run it after `uv run datagen --seed 42` (it reads ../concord/datagen/out/dev by default):
+ * Builds test/fixtures/dev.json: the data behind every screen while the API is not wired (isFixture
+ * hooks). Nothing here is typed by hand except placeholder agent text:
+ *   - invoices, vendors, POs and receipts come from the generator's dev split (packages/core's
+ *     evaluate-dev.json, which datagen writes, plus the dev masters for vendor names);
+ *   - exceptions, facts, severities, amounts at risk, statuses and required roles come from running
+ *     the real `evaluateSequence` and `route` from packages/core over them with the real policy file.
+ * Placeholder: `explanation`, `suggestedAction` and `citations` are written by the exception agent
+ * (T-21) in the real API; here a one-line template per code stands in, and is marked as such.
  *
  *   node --import tsx scripts/make-fixtures.ts [path-to-datagen-out/dev]
- *
- * Status and amount at risk are derived here only to give the gallery realistic rows; the real values
- * come from packages/core through the API.
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  amountAtRisk,
+  type EvalInvoice,
+  type EvalPolicy,
+  evaluateSequence,
+  normaliseInvoiceNumber,
+  type PoInput,
+  route,
+} from '@concord/core';
 
 const root =
   process.argv[2] ?? new URL('../../../../concord/datagen/out/dev', import.meta.url).pathname;
-const read = <T>(p: string): T => JSON.parse(readFileSync(join(root, p), 'utf8')) as T;
+const repo = new URL('../../../', import.meta.url).pathname;
+const policy = JSON.parse(
+  readFileSync(join(repo, 'apps/api/config/policy/ap_policy.json'), 'utf8'),
+);
+const evalFx = JSON.parse(
+  readFileSync(join(repo, 'packages/core/test/fixtures/evaluate-dev.json'), 'utf8'),
+) as {
+  vendors: Record<string, { bankHash: string }>;
+  cases: { caseId: string; injections: string[]; po: PoInput; invoices: Row[] }[];
+};
+const masters = JSON.parse(readFileSync(join(root, 'masters/vendors.json'), 'utf8')) as {
+  gstin: string;
+  name: string;
+}[];
+const vendorName = new Map(masters.map((v) => [v.gstin, v.name]));
 
-type Vendor = { id: string; name: string; gstin: string };
-type PoLine = {
-  line_no: number;
-  sku: string;
-  description: string;
-  unit_price_paise: number;
-  qty_milli: number;
-  uom: string;
+type Row = {
   id: string;
-};
-type Po = { id: string; po_number: string; lines: PoLine[] };
-type Grn = {
-  lines: { po_line_id: string; qty_received_milli: number; qty_rejected_milli: number }[];
-  case_id: string;
-};
-type Line = {
-  lineNo: number;
-  sku: string;
-  description: string;
-  qtyMilli: number;
-  unitPricePaise: number;
-  taxablePaise: number;
-  gstRateBp: number;
-  taxPaise: number;
-};
-type Label = {
-  caseId: string;
-  poNumber: string;
-  vendorId: string;
-  invoices: {
-    fields: Record<string, string | number | null>;
-    lines: Line[];
-    expectedExceptions: { code: string; subject: string }[];
-  }[];
+  invoiceNumberRaw: string;
+  poNumber: string | null;
+  hasPo: boolean;
+  bankHash: string | null;
+  ratesPrinted: boolean;
+  invoice: EvalInvoice['invoice'];
 };
 
-const vendors = new Map(read<Vendor[]>('masters/vendors.json').map((v) => [v.id, v]));
-const pos = new Map(read<Po[]>('masters/purchase_orders.json').map((p) => [p.po_number, p]));
-const grns = read<Grn[]>('masters/grns.json');
-const labels = readdirSync(join(root, 'labels'))
-  .filter((f) => f.endsWith('.json'))
-  .sort()
-  .map((f) => read<Label>(`labels/${f}`));
+const evalPolicy: EvalPolicy = {
+  priceTolerancePct: policy.priceTolerancePct.value,
+  qtyOverReceivedMilli: policy.qtyOverReceivedMilli.value,
+  taxRoundingPaise: policy.taxRoundingPaise.value,
+  duplicateWindowDays: policy.duplicateWindowDays.value,
+};
+const routePolicy = {
+  approvalMatrix: policy.approvalMatrix,
+  bankChangeMinRole: policy.bankChangeMinRole,
+  autoApproveBelowPaise: policy.autoApproveBelowPaise,
+  receiptHoldDays: policy.receiptHoldDays,
+} as Parameters<typeof route>[2];
 
-const num = (v: unknown) => (typeof v === 'number' ? v : 0);
+const SOURCE: Record<string, string> = {
+  PRICE_VARIANCE: policy.priceTolerancePct.source,
+  QTY_OVER_RECEIVED: policy.qtyOverReceivedMilli.source,
+  TAX_MATH_ERROR: policy.taxRoundingPaise.source,
+  DUPLICATE_INVOICE: policy.duplicateWindowDays.source,
+  NO_RECEIPT: policy.receiptHoldDays.source,
+  BANK_CHANGED: policy.bankChangeMinRole.source,
+};
+const ACTION: Record<string, string> = {
+  DUPLICATE_INVOICE: 'reject',
+  PRICE_VARIANCE: 'request_credit_note',
+  NO_RECEIPT: 'hold',
+  GSTIN_INVALID: 'fix_field',
+  BANK_CHANGED: 'hold',
+};
+const f = (e: { facts: Record<string, number | string> }, k: string) => String(e.facts[k] ?? '');
 
-const out: {
-  vendors: Vendor[];
-  invoices: unknown[];
-  exceptions: Record<string, unknown[]>;
-} = { vendors: [], invoices: [], exceptions: {} };
-const usedVendors = new Set<string>();
-const seenCodes = new Set<string>();
-let clean = 0;
-let n = 0;
-
-for (const l of labels) {
-  l.invoices.forEach((inv, idx) => {
-    const codes = [...new Set(inv.expectedExceptions.map((e) => e.code))];
-    const fresh = codes.filter((c) => !seenCodes.has(c));
-    const wantClean = codes.length === 0 && clean < 8;
-    if (fresh.length === 0 && !wantClean) return;
-    for (const c of fresh) seenCodes.add(c);
-    if (codes.length === 0) clean++;
-    const vendor = vendors.get(l.vendorId);
-    if (!vendor) return;
-    usedVendors.add(vendor.id);
-    const po = pos.get(l.poNumber);
-    const id = `inv_${l.caseId}_${idx + 1}`;
-    const gst =
-      num(inv.fields.cgst_paise) + num(inv.fields.sgst_paise) + num(inv.fields.igst_paise);
-    const total = num(inv.fields.total_paise);
-
-    const facts: unknown[] = [];
-    for (const e of inv.expectedExceptions) {
-      const lineNo = Number(e.subject.split(':')[1] ?? 0);
-      const line = inv.lines.find((x) => x.lineNo === lineNo);
-      const poLine = po?.lines.find((x) => x.line_no === (line ? line.lineNo : -1));
-      const received = grns
-        .filter((g) => g.case_id === l.caseId)
-        .flatMap((g) => g.lines)
-        .filter((g) => g.po_line_id === poLine?.id)
-        .reduce((s, g) => s + g.qty_received_milli - g.qty_rejected_milli, 0);
-      let f: Record<string, number | string> = {};
-      let risk = 0;
-      if (e.code === 'PRICE_VARIANCE' && line && poLine) {
-        f = {
-          poUnitPricePaise: poLine.unit_price_paise,
-          invoiceUnitPricePaise: line.unitPricePaise,
-          qtyMilli: line.qtyMilli,
-          sku: line.sku,
-        };
-        risk = Math.round(((line.unitPricePaise - poLine.unit_price_paise) * line.qtyMilli) / 1000);
-      } else if (
-        (e.code === 'QTY_OVER_RECEIVED' || e.code === 'QTY_OVER_ORDERED') &&
-        line &&
-        poLine
-      ) {
-        f = {
-          orderedMilli: poLine.qty_milli,
-          acceptedMilli: received,
-          billedMilli: line.qtyMilli,
-          sku: line.sku,
-        };
-        risk = Math.round(
-          (Math.max(
-            0,
-            line.qtyMilli - (e.code === 'QTY_OVER_RECEIVED' ? received : poLine.qty_milli),
-          ) *
-            line.unitPricePaise) /
-            1000,
-        );
-      } else if (e.code === 'GST_RATE_INVALID' && line) {
-        f = { gstRateBp: line.gstRateBp, sku: line.sku };
-        risk = line.taxPaise;
-      } else if (['TAX_TYPE_MISMATCH', 'GSTIN_INVALID', 'TAX_MATH_ERROR'].includes(e.code)) {
-        f = {
-          cgstPaise: num(inv.fields.cgst_paise),
-          sgstPaise: num(inv.fields.sgst_paise),
-          igstPaise: num(inv.fields.igst_paise),
-          supplierGstin: String(inv.fields.supplier_gstin ?? ''),
-        };
-        risk = gst;
-      } else if (
-        ['NO_PO', 'VENDOR_MISMATCH', 'DUPLICATE_INVOICE', 'BANK_CHANGED'].includes(e.code)
-      ) {
-        f = {
-          invoiceNumber: String(inv.fields.invoice_number ?? ''),
-          supplierGstin: String(inv.fields.supplier_gstin ?? ''),
-        };
-        risk = total;
-      }
-      facts.push({ code: e.code, subject: e.subject, facts: f, amountAtRiskPaise: risk });
-    }
-    const onlyNoReceipt = codes.length > 0 && codes.every((c) => c === 'NO_RECEIPT');
-    const status =
-      codes.length === 0
-        ? n % 3 === 0
-          ? 'approved'
-          : 'ready'
-        : onlyNoReceipt
-          ? 'on_hold'
-          : 'exception';
-    const atRisk = Math.min(
-      total,
-      facts.reduce((s, f) => s + (f as { amountAtRiskPaise: number }).amountAtRiskPaise, 0),
-    );
-    n++;
-    out.invoices.push({
-      id,
-      docId: `doc_${l.caseId}_${idx + 1}`,
-      filename: `invoice_${l.caseId}_${idx + 1}.pdf`,
-      invoiceNumber: inv.fields.invoice_number,
-      vendorName: vendor.name,
-      vendorGstin: vendor.gstin,
-      poNumber: l.poNumber,
-      invoiceDate: inv.fields.invoice_date,
-      totalPaise: total,
-      status,
-      amountAtRiskPaise: atRisk,
-      exceptionCodes: codes,
-      requiredRole:
-        status === 'exception' ? (codes.includes('BANK_CHANGED') ? 'manager' : 'clerk') : null,
-      updatedAt: 1_766_000_000_000 + n * 60_000,
-      original:
-        codes.includes('DUPLICATE_INVOICE') && idx > 0
-          ? {
-              invoiceNumber: l.invoices[0]?.fields.invoice_number,
-              invoiceDate: l.invoices[0]?.fields.invoice_date,
-              totalPaise: l.invoices[0]?.fields.total_paise,
-              taxablePaise: l.invoices[0]?.fields.taxable_paise,
-              bankAccount: l.invoices[0]?.fields.bank_account,
-              lineCount: l.invoices[0]?.lines.length,
-            }
-          : null,
-      lines: inv.lines,
-      exceptions: facts,
-    });
-    for (const f of facts) {
-      const code = (f as { code: string }).code;
-      const list = out.exceptions[code] ?? [];
-      list.push({ invoiceId: id, ...(f as object) });
-      out.exceptions[code] = list;
-    }
-  });
+/** Placeholder text, one sentence per code, using only the exception's own facts. */
+function sentence(code: string, facts: Record<string, number | string>): string {
+  const e = { facts };
+  switch (code) {
+    case 'PRICE_VARIANCE':
+      return `Billed ${f(e, 'invoicePricePaise')} paise a unit against ${f(e, 'poPricePaise')} on the PO, over the ${f(e, 'tolerancePct')}% tolerance.`;
+    case 'QTY_OVER_RECEIVED':
+      return `Billed ${f(e, 'billedToDateMilli')} before and ${f(e, 'qtyMilli')} now, but only ${f(e, 'acceptedMilli')} accepted.`;
+    case 'QTY_OVER_ORDERED':
+      return `Billed ${f(e, 'billedToDateMilli')} before and ${f(e, 'qtyMilli')} now, against ${f(e, 'orderedMilli')} ordered.`;
+    case 'NO_RECEIPT':
+      return `Nothing has been received yet on PO line ${f(e, 'poLineNo')}.`;
+    case 'DUPLICATE_INVOICE':
+      return `Matches an earlier invoice (${f(e, 'rule')}).`;
+    case 'GSTIN_INVALID':
+      return `GSTIN ${f(e, 'gstin')} is not valid: ${f(e, 'reason')}.`;
+    case 'NO_PO':
+      return 'No purchase order was found for this invoice, so matching was skipped.';
+    default:
+      return `${code.replaceAll('_', ' ').toLowerCase()}.`;
+  }
 }
-out.vendors = [...usedVendors].map((v) => vendors.get(v) as Vendor);
+
+type Item = Record<string, unknown>;
+const out: {
+  vendors: { gstin: string; name: string }[];
+  invoices: { item: Item; detail: Item }[];
+} = { vendors: [], invoices: [] };
+const codeCount: Record<string, number> = {};
+let clean = 0;
+
+for (const c of evalFx.cases) {
+  for (const hasPo of [true, false]) {
+    const rows = c.invoices.filter((r) => r.hasPo === hasPo);
+    if (rows.length === 0) continue;
+    const toEval = (r: Row): EvalInvoice => {
+      const n = normaliseInvoiceNumber(r.invoiceNumberRaw);
+      if (!n.ok) throw new Error(`unreadable invoice number ${r.invoiceNumberRaw}`);
+      return {
+        id: r.id,
+        invoiceNumber: n.value,
+        poNumber: r.poNumber,
+        bankHash: r.bankHash,
+        ratesPrinted: r.ratesPrinted,
+        invoice: r.invoice,
+      };
+    };
+    const results = evaluateSequence(
+      { po: hasPo ? c.po : null, vendors: evalFx.vendors, policy: evalPolicy },
+      rows.map(toEval),
+    );
+    const built = rows.map((r) => {
+      const ex = results.get(r.id)?.exceptions ?? [];
+      const date = r.invoice.invoiceDate;
+      const routed = route(
+        { totalPaise: r.invoice.totalPaise, failedReason: null, receivedOn: date },
+        ex,
+        routePolicy,
+        date,
+      );
+      return { r, ex, routed };
+    });
+    const wanted = built.some(({ ex }) =>
+      ex.length === 0 ? clean < 10 : ex.some((e) => (codeCount[e.code] ?? 0) < 3),
+    );
+    if (!wanted) continue;
+    for (const { r, ex, routed } of built) {
+      if (ex.length === 0) clean++;
+      for (const e of new Set(ex.map((x) => x.code))) codeCount[e] = (codeCount[e] ?? 0) + 1;
+      const gstin = r.invoice.supplierGstin;
+      const id = `${c.caseId}/${r.id}`;
+      const vendor = vendorName.get(gstin) ?? null;
+      const item = {
+        id,
+        docId: `doc_${id}`,
+        filename: r.id,
+        invoiceNumber: r.invoiceNumberRaw,
+        vendorName: vendor,
+        invoiceDate: r.invoice.invoiceDate,
+        totalPaise: r.invoice.totalPaise,
+        status: routed.status,
+        amountAtRiskPaise: amountAtRisk(r.invoice.totalPaise, ex),
+        exceptionCodes: [...new Set(ex.map((e) => e.code))],
+        requiredRole: routed.requiredRole,
+        updatedAt: Date.parse(`${r.invoice.invoiceDate}T09:00:00Z`),
+      };
+      const detail = {
+        id,
+        poNumber: r.poNumber,
+        vendor: vendor ? { name: vendor, gstin } : null,
+        header: {
+          supplierGstin: gstin,
+          buyerGstin: r.invoice.buyerGstin,
+          taxablePaise: r.invoice.taxablePaise,
+          cgstPaise: r.invoice.cgstPaise,
+          sgstPaise: r.invoice.sgstPaise,
+          igstPaise: r.invoice.igstPaise,
+          totalPaise: r.invoice.totalPaise,
+        },
+        lines: r.invoice.lines,
+        // PLACEHOLDER text, action and citations (T-21 writes the real ones); everything else is core's.
+        exceptions: ex.map((e) => ({
+          id: `${id}:${e.code}:${e.subject}`,
+          code: e.code,
+          severity: e.severity,
+          subject: e.subject,
+          amountAtRiskPaise: e.amountAtRiskPaise,
+          facts: e.facts,
+          explanation: sentence(e.code, e.facts as Record<string, number | string>),
+          suggestedAction: ACTION[e.code] ?? 'hold',
+          citations: [
+            ...(SOURCE[e.code] ? [{ kind: 'clause', clauseId: SOURCE[e.code] }] : []),
+            ...(e.subject.startsWith('line:')
+              ? [{ kind: 'field', field: 'unit_price', lineNo: Number(e.subject.slice(5)) }]
+              : [{ kind: 'field', field: 'invoice_number' }]),
+          ],
+          status: 'open',
+          verified: true,
+        })),
+      };
+      out.invoices.push({ item, detail });
+    }
+  }
+}
+// A duplicate's `facts.duplicateOf` is an evaluator id (`invoice_1.pdf`); rewrite to the fixture id.
+for (const { item, detail } of out.invoices) {
+  const caseId = String(item.id).split('/')[0];
+  for (const e of detail.exceptions as { facts: Record<string, number | string> }[]) {
+    if (typeof e.facts.duplicateOf === 'string' && !e.facts.duplicateOf.includes('/')) {
+      e.facts = { ...e.facts, duplicateOf: `${caseId}/${e.facts.duplicateOf}` };
+    }
+  }
+}
+out.vendors = masters
+  .filter((v) =>
+    out.invoices.some((i) => (i.detail.vendor as { gstin: string } | null)?.gstin === v.gstin),
+  )
+  .map((v) => ({ gstin: v.gstin, name: v.name }));
 writeFileSync(
   new URL('../test/fixtures/dev.json', import.meta.url),
   `${JSON.stringify(out, null, 1)}\n`,
 );
-console.log(
-  `wrote ${out.invoices.length} invoices, ${Object.keys(out.exceptions).length} exception codes`,
-);
+console.log(`wrote ${out.invoices.length} invoices; codes: ${JSON.stringify(codeCount)}`);

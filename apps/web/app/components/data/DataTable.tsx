@@ -8,6 +8,8 @@ export type Column<T extends object> = {
   cell: (row: T) => ReactNode;
   align?: 'left' | 'right';
   headerLabel?: string;
+  /** CSS width. When any column has one the table uses a fixed layout so stacked tables line up. */
+  width?: string;
 };
 
 const features = tableFeatures({});
@@ -23,12 +25,15 @@ export function DataTable<T extends object>({
   getRowId,
   caption,
   selectedId,
+  hideHeader,
 }: {
   columns: Column<T>[];
   data: T[];
   getRowId: (row: T) => string;
   caption: string;
   selectedId?: string | null | undefined;
+  /** Hide the column header row visually (a second table under one shared header). Keeps it for screen readers. */
+  hideHeader?: boolean;
 }) {
   const helper = useMemo(() => createColumnHelper<typeof features, T>(), []);
   const defs = useMemo(
@@ -61,9 +66,21 @@ export function DataTable<T extends object>({
   }
 
   return (
-    <table className="w-full border-collapse text-[13.5px]">
+    <table
+      className={cn(
+        'w-full border-collapse text-[13.5px]',
+        columns.some((c) => c.width) && 'table-fixed',
+      )}
+    >
+      {columns.some((c) => c.width) && (
+        <colgroup>
+          {columns.map((c) => (
+            <col key={c.id} {...(c.width ? { style: { width: c.width } } : {})} />
+          ))}
+        </colgroup>
+      )}
       <caption className="sr-only">{caption}</caption>
-      <thead className="bg-surface">
+      <thead className={cn('bg-surface', hideHeader && 'sr-only')}>
         {table.getHeaderGroups().map((g) => (
           <tr key={g.id} className="border-b border-border">
             {g.headers.map((h) => (
