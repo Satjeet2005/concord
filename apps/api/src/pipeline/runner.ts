@@ -3,6 +3,7 @@ import { pacificDate } from '@concord/core';
 import { eq } from 'drizzle-orm';
 import { batches, documents, invoices } from '../db/schema';
 import { isCpuLimitError } from '../parse/parse-document';
+import { matchGroup, planMatch } from './match';
 import { classifyStep, extractStep, failStep, parseStep, sweepHolds } from './steps';
 import { isFailed, type PipelineDeps, type StepRunner } from './types';
 
@@ -126,6 +127,22 @@ export async function reconcileBatch(
         ),
       );
       await emit(docId, at, 'failed', { summary: reason });
+    }
+  });
+
+  // Invoices that share a PO are evaluated together, one group per step; the groups run in parallel.
+  const groups = await step.do('plan-match', { kind: 'pure' }, () => planMatch(deps, batchId));
+  const asOf = pacificDate(deps.now());
+  await pool(groups, DOC_CONCURRENCY, async (key) => {
+    try {
+      const r = await step.do(`match:${key}`, { kind: 'pure' }, () => matchGroup(deps, key, asOf));
+      for (const docId of r.docIds) {
+        await emit(docId, 'match', 'done');
+        await emit(docId, 'route', 'done');
+      }
+    } catch (e) {
+      console.log(`match ${key}: failed after retries: ${errText(e).slice(0, 200)}`);
+      throw e;
     }
   });
 

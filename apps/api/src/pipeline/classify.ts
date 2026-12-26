@@ -6,6 +6,8 @@ import type { DocKind } from '@concord/contracts';
  */
 export function classifyHeuristic(page1: string): DocKind | null {
   const t = page1.toUpperCase();
+  // TAX INVOICE is decisive even when the text also mentions a purchase order or a GRN (a PO or GRN is never titled so).
+  if (/\bTAX INVOICE\b/.test(t)) return 'invoice';
   const hits = new Set<DocKind>();
   if (/\bTAX INVOICE\b|\bINVOICE\b/.test(t)) hits.add('invoice');
   if (/\bPURCHASE ORDER\b/.test(t)) hits.add('po');
