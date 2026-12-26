@@ -21,6 +21,16 @@ Pre-UI: PRD milestones M0 to M5, tickets T-01 to T-27.
 6. After 2 failed attempts at the same problem, stop and tell me what you tried and what you suspect.
 7. Keep replies short. Don't paste whole files back to me; point to paths and line ranges.
 
+## Speed mode (from 2026-12-26, T-18 to T-24)
+
+1. Work through M3 and M4 (T-18 to T-24) without waiting for a go between tickets.
+2. Standing approvals: merge `--no-ff` to `main`, push, and deploy staging whenever `pnpm check` exits 0; additive-only staging migrations (apply them, put the SQL in the report); read-only remote SELECTs.
+3. Stop and ask only for: anything on the Ask-first list (new dependency, third-party service, API or contract change beyond the PRD); destructive operations; a gate that fails twice; any real-model run over 50 requests.
+4. Reports: at most 15 lines per ticket: the Done-when result, key numbers, decisions needed. Details go in decision records.
+5. Mutation checks only for `packages/core` and grounding; skip them for glue code.
+6. Evals: tests use the mock model. Re-check changes with `--rescore` (free) and small slices. Full dev runs only at milestone ends.
+7. The UI is built in a separate worktree by another session. Do not edit `apps/web` or `docs/design`. If the API contract changes, say so in the report.
+
 ## Decisions you must ask me about
 
 Ask before choosing, installing or wiring up any of the following, **even when the PRD names a default**. PRD defaults are proposals until I confirm them.

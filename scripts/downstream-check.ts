@@ -26,21 +26,25 @@ const arg = (n: string): string | undefined => {
   const i = process.argv.indexOf(n);
   return i >= 0 ? process.argv[i + 1] : undefined;
 };
-const reportPath = arg('--report');
+const reportPath = arg('--report'); // one or more files, comma separated; a later file wins for the same invoice
 if (!reportPath) {
   console.error('Usage: downstream-check.ts --report FILE [--simulate-payee] [--out DIR]');
   process.exit(1);
 }
 const readJson = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
-const report = readJson(reportPath) as {
-  results: Array<{
-    caseId: string;
-    docFile: string;
-    unverified: string[];
-    scores: Array<{ key: string; actual: string | number | null }>;
-    extracted?: Array<{ key: string; norm: string | number | null }>;
-  }>;
+type Result = {
+  caseId: string;
+  docFile: string;
+  unverified: string[];
+  scores: Array<{ key: string; actual: string | number | null }>;
+  extracted?: Array<{ key: string; norm: string | number | null }>;
 };
+const reportResults = new Map<string, Result>();
+for (const f of reportPath.split(',')) {
+  for (const r of (readJson(f) as { results: Result[] }).results)
+    reportResults.set(`${r.caseId}/${r.docFile}`, r);
+}
+const report = { results: [...reportResults.values()] };
 const simulatePayee = process.argv.includes('--simulate-payee');
 const fixture = readJson('packages/core/test/fixtures/evaluate-dev.json') as Fixture;
 const policy = readJson('apps/api/config/policy/ap_policy.json');
