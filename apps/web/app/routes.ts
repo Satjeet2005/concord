@@ -1,4 +1,4 @@
-import { index, type RouteConfig, route } from '@react-router/dev/routes';
+import { index, layout, type RouteConfig, route } from '@react-router/dev/routes';
 
 // The gallery is for development and tests; production builds do not ship it.
 const dev =
@@ -6,4 +6,16 @@ const dev =
     ? []
     : [route('dev/components', 'routes/dev.components.tsx')];
 
-export default [index('routes/home.tsx'), ...dev] satisfies RouteConfig;
+export default [
+  layout('routes/shell.tsx', [
+    index('routes/home.tsx'),
+    route('drop', 'routes/drop.tsx'),
+    route('live', 'routes/live.tsx'),
+    route('queue', 'routes/queue.tsx'),
+    route('queue/:invoiceId', 'routes/review.tsx'),
+    route('issues', 'routes/issues.tsx'),
+    route('impact', 'routes/impact.tsx'),
+    route('evals', 'routes/evals.tsx'),
+  ]),
+  ...dev,
+] satisfies RouteConfig;
