@@ -7,6 +7,7 @@ import { d1Sink, googleModel, type LlmDeps, Throttle } from '../llm';
 import { ChainExtractor } from '../parse/chain-extractor';
 import { CustomExtractor } from '../parse/custom-extractor';
 import { UnpdfExtractor } from '../parse/unpdf-extractor';
+import { VectorizeStore, WorkersAiEmbedder } from '../rag';
 import { D1BlobStore } from '../storage';
 import { routePolicy, taxRoundingPaise } from './policy';
 import type { PipelineDeps } from './types';
@@ -54,6 +55,10 @@ export async function pipelineDeps(
     policy: { taxRoundingPaise },
     routePolicy,
     pepper: env.HASH_PEPPER,
+    rag: {
+      embedder: new WorkersAiEmbedder(env.AI, db),
+      store: new VectorizeStore(env.POLICY_INDEX),
+    },
     now,
     report,
   };

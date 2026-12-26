@@ -250,3 +250,35 @@ Copy this block to the top of the list below.
 - what the code did: the first `downstream.ts` derived every line's tax from its taxable amount and rate, so the line-level `TAX_MATH_ERROR` check compared a value with itself and could never fire. The 100% recall figure for that code came only from the header check.
 - how it was caught: the user's review of the downstream report.
 - tests added: `downstream.test.ts` (a printed `line.taxAmount` that is wrong raises the code; an absent one falls back to the header check), `extract-accuracy.test.ts` (an optional field is scored when given, left out when null).
+
+### 2026-12-26 · T-19 · awaiting a Drizzle query builder ran it, then `db.batch` failed
+
+- status: draft
+- ticket: T-19
+- what the code did: `Promise.all(rows.map(async (r) => db.insert(...)))` returned builders from async functions. Awaiting a builder executes it, so the rows were written once directly and `db.batch` then received already-run objects ("query._prepare is not a function").
+- how it was caught: the first pipeline test run.
+- fix and guard: ids are computed first and builders are built synchronously (comment in `match.ts`). Covered by `pipeline.test.ts` and `pipeline-dataset.test.ts`.
+
+### 2026-12-26 · T-18 · `inArray` with 160 ids exceeded D1's bound-parameter limit
+
+- status: draft
+- ticket: T-18
+- what the code did: `inArray(col, ids)` over a whole batch put 160+ parameters in one statement; D1 allows 100.
+- how it was caught: the dataset test (160 invoices); a 5-invoice test never reached the limit.
+- fix and test: `inChunks` in `db/client.ts`; `pipeline-dataset.test.ts` is the regression test.
+
+### 2026-12-26 · T-19 · the test throttle spun on the real clock
+
+- status: draft
+- ticket: T-19
+- what the code did: the dataset test used the default model config (RPM limits), so the throttle really waited between mock calls; the run took over 10 minutes.
+- how it was caught: the run time.
+- fix: `test/helpers/models.ts` `noPacing()`.
+
+### 2026-12-26 · T-19 · TAX_MATH_ERROR fired on an unverified total
+
+- status: draft
+- ticket: T-19
+- what the code did: a null or unverified grand total became 0 in the evaluator, so the `total` check failed and raised `TAX_MATH_ERROR` next to `FIELD_UNVERIFIED` (c_0039): two exceptions for one cause.
+- how it was caught: the downstream check on the real @v4 run; the oracle run never leaves a total unverified.
+- tests added: `gst-rules.test.ts` (firing and non-firing with unverified totals). Rule recorded in decision 0032 and the PRD suppression list.

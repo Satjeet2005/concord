@@ -193,3 +193,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0031 | 2026-12-26 | WebSocket auth via Sec-WebSocket-Protocol (`concord.v1`, `bearer.<token>`), no query token; chained routes and `AppType` for `hc` | `docs/decisions/0031-ws-auth-and-typed-client.md` |
 | 0032 | 2026-12-26 | Unverified totals suppress TAX_MATH_ERROR checks that read them; line matching stays Jaccard-only (embeddings for policy RAG only); account id as a var; two items move to T-26 | `docs/decisions/0032-t19-followups.md` |
 | 0033 | 2026-12-26 | T-20: hand chunker, Workers AI + Vectorize behind `Embedder`/`VectorStore`, `searchPolicy`, reindex route; recall@3 0.967 | `docs/decisions/0033-t20-policy-retrieval.md` |
+| 0034 | 2026-12-26 | T-21: `verifyAgent` and templates in core, flat agent schema, tool loop in `callLlm`, retry then template plus `AGENT_UNVERIFIED`, explain step after routing | `docs/decisions/0034-t21-exception-agent.md` |
