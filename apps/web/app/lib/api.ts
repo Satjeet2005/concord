@@ -1,18 +1,12 @@
 import { hc } from 'hono/client';
 // The emitted declarations, not the sources: `tsc -b ../api` runs first (see the typecheck script).
 // Importing sources would pull Worker-only types (D1, KV) into the DOM program and clash.
-import type { app } from '../../../api/dist/src/app';
+import type { AppType } from '../../../api/dist/src/app';
 
-/**
- * The typed client comes from the Hono app type itself, so a route change breaks the build here.
- * FINDING for the API session: apps/api/src/app.ts registers routes with separate `app.route(...)`
- * statements, which leaves the schema type blank, so `hc` resolves to `unknown` today. Chain them
- * (`export const app = new Hono().route(...).route(...)`) and this becomes fully typed. Until then
- * endpoints.ts (zod-parsed fetch over the contracts) is what the screens call.
- */
-export type AppType = typeof app;
+export type { AppType };
 export type ApiClient = ReturnType<typeof hc<AppType>>;
 
+/** Typed from the API's chained routes (decision 0031), so a route change breaks the build here. */
 export function createApi(
   baseUrl: string,
   getToken: () => string | null,
