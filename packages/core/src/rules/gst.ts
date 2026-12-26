@@ -97,7 +97,17 @@ export function gstRateInvalid(
 }
 
 /** One exception per invoice; `failedChecks` names every check over the tolerance, the largest gap is at risk. */
-export function taxMathError(inv: NormInvoice, tolerancePaise: number): RuleException[] {
+export type TotalField = 'taxableTotal' | 'cgstTotal' | 'sgstTotal' | 'igstTotal' | 'grandTotal';
+
+/**
+ * `unverified` names header totals that failed grounding (FIELD_UNVERIFIED). A check that reads
+ * one of them is skipped, so one root cause gives one exception (PRD suppression rules).
+ */
+export function taxMathError(
+  inv: NormInvoice,
+  tolerancePaise: number,
+  unverified: ReadonlySet<TotalField> = new Set(),
+): RuleException[] {
   const failed: string[] = [];
   let largest = 0;
   const check = (name: string, expected: number, actual: number) => {
@@ -120,13 +130,24 @@ export function taxMathError(inv: NormInvoice, tolerancePaise: number): RuleExce
     );
     if (l.igstPaise === 0) check(`cgst_sgst:${l.lineNo}`, l.cgstPaise, l.sgstPaise);
   }
-  check(
-    'taxable_sum',
-    inv.lines.reduce((n, l) => n + l.taxablePaise, 0),
-    inv.taxablePaise,
-  );
-  if (inv.igstPaise === 0) check('cgst_sgst', inv.cgstPaise, inv.sgstPaise);
-  check('total', inv.taxablePaise + inv.cgstPaise + inv.sgstPaise + inv.igstPaise, inv.totalPaise);
+  const bad = (...names: TotalField[]) => names.some((n) => unverified.has(n));
+  if (!bad('taxableTotal')) {
+    check(
+      'taxable_sum',
+      inv.lines.reduce((n, l) => n + l.taxablePaise, 0),
+      inv.taxablePaise,
+    );
+  }
+  if (inv.igstPaise === 0 && !bad('cgstTotal', 'sgstTotal', 'igstTotal')) {
+    check('cgst_sgst', inv.cgstPaise, inv.sgstPaise);
+  }
+  if (!bad('taxableTotal', 'cgstTotal', 'sgstTotal', 'igstTotal', 'grandTotal')) {
+    check(
+      'total',
+      inv.taxablePaise + inv.cgstPaise + inv.sgstPaise + inv.igstPaise,
+      inv.totalPaise,
+    );
+  }
   if (failed.length === 0) return [];
   return [
     {

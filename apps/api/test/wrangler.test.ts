@@ -50,6 +50,7 @@ const PRD_BINDINGS = [
   'do:BATCH_AGENT',
   'kv:CONFIG',
   'var:AI_GATEWAY_ID',
+  'var:CLOUDFLARE_ACCOUNT_ID',
   'vectorize:POLICY_INDEX',
   'workflow:RECONCILE',
 ];
@@ -100,6 +101,7 @@ describe('wrangler.jsonc', () => {
       ...(s.d1_databases ?? []).map((d) => d.database_id ?? ''),
       ...(s.kv_namespaces ?? []).map((k) => k.id ?? ''),
       String(s.vars?.AI_GATEWAY_ID ?? ''),
+      String(s.vars?.CLOUDFLARE_ACCOUNT_ID ?? ''),
     ];
     for (const id of ids(cfg.env.staging)) expect(id).not.toMatch(/^REPLACE_WITH_/);
     for (const id of ids(cfg)) expect(id).toMatch(/^REPLACE_WITH_/);

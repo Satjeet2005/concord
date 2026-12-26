@@ -441,6 +441,7 @@ export function gstinCheckChar(first14: string): string {
 
 - `GSTIN_INVALID` suppresses `VENDOR_MISMATCH` for the same GSTIN.
 - `FIELD_UNVERIFIED` on a line’s quantity or price suppresses that line’s `PRICE_VARIANCE`, `QTY_OVER_RECEIVED` and `QTY_OVER_ORDERED`.
+- `FIELD_UNVERIFIED` on a header total (`grandTotal`, `taxableTotal`, `cgstTotal`, `sgstTotal`, `igstTotal`) suppresses the `TAX_MATH_ERROR` checks that read that total (`taxable_sum`, header `cgst_sgst`, `total`); line-level checks still run (decision 0032).
 - `QTY_OVER_RECEIVED` suppresses `QTY_OVER_ORDERED` on the same line.
 - `DUPLICATE_INVOICE` suppresses the quantity and receipt codes (`QTY_OVER_RECEIVED`, `QTY_OVER_ORDERED`, `NO_RECEIPT`) on the duplicate, because its lines were already billed; the duplicate's quantity still counts toward later invoices' billed-to-date (decision 0020).
 - `NO_PO` skips matching for that invoice: no `PRICE_VARIANCE`, `UNMATCHED_LINE`, `NO_RECEIPT`, `QTY_OVER_RECEIVED` or `QTY_OVER_ORDERED`, no PO-rate comparison for `GST_RATE_INVALID` (and no invoice-level tax check against PO rates; the invoice-level check against the slabs alone still runs), and not the “differs from the PO’s vendor” half of `VENDOR_MISMATCH`. The slab check, the arithmetic checks (`TAX_MATH_ERROR`), `GSTIN_INVALID`, `BANK_CHANGED`, `TAX_TYPE_MISMATCH` and the vendor-master half of `VENDOR_MISMATCH` still run.

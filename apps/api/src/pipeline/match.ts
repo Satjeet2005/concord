@@ -161,6 +161,16 @@ export function toEvalInvoice(inv: InvRow, lines: LineRow[], fields: FieldRow[])
       lineNo: f.lineNo ?? 0,
       field: f.field === 'quantity' ? ('qty' as const) : ('price' as const),
     }));
+  const totalFields = [
+    'taxableTotal',
+    'cgstTotal',
+    'sgstTotal',
+    'igstTotal',
+    'grandTotal',
+  ] as const;
+  const unverifiedTotals = totalFields.filter((n) =>
+    fields.some((f) => f.field === n && f.lineNo === 0 && f.grounded === 0),
+  );
   const evalLines: EvalLine[] = [...lines]
     .sort((a, b) => (a.lineNo ?? 0) - (b.lineNo ?? 0))
     .map((l) => {
@@ -194,6 +204,7 @@ export function toEvalInvoice(inv: InvRow, lines: LineRow[], fields: FieldRow[])
     ratesPrinted,
     rejected: inv.status === 'rejected',
     unverified,
+    unverifiedTotals,
     invoice: {
       invoiceDate: inv.invoiceDate ?? '',
       supplierGstin: inv.supplierGstin ?? '',
