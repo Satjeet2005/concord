@@ -1,7 +1,7 @@
 import { type BatchState, type DocState, recount, type StepName } from '@concord/contracts';
 import { pacificDate } from '@concord/core';
 import { and, eq, inArray } from 'drizzle-orm';
-import { batches, documents, invoices } from '../db/schema';
+import { batches, documents, exceptions, invoices } from '../db/schema';
 import { isCpuLimitError } from '../parse/parse-document';
 import { explainInvoice } from './explain';
 import { matchGroup, planMatch } from './match';
@@ -14,6 +14,48 @@ export const DOC_CONCURRENCY = 5;
 export const EXPLAIN_CONCURRENCY = 3;
 
 const errText = (e: unknown): string => (e instanceof Error ? e.message : 'unknown error');
+
+/** Greedy: each pick adds the most exception codes not yet covered (ties by id), then fills up by id. */
+async function pickCoveringCodes<T extends { invoiceId: string }>(
+  deps: PipelineDeps,
+  all: T[],
+  limit: number,
+): Promise<T[]> {
+  const rows = await deps.db
+    .select()
+    .from(exceptions)
+    .where(
+      inArray(
+        exceptions.invoiceId,
+        all.map((a) => a.invoiceId),
+      ),
+    );
+  const codes = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const set = codes.get(r.invoiceId ?? '') ?? new Set<string>();
+    set.add(r.code ?? '');
+    codes.set(r.invoiceId ?? '', set);
+  }
+  const covered = new Set<string>();
+  const chosen: T[] = [];
+  const left = [...all];
+  while (chosen.length < limit && left.length > 0) {
+    let best = 0;
+    let bestGain = -1;
+    left.forEach((c, i) => {
+      const gain = [...(codes.get(c.invoiceId) ?? [])].filter((x) => !covered.has(x)).length;
+      if (gain > bestGain) {
+        best = i;
+        bestGain = gain;
+      }
+    });
+    const [pick] = left.splice(best, 1);
+    if (!pick) break;
+    for (const x of codes.get(pick.invoiceId) ?? []) covered.add(x);
+    chosen.push(pick);
+  }
+  return chosen;
+}
 
 async function pool<T>(items: readonly T[], size: number, fn: (x: T) => Promise<void>) {
   let next = 0;
@@ -157,11 +199,20 @@ export async function reconcileBatch(
       .where(
         and(eq(invoices.batchId, batchId), inArray(invoices.status, ['exception', 'on_hold'])),
       );
-    return rows
+    const all = rows
       .map((r) => ({ invoiceId: r.id, docId: r.docId ?? '' }))
       .sort((a, b) => a.invoiceId.localeCompare(b.invoiceId));
+    if (deps.explainLimit === undefined || all.length <= deps.explainLimit) return all;
+    const chosen = await pickCoveringCodes(deps, all, deps.explainLimit);
+    const ids = new Set(chosen.map((c) => c.invoiceId));
+    return [
+      ...chosen,
+      ...all.filter((a) => !ids.has(a.invoiceId)).map((a) => ({ ...a, templateOnly: true })),
+    ];
   });
-  await pool(toExplain, EXPLAIN_CONCURRENCY, async ({ invoiceId, docId }) => {
+  await pool(toExplain, EXPLAIN_CONCURRENCY, async (item) => {
+    const { invoiceId, docId } = item;
+    const templateOnly = 'templateOnly' in item && item.templateOnly === true;
     try {
       await emit(docId, 'explain', 'running');
       const r = await step.do(`explain:${invoiceId}`, { kind: 'llm' }, () =>

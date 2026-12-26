@@ -305,6 +305,7 @@ function toCore(out: AgentModelOutput): { result: AgentResultT; errors: string[]
 export async function explainInvoice(
   deps: PipelineDeps,
   invoiceId: string,
+  opts: { templatesOnly?: boolean } = {},
 ): Promise<ExplainOutcome> {
   const d = await load(deps, invoiceId);
   if (!d || d.excRows.length === 0)
@@ -315,9 +316,9 @@ export async function explainInvoice(
   let errors: string[] = [];
   let accepted: AgentResultT | null = null;
   let attempts = 0;
-  let quota = false;
+  let quota = opts.templatesOnly === true;
 
-  for (let n = 1; n <= 2 && accepted === null; n++) {
+  for (let n = 1; n <= 2 && accepted === null && !quota; n++) {
     attempts = n;
     try {
       const res = await callLlm(deps.llm, {

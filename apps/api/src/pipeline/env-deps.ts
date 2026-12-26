@@ -29,6 +29,7 @@ export async function pipelineDeps(
   const cfg = ModelsConfig.parse(kvModels ? JSON.parse(kvModels) : models);
   const primary = cfg.purposes.extract[0] ?? 'gemini-3.5-flash-lite';
   const db = makeDb(env.DB);
+  const limitRaw = Number(await env.CONFIG.get('config:explain_limit'));
   const llm: LlmDeps = {
     models: cfg,
     prices: PricesConfig.parse(prices),
@@ -55,6 +56,7 @@ export async function pipelineDeps(
     policy: { taxRoundingPaise },
     routePolicy,
     pepper: env.HASH_PEPPER,
+    ...(Number.isInteger(limitRaw) && limitRaw > 0 ? { explainLimit: limitRaw } : {}),
     rag: {
       embedder: new WorkersAiEmbedder(env.AI, db),
       store: new VectorizeStore(env.POLICY_INDEX),

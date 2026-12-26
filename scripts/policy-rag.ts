@@ -6,6 +6,7 @@
  *   node --import tsx scripts/policy-rag.ts index
  *   node --import tsx scripts/policy-rag.ts eval
  */
+import './net-setup';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
