@@ -1,4 +1,4 @@
-import { FlatAnswer, InvoiceExtraction } from '@concord/contracts';
+import { FlatAnswer, type FlatEntry, InvoiceExtraction } from '@concord/contracts';
 import {
   applyRepair,
   type ExtractionIn,
@@ -42,9 +42,17 @@ export interface ExtractStats {
   cacheHits: number;
 }
 
+/** What the model said, before any grounding: stored in the report so a run can be re-scored for free. */
+export interface RawAnswers {
+  first: FlatEntry[];
+  /** The repair answer; null when no repair was asked for (or none is stored). */
+  repair: FlatEntry[] | null;
+}
+
 export interface ExtractResult {
   fields: GroundedField[];
   stats: ExtractStats;
+  raw: RawAnswers;
 }
 
 export interface ExtractOptions {
@@ -67,55 +75,32 @@ const repairContext = (doc: ParsedDocument, failed: GroundedField[]): string => 
   return formatSpanLines(doc, ids.length > 0 ? { aroundSpanIds: ids, radius: 3 } : {});
 };
 
-/**
- * One extraction call, grounding, at most one repair call, then the policy (derive totals, drop or
- * flag failed fields). The model only reads: every value is checked against the cited spans by
- * `packages/core`.
- */
-export async function extractInvoice(
-  deps: LlmDeps,
-  doc: ParsedDocument,
-  opts: ExtractOptions,
-): Promise<ExtractResult> {
-  const text = formatSpanLines(doc);
-  const base = {
-    purpose: 'extract' as const,
-    ...(opts.batchId ? { batchId: opts.batchId } : {}),
-    ...(opts.invoiceId ? { invoiceId: opts.invoiceId } : {}),
-  };
-  const stats: ExtractStats = {
-    returned: 0,
-    groundedFirstPass: 0,
-    failedBeforeRepair: [],
-    entryIssues: [],
-    repaired: 0,
-    stillFailed: [],
-    calls: 0,
-    inputTokens: 0,
-    outputTokens: 0,
-    cacheHits: 0,
-  };
-  const tally = (r: LlmResult<unknown>) => {
-    stats.calls++;
-    stats.inputTokens += r.inputTokens;
-    stats.outputTokens += r.outputTokens;
-    if (r.cacheHit) stats.cacheHits++;
-  };
+/** What a repair call is shown: the failed fields (as the model must refer to them) and spans. */
+export interface RepairAsk {
+  listing: string;
+  around: number[];
+}
 
-  const first = await callLlm(deps, {
-    ...base,
-    promptVersion: promptVersion(PROMPT_EXTRACT),
-    system: PROMPTS[PROMPT_EXTRACT],
-    prompt: documentBlock(opts.contentId, text),
-    schema: FlatAnswer,
-    stepKey: `${opts.stepKey}:extract`,
-  });
-  tally(first);
-  const mapped = fromFlat(first.output.entries);
+/**
+ * Everything after the model's first answer: map, ground, work out which fields need repair, take
+ * the repair answer from `askRepair` (a model call, or a stored answer when re-scoring), apply it,
+ * then the policy (derive totals, drop or flag failed fields). The model only reads: every value
+ * is checked against the cited spans by `packages/core`. `askRepair` returning null means no
+ * repair answer exists, so the requested fields stay failed.
+ */
+export async function groundAnswers(
+  doc: ParsedDocument,
+  policy: FinishPolicy,
+  firstEntries: FlatEntry[],
+  askRepair: (ask: RepairAsk) => Promise<FlatEntry[] | null>,
+  stats: ExtractStats,
+): Promise<{ fields: GroundedField[]; raw: RawAnswers }> {
+  const mapped = fromFlat(firstEntries);
   stats.entryIssues = mapped.issues.map((i) => `${i.kind} ${i.detail}`);
   // The nested shape is the contract everything downstream relies on: check it once more.
   let ext: ExtractionIn = InvoiceExtraction.parse(mapped.ext);
   let fields = groundExtraction(ext, doc);
+  let repairEntries: FlatEntry[] | null = null;
 
   const nonNull = fields.filter((f) => f.raw !== null);
   stats.returned = nonNull.length;
@@ -140,20 +125,8 @@ export async function extractInvoice(
         return `- f=${JSON.stringify(n?.f)} l=${n?.l}: ${had} (${why})`;
       })
       .join('\n');
-    const around = failed.flatMap((f) => f.spanIds);
-    const repair = await callLlm(deps, {
-      ...base,
-      promptVersion: promptVersion(PROMPT_REPAIR),
-      system: PROMPTS[PROMPT_REPAIR],
-      prompt: `Fields to correct:\n${listing}\n\n${documentBlock(
-        opts.contentId,
-        formatSpanLines(doc, around.length > 0 ? { aroundSpanIds: around, radius: 3 } : {}),
-      )}`,
-      schema: FlatAnswer,
-      stepKey: `${opts.stepKey}:repair`,
-    });
-    tally(repair);
-    const answer = repairFromFlat(repair.output.entries);
+    repairEntries = await askRepair({ listing, around: failed.flatMap((f) => f.spanIds) });
+    const answer = repairFromFlat(repairEntries ?? []);
     ext = applyRepair(ext, requested, answer.items);
     fields = groundExtraction(ext, doc);
     const still = new Set(failedFields(fields).map((f) => f.key));
@@ -163,5 +136,85 @@ export async function extractInvoice(
     );
     stats.repaired = requested.length - stats.stillFailed.length;
   }
-  return { fields: finishExtraction(fields, doc, opts.policy), stats };
+  return {
+    fields: finishExtraction(fields, doc, policy),
+    raw: { first: firstEntries, repair: repairEntries },
+  };
+}
+
+const newStats = (): ExtractStats => ({
+  returned: 0,
+  groundedFirstPass: 0,
+  failedBeforeRepair: [],
+  entryIssues: [],
+  repaired: 0,
+  stillFailed: [],
+  calls: 0,
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheHits: 0,
+});
+
+/** Re-runs grounding, repair accounting and the policy on stored answers: no provider request. */
+export async function rescoreInvoice(
+  doc: ParsedDocument,
+  policy: FinishPolicy,
+  raw: RawAnswers,
+): Promise<ExtractResult> {
+  const stats = newStats();
+  const r = await groundAnswers(doc, policy, raw.first, async () => raw.repair, stats);
+  return { fields: r.fields, stats, raw: { first: raw.first, repair: raw.repair } };
+}
+
+/** One extraction call, grounding, at most one repair call, then the policy. */
+export async function extractInvoice(
+  deps: LlmDeps,
+  doc: ParsedDocument,
+  opts: ExtractOptions,
+): Promise<ExtractResult> {
+  const text = formatSpanLines(doc);
+  const base = {
+    purpose: 'extract' as const,
+    ...(opts.batchId ? { batchId: opts.batchId } : {}),
+    ...(opts.invoiceId ? { invoiceId: opts.invoiceId } : {}),
+  };
+  const stats = newStats();
+  const tally = (r: LlmResult<unknown>) => {
+    stats.calls++;
+    stats.inputTokens += r.inputTokens;
+    stats.outputTokens += r.outputTokens;
+    if (r.cacheHit) stats.cacheHits++;
+  };
+
+  const first = await callLlm(deps, {
+    ...base,
+    promptVersion: promptVersion(PROMPT_EXTRACT),
+    system: PROMPTS[PROMPT_EXTRACT],
+    prompt: documentBlock(opts.contentId, text),
+    schema: FlatAnswer,
+    stepKey: `${opts.stepKey}:extract`,
+  });
+  tally(first);
+  const r = await groundAnswers(
+    doc,
+    opts.policy,
+    first.output.entries,
+    async ({ listing, around }) => {
+      const repair = await callLlm(deps, {
+        ...base,
+        promptVersion: promptVersion(PROMPT_REPAIR),
+        system: PROMPTS[PROMPT_REPAIR],
+        prompt: `Fields to correct:\n${listing}\n\n${documentBlock(
+          opts.contentId,
+          formatSpanLines(doc, around.length > 0 ? { aroundSpanIds: around, radius: 3 } : {}),
+        )}`,
+        schema: FlatAnswer,
+        stepKey: `${opts.stepKey}:repair`,
+      });
+      tally(repair);
+      return repair.output.entries;
+    },
+    stats,
+  );
+  return { ...r, stats };
 }

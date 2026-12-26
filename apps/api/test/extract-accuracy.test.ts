@@ -179,6 +179,8 @@ const result = (layout: string, oks: boolean[], o: Partial<InvoiceResult> = {}):
   unverified: [],
   ungrounded: [],
   invariantViolations: [],
+  raw: { first: [], repair: null },
+  extracted: [],
   ...o,
 });
 

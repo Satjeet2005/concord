@@ -22,6 +22,7 @@
  *   --schema plain     plain JSON output validated here, instead of a provider-enforced schema
  *   --layout NAME      only invoices of this layout (e.g. tally)
  *   --only-failed FILE re-run only the invoices a previous report listed under `failures`
+ *   --rescore FILE     grounding, repair accounting and scoring again from the model output a report stored; no provider request, no key
  *   --oracle           answer from the labels instead of calling a model; must score 100%, exit 2 otherwise
  *   --dir PATH         generated split folder (default datagen/out/dev)
  *   --out PATH         report folder (default evals/reports)
@@ -35,6 +36,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path';
 import { buildReport, gatePassed, type InvoiceLabel } from '../apps/api/src/extract/accuracy';
 import { oracleModel } from '../apps/api/src/extract/oracle';
+import { rescoreBatch, type StoredResult } from '../apps/api/src/extract/rescore';
 import { type BatchItem, runExtractBatch } from '../apps/api/src/extract/run-batch';
 import { filterByLayout, filterOnlyFailed, SelectionError } from '../apps/api/src/extract/select';
 import {
@@ -220,8 +222,12 @@ const deps: LlmDeps = {
       throw new QuotaExhaustedError(`--max-requests ${maxRequests} reached`);
   },
 };
-const handle = resolve(primary); // fail fast on missing variables before any parsing
-void handle;
+const rescorePath = arg('--rescore');
+if (rescorePath && !existsSync(rescorePath)) die(`--rescore: no such report: ${rescorePath}`);
+if (!rescorePath) {
+  const handle = resolve(primary); // fail fast on missing variables before any parsing
+  void handle;
+}
 
 const cap = entry && 'rpd' in entry ? Math.floor((entry.rpd * entry.throttlePct) / 100) : 0;
 // Requests made today outside this counter (an earlier run that was not counted): `--already-used N`.
@@ -235,13 +241,14 @@ if (alreadyUsed > 0 && !oracle) {
 }
 const usedToday = usage[primary]?.[pacificDate(Date.now())] ?? 0;
 console.log(
-  `${oracle ? 'ORACLE (no model calls)' : `model ${primary} via AI Gateway`}; split ${split}; ${work.length} of ${all.length} invoices`,
+  `${rescorePath ? `RESCORE of ${rescorePath} (no provider requests)` : oracle ? 'ORACLE (no model calls)' : `model ${primary} via AI Gateway`}; split ${split}; ${work.length} of ${all.length} invoices`,
 );
-console.log(
-  `planned requests: ${work.length} extraction + up to ${work.length} repair = at most ${work.length * 2}` +
-    `; gateway cache hits cost none`,
-);
-if (!oracle) {
+if (!rescorePath)
+  console.log(
+    `planned requests: ${work.length} extraction + up to ${work.length} repair = at most ${work.length * 2}` +
+      `; gateway cache hits cost none`,
+  );
+if (!oracle && !rescorePath) {
   console.log(
     `schema: ${schemaMode === 'json' ? 'plain JSON, validated here (--schema plain)' : 'enforced by the provider'}`,
   );
@@ -279,23 +286,33 @@ const items: BatchItem[] = work.map((it) => {
   };
 });
 const byItem = new Map(items.map((b, k) => [b, work[k]]));
-const outcome = await runExtractBatch({
-  items,
-  deps,
-  extractor,
-  policy: { taxRoundingPaise: policy.taxRoundingPaise.value },
-  onParsed: (item, doc) => {
-    current = byItem.get(item);
-    if (current) parseCache.set(current, doc);
-  },
-  onProgress: (done, total) => {
-    if (done % 5 === 0 || done === total) {
-      console.log(
-        `  ${done}/${total}  provider requests ${providerRequests}  calls logged ${rows.length}`,
-      );
-    }
-  },
-});
+const prior = rescorePath
+  ? ((JSON.parse(readFileSync(rescorePath, 'utf8')) as { results: StoredResult[] }).results ?? [])
+  : [];
+const outcome = rescorePath
+  ? await rescoreBatch({
+      prior,
+      items,
+      extractor,
+      policy: { taxRoundingPaise: policy.taxRoundingPaise.value },
+    })
+  : await runExtractBatch({
+      items,
+      deps,
+      extractor,
+      policy: { taxRoundingPaise: policy.taxRoundingPaise.value },
+      onParsed: (item, doc) => {
+        current = byItem.get(item);
+        if (current) parseCache.set(current, doc);
+      },
+      onProgress: (done, total) => {
+        if (done % 5 === 0 || done === total) {
+          console.log(
+            `  ${done}/${total}  provider requests ${providerRequests}  calls logged ${rows.length}`,
+          );
+        }
+      },
+    });
 const { results, failures, stopped, fatal } = outcome;
 if (fatal) {
   console.error(
@@ -368,7 +385,10 @@ for (const f of failures.slice(0, 10)) console.log(`FAILED ${f.id}: ${f.why}`);
 
 mkdirSync(outDir, { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-const file = join(outDir, `extract-${split}${oracle ? '-oracle' : ''}-${stamp}.json`);
+const file = join(
+  outDir,
+  `extract-${split}${oracle ? '-oracle' : ''}${rescorePath ? '-rescore' : ''}-${stamp}.json`,
+);
 writeFileSync(
   file,
   JSON.stringify(
@@ -376,6 +396,7 @@ writeFileSync(
       split,
       oracle,
       slice: sliceN,
+      rescoredFrom: rescorePath ?? null,
       schemaMode,
       providerRequests,
       stopped,

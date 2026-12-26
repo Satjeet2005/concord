@@ -5,7 +5,7 @@ import {
   normalisePlaceOfSupply,
   unverifiedFields,
 } from '@concord/core';
-import type { ExtractResult, ExtractStats } from './extract-invoice';
+import type { ExtractResult, ExtractStats, RawAnswers } from './extract-invoice';
 
 /** The part of datagen `labels/{case}.json` an invoice is scored against. */
 export interface InvoiceLabel {
@@ -184,6 +184,22 @@ export interface InvoiceResult {
   ungrounded: string[];
   /** Ungrounded fields that raise no FIELD_UNVERIFIED and were not nulled: must be empty. */
   invariantViolations: string[];
+  /** The model's answers before grounding, so the run can be re-scored with no provider request. */
+  raw: RawAnswers;
+  /** The values that came out of grounding and the policy, as the pipeline would store them. */
+  extracted: ExtractedField[];
+}
+
+export interface ExtractedField {
+  key: string;
+  raw: string | null;
+  norm: string | number | null;
+  grounded: boolean;
+  reason?: string;
+  derived: boolean;
+  dropped: boolean;
+  critical: boolean;
+  confidence: number;
 }
 
 /** One scored invoice, ready for `buildReport`. */
@@ -199,6 +215,18 @@ export function resultOf(
     unverified: unverifiedFields(extraction.fields).map((f) => f.key),
     invariantViolations: ungroundedWithoutException(extraction.fields).map((f) => f.key),
     ungrounded: extraction.fields.filter((f) => !f.grounded).map((f) => f.key),
+    raw: extraction.raw,
+    extracted: extraction.fields.map((f) => ({
+      key: f.key,
+      raw: f.raw,
+      norm: f.norm,
+      grounded: f.grounded,
+      ...(f.reason ? { reason: f.reason } : {}),
+      derived: f.derived,
+      dropped: f.dropped,
+      critical: f.critical,
+      confidence: f.confidence,
+    })),
   };
 }
 
