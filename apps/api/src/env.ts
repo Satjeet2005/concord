@@ -7,6 +7,9 @@ export interface Env {
   /** One Workflow instance per batch. T-18 puts the BatchAgent in front of it. */
   RECONCILE: Workflow;
   AI_GATEWAY_ID: string;
+  /** Workers AI (embeddings) and the policy index. */
+  AI: Ai;
+  POLICY_INDEX: VectorizeIndex;
   /** The batch's live-state Durable Object (Agents SDK). */
   BATCH_AGENT: DurableObjectNamespace<BatchAgent>;
   /** Secrets, set with `wrangler secret put` */

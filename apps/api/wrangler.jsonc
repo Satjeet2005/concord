@@ -52,8 +52,10 @@
         }
       ],
       "kv_namespaces": [{ "binding": "CONFIG", "id": "ab4549ff5713466f9c7061642d1bb4fd" }],
-      "vectorize": [{ "binding": "POLICY_INDEX", "index_name": "concord-staging-policy" }],
-      "ai": { "binding": "AI" },
+      "vectorize": [
+        { "binding": "POLICY_INDEX", "index_name": "concord-staging-policy", "remote": true }
+      ],
+      "ai": { "binding": "AI", "remote": true },
       "workflows": [
         {
           "name": "concord-staging-reconcile",

@@ -142,6 +142,7 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 - `uv run python -m datagen.policy --write`: regenerate `apps/api/config/policy/` (policy markdown and JSON)
 - `uv run evals --split dev --stub`: score the built-in everything-`ready` stub and write `evals/reports/` (T-09)
 - `uv run evals --split dev --base-url <url>`: score a real API (needs `CONCORD_CI_TOKEN`; `--rpm` parses but is not applied until the pipeline makes model calls)
+- `node --import tsx scripts/policy-rag.ts index|eval`: T-20 index the policy and dev contracts into the staging Vectorize index, or measure recall@3 on the 30 labelled questions (wrangler login, remote bindings)
 - `pnpm export-corrections`: turn reviewer corrections into dev-split cases (planned)
 
 ## Repo map
@@ -191,3 +192,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0030 | 2026-12-26 | T-19: match groups by PO or vendor across batches, token Jaccard only (no embeddings), `FIELD_UNVERIFIED`, TAX_MATH_ERROR on null total open | `docs/decisions/0030-t19-match-route.md` |
 | 0031 | 2026-12-26 | WebSocket auth via Sec-WebSocket-Protocol (`concord.v1`, `bearer.<token>`), no query token; chained routes and `AppType` for `hc` | `docs/decisions/0031-ws-auth-and-typed-client.md` |
 | 0032 | 2026-12-26 | Unverified totals suppress TAX_MATH_ERROR checks that read them; line matching stays Jaccard-only (embeddings for policy RAG only); account id as a var; two items move to T-26 | `docs/decisions/0032-t19-followups.md` |
+| 0033 | 2026-12-26 | T-20: hand chunker, Workers AI + Vectorize behind `Embedder`/`VectorStore`, `searchPolicy`, reindex route; recall@3 0.967 | `docs/decisions/0033-t20-policy-retrieval.md` |
