@@ -20,6 +20,7 @@ import {
 import { cn } from '../../lib/cn';
 import { codeLabel, STATUS_LABEL } from '../../lib/codes';
 import { formatDate, formatInr, formatQty, formatRateBp } from '../../lib/money';
+import { scrollBehavior } from '../../lib/motion';
 import type { CitedValue, DecisionAction, InvoiceDetail } from '../../lib/types';
 import { DecisionBar } from '../issues/DecisionBar';
 import { ExceptionCard } from '../issues/ExceptionCard';
@@ -222,7 +223,7 @@ export function ReviewPage() {
   const pick = (key: string) => {
     const [scope, a] = key.split('.');
     const el = document.getElementById(scope === 'line' ? `fld-line.${a}` : `fld-${key}`);
-    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
     setActive(scope === 'line' ? `line.${a}` : key);
   };
 
