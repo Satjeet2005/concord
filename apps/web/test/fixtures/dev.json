@@ -1,0 +1,1557 @@
+{
+  "vendors": [
+    {
+      "bank_account": "39898718565",
+      "bank_ifsc": "PUNB0UF6JTM",
+      "city": "Asansol",
+      "gstin": "19MUZCD3602I1ZR",
+      "id": "ven_3683R8MZQVYWK6J8RSVY2DYFB8",
+      "name": "Dash Associates Ltd",
+      "pan": "MUZCD3602I",
+      "state_code": "19",
+      "state_name": "West Bengal"
+    },
+    {
+      "bank_account": "639195516261",
+      "bank_ifsc": "SBIN0ZAH4R8",
+      "city": "Nashik",
+      "gstin": "27NPNCS1299P1Z5",
+      "id": "ven_6Y83WA8HY9ZHESAFM71HYYCZR4",
+      "name": "Sami Impex Ltd",
+      "pan": "NPNCS1299P",
+      "state_code": "27",
+      "state_name": "Maharashtra"
+    },
+    {
+      "bank_account": "4745534659515568",
+      "bank_ifsc": "UTIB0KSM3A1",
+      "city": "Kolkata",
+      "gstin": "19IITCL6460H1Z6",
+      "id": "ven_3YT34XN4TWFTB2D60HCXG70TEW",
+      "name": "Lalla Distributors Pvt Ltd",
+      "pan": "IITCL6460H",
+      "state_code": "19",
+      "state_name": "West Bengal"
+    },
+    {
+      "bank_account": "10459721992725",
+      "bank_ifsc": "BARB0M3XYFV",
+      "city": "Durgapur",
+      "gstin": "19WIFCY8996P1ZR",
+      "id": "ven_6ERNSHZADNDR4QZ23KQY5HRVGD",
+      "name": "Yadav Impex Pvt Ltd",
+      "pan": "WIFCY8996P",
+      "state_code": "19",
+      "state_name": "West Bengal"
+    },
+    {
+      "bank_account": "3556721429680809",
+      "bank_ifsc": "UTIB0YC3QKD",
+      "city": "Thane",
+      "gstin": "27FTFCB0743X1ZR",
+      "id": "ven_51WN5S7Y284CJ9ZVH23C8EQJ8Q",
+      "name": "Balay Solutions Private Limited",
+      "pan": "FTFCB0743X",
+      "state_code": "27",
+      "state_name": "Maharashtra"
+    },
+    {
+      "bank_account": "3398333717608074",
+      "bank_ifsc": "UTIB0E57LPN",
+      "city": "Pune",
+      "gstin": "27BDCCC0173Q1Z8",
+      "id": "ven_1YH6SX0KCQADEB4NC8B7JV37RD",
+      "name": "Chaudry Impex LLP",
+      "pan": "BDCCC0173Q",
+      "state_code": "27",
+      "state_name": "Maharashtra"
+    },
+    {
+      "bank_account": "490659041933",
+      "bank_ifsc": "PUNB0AP9KPU",
+      "city": "Surat",
+      "gstin": "24QFHCA6289G1ZS",
+      "id": "ven_3GG1GEDYCZR76E5BYK140D1SN8",
+      "name": "Ahuja Impex Ltd",
+      "pan": "QFHCA6289G",
+      "state_code": "24",
+      "state_name": "Gujarat"
+    },
+    {
+      "bank_account": "839573126695822",
+      "bank_ifsc": "ICIC0GH6DXR",
+      "city": "Bengaluru",
+      "gstin": "29AQNCC5472A1ZO",
+      "id": "ven_7AQ9H7PSNJ4AE8SC6PB8JBX7PG",
+      "name": "Choudhury Distributors Ltd",
+      "pan": "AQNCC5472A",
+      "state_code": "29",
+      "state_name": "Karnataka"
+    },
+    {
+      "bank_account": "630794172045",
+      "bank_ifsc": "HDFC0Y8N2JZ",
+      "city": "Lucknow",
+      "gstin": "09ZUDCC0328T1ZF",
+      "id": "ven_727MR9RN7EQ5X5E482KVWTWR5E",
+      "name": "Chanda Solutions Private Limited",
+      "pan": "ZUDCC0328T",
+      "state_code": "09",
+      "state_name": "Uttar Pradesh"
+    },
+    {
+      "bank_account": "800419219771912",
+      "bank_ifsc": "KKBK0KSP58N",
+      "city": "Mangaluru",
+      "gstin": "29MMRCK8501M1ZR",
+      "id": "ven_57Q9569HVBYNAR8HT99ZM7TFXY",
+      "name": "Konda Impex Private Limited",
+      "pan": "MMRCK8501M",
+      "state_code": "29",
+      "state_name": "Karnataka"
+    },
+    {
+      "bank_account": "768140442298127",
+      "bank_ifsc": "HDFC07HJV5Q",
+      "city": "New Delhi",
+      "gstin": "07LZHCB7653V1ZY",
+      "id": "ven_7QN58P71CEYNRM2SWK4G9RGDYE",
+      "name": "Balan Traders Pvt Ltd",
+      "pan": "LZHCB7653V",
+      "state_code": "07",
+      "state_name": "Delhi"
+    },
+    {
+      "bank_account": "8490828877192763",
+      "bank_ifsc": "YESB0LYNPLW",
+      "city": "Gandhinagar",
+      "gstin": "24GRZCO6873V1ZO",
+      "id": "ven_7P8GDV9QADY2XEMMYFFB9Z6E78",
+      "name": "Oak Impex Ltd",
+      "pan": "GRZCO6873V",
+      "state_code": "24",
+      "state_name": "Gujarat"
+    }
+  ],
+  "invoices": [
+    {
+      "id": "inv_c_0001_1",
+      "docId": "doc_c_0001_1",
+      "filename": "invoice_c_0001_1.pdf",
+      "invoiceNumber": "INV81",
+      "vendorName": "Dash Associates Ltd",
+      "vendorGstin": "19MUZCD3602I1ZR",
+      "poNumber": "PO/26-27/0001",
+      "invoiceDate": "2026-09-05",
+      "totalPaise": 2182464,
+      "status": "exception",
+      "amountAtRiskPaise": 2182464,
+      "exceptionCodes": ["GST_RATE_INVALID", "NO_PO"],
+      "requiredRole": "clerk",
+      "updatedAt": 1766000060000,
+      "original": null,
+      "lines": [
+        {
+          "lineNo": 1,
+          "sku": "GLV-NIT",
+          "hsn": "4015",
+          "description": "Nitrile Gloves Box",
+          "uom": "PCS",
+          "qtyMilli": 27000,
+          "unitPricePaise": 48400,
+          "taxablePaise": 1306800,
+          "gstRateBp": 2800,
+          "taxPaise": 365904,
+          "poLineNo": null
+        },
+        {
+          "lineNo": 2,
+          "sku": "SOP-HND",
+          "hsn": "3401",
+          "description": "Hand Wash 500ml",
+          "uom": "PCS",
+          "qtyMilli": 32000,
+          "unitPricePaise": 13500,
+          "taxablePaise": 432000,
+          "gstRateBp": 1800,
+          "taxPaise": 77760,
+          "poLineNo": null
+        }
+      ],
+      "exceptions": [
+        {
+          "code": "GST_RATE_INVALID",
+          "subject": "line:1",
+          "facts": {
+            "gstRateBp": 2800,
+            "sku": "GLV-NIT"
+          },
+          "amountAtRiskPaise": 365904
+        },
+        {
+          "code": "NO_PO",
+          "subject": "invoice",
+          "facts": {
+            "invoiceNumber": "INV81",
+            "supplierGstin": "19MUZCD3602I1ZR"
+          },
+          "amountAtRiskPaise": 2182464
+        }
+      ]
+    },
+    {
+      "id": "inv_c_0003_1",
+      "docId": "doc_c_0003_1",
+      "filename": "invoice_c_0003_1.pdf",
+      "invoiceNumber": "00077/2026",
+      "vendorName": "Sami Impex Ltd",
+      "vendorGstin": "27NPNCS1299P1Z5",
+      "poNumber": "PO/26-27/0003",
+      "invoiceDate": "2026-09-25",
+      "totalPaise": 591888,
+      "status": "exception",
+      "amountAtRiskPaise": 591888,
+      "exceptionCodes": ["BANK_CHANGED", "NO_PO"],
+      "requiredRole": "manager",
+      "updatedAt": 1766000120000,
+      "original": null,
+      "lines": [
+        {
+          "lineNo": 1,
+          "sku": "EXT-4S",
+          "hsn": "8536",
+          "description": "Power Strip 4 Way 2 Metre",
+          "uom": "PCS",
+          "qtyMilli": 19000,
+          "unitPricePaise": 26400,
+          "taxablePaise": 501600,
+          "gstRateBp": 1800,
+          "taxPaise": 90288,
+          "poLineNo": null
+        }
+      ],
+      "exceptions": [
+        {
+          "code": "BANK_CHANGED",
+          "subject": "invoice",
+          "facts": {
+            "invoiceNumber": "00077/2026",
+            "supplierGstin": "27NPNCS1299P1Z5"
+          },
+          "amountAtRiskPaise": 591888
+        },
+        {
+          "code": "NO_PO",
+          "subject": "invoice",
+          "facts": {
+            "invoiceNumber": "00077/2026",
+            "supplierGstin": "27NPNCS1299P1Z5"
+          },
+          "amountAtRiskPaise": 591888
+        }
+      ]
+    },
+    {
+      "id": "inv_c_0004_1",
+      "docId": "doc_c_0004_1",
+      "filename": "invoice_c_0004_1.pdf",
+      "invoiceNumber": "LAL/0020",
+      "vendorName": "Lalla Distributors Pvt Ltd",
+      "vendorGstin": "19IITCL6460H1Z6",
+      "poNumber": "PO/26-27/0004",
+      "invoiceDate": "2026-09-02",
+      "totalPaise": 3911982,
+      "status": "exception",
+      "amountAtRiskPaise": 3911982,
+      "exceptionCodes": ["BANK_CHANGED", "QTY_OVER_ORDERED"],
+      "requiredRole": "manager",
+      "updatedAt": 1766000180000,
+      "original": null,
+      "lines": [
+        {
+          "lineNo": 1,
+          "sku": "TRC-LED",
+          "hsn": "8513",
+          "description": "Rechargeable LED Flashlight",
+          "uom": "PCS",
+          "qtyMilli": 12000,
+          "unitPricePaise": 26300,
+          "taxablePaise": 315600,
+          "gstRateBp": 1800,
+          "taxPaise": 56808,
+          "poLineNo": 1
+        },
+        {
+          "lineNo": 2,
+          "sku": "MLK-1L",
+          "hsn": "0401",
+          "description": "Milk 1L Packet",
+          "uom": "PCS",
+          "qtyMilli": 40000,
+          "unitPricePaise": 6500,
+          "taxablePaise": 260000,
+          "gstRateBp": 0,
+          "taxPaise": 0,
+          "poLineNo": 2
+        },
+        {
+          "lineNo": 3,
+          "sku": "GLV-NIT",
+          "hsn": "4015",
+          "description": "Disposable Nitrile Gloves Box",
+          "uom": "PCS",
+          "qtyMilli": 32000,
+          "unitPricePaise": 55600,
+          "taxablePaise": 1779200,
+          "gstRateBp": 1800,
+          "taxPaise": 320256,
+          "poLineNo": 3
+        },
+        {
+          "lineNo": 4,
+          "sku": "CBL-HDMI",
+          "hsn": "8544",
+          "description": "HDMI Cable 2m",
+          "uom": "PCS",
+          "qtyMilli": 23000,
+          "unitPricePaise": 39300,
+          "taxablePaise": 903900,
+          "gstRateBp": 1800,
+          "taxPaise": 162702,
+          "poLineNo": 4
+        },
+        {
+          "lineNo": 5,
+          "sku": "TPE-CLR",
+          "hsn": "3919",
+          "description": "Cello Tape Clear",
+          "uom": "PCS",
+          "qtyMilli": 11000,
+          "unitPricePaise": 3900,
+          "taxablePaise": 42900,
+          "gstRateBp": 1800,
+          "taxPaise": 7722,
+          "poLineNo": 5
+        },
+        {
+          "lineNo": 6,
+          "sku": "PEN-BLK",
+          "hsn": "9608",
+          "description": "Black Ball Point Pen 0.7mm",
+          "uom": "PCS",
+          "qtyMilli": 41000,
+          "unitPricePaise": 1300,
+          "taxablePaise": 53300,
+          "gstRateBp": 1800,
+          "taxPaise": 9594,
+          "poLineNo": 6
+        }
+      ],
+      "exceptions": [
+        {
+          "code": "BANK_CHANGED",
+          "subject": "invoice",
+          "facts": {
+            "invoiceNumber": "LAL/0020",
+            "supplierGstin": "19IITCL6460H1Z6"
+          },
+          "amountAtRiskPaise": 3911982
+        },
+        {
+          "code": "QTY_OVER_ORDERED",
+          "subject": "line:2",
+          "facts": {
+            "orderedMilli": 39000,
+            "acceptedMilli": 40000,
+            "billedMilli": 40000,
+            "sku": "MLK-1L"
+          },
+          "amountAtRiskPaise": 6500
+        }
+      ]
+    },
+    {
+      "id": "inv_c_0006_1",
+      "docId": "doc_c_0006_1",
+      "filename": "invoice_c_0006_1.pdf",
+      "invoiceNumber": "00408/2026",
+      "vendorName": "Yadav Impex Pvt Ltd",
+      "vendorGstin": "19WIFCY8996P1ZR",
+      "poNumber": "PO/26-27/0006",
+      "invoiceDate": "2026-08-30",
+      "totalPaise": 24325346,
+      "status": "exception",
+      "amountAtRiskPaise": 3974946,
+      "exceptionCodes": ["QTY_OVER_RECEIVED", "TAX_TYPE_MISMATCH"],
+      "requiredRole": "clerk",
+      "updatedAt": 1766000240000,
+      "original": null,
+      "lines": [
+        {
+          "lineNo": 1,
+          "sku": "LAP-7440",
+          "hsn": "8471",
+          "description": "Latitude 7440 Ultrabook",
+          "uom": "PCS",
+          "qtyMilli": 2000,
+          "unitPricePaise": 9545900,
+          "taxablePaise": 19091800,
+          "gstRateBp": 1800,
+          "taxPaise": 3436524,
+          "poLineNo": 1
+        },
+        {
+          "lineNo": 2,
+          "sku": "BAT-AAA",
+          "hsn": "8506",
+          "description": "Duracell AAA Alkaline Battery",
+          "uom": "PCS",
+          "qtyMilli": 12000,
+          "unitPricePaise": 2100,
+          "taxablePaise": 25200,
+          "gstRateBp": 1800,
+          "taxPaise": 4536,
+          "poLineNo": 2
+        },
+        {
+          "lineNo": 3,
+          "sku": "BUB-WRP",
+          "hsn": "3920",
+          "description": "Bubble Film 1m x 50m",
+          "uom": "PCS",
+          "qtyMilli": 17000,
+          "unitPricePaise": 88100,
+          "taxablePaise": 1497700,
+          "gstRateBp": 1800,
+          "taxPaise": 269586,
+          "poLineNo": 3
+        }
+      ],
+      "exceptions": [
+        {
+          "code": "QTY_OVER_RECEIVED",
+          "subject": "line:3",
+          "facts": {
+            "orderedMilli": 25000,
+            "acceptedMilli": 14000,
+            "billedMilli": 17000,
+            "sku": "BUB-WRP"
+          },
+          "amountAtRiskPaise": 264300
+        },
+        {
+          "code": "TAX_TYPE_MISMATCH",
+          "subject": "invoice",
+          "facts": {
+            "cgstPaise": 1855323,
+            "sgstPaise": 1855323,
+            "igstPaise": 0,
+            "supplierGstin": "19WIFCY8996P1ZR"
+          },
+          "amountAtRiskPaise": 3710646
+        }
+      ]
+    },
+    {
+      "id": "inv_c_0010_1",
+      "docId": "doc_c_0010_1",
+      "filename": "invoice_c_0010_1.pdf",
+      "invoiceNumber": "LAL/0038",
+      "vendorName": "Lalla Distributors Pvt Ltd",
+      "vendorGstin": "19IITCL6460H1Z6",
+      "poNumber": "PO/26-27/0010",
+      "invoiceDate": "2026-09-23",
+      "totalPaise": 4270896,
+      "status": "exception",
+      "amountAtRiskPaise": 9603,
+      "exceptionCodes": ["NO_RECEIPT", "PRICE_VARIANCE"],
+      "requiredRole": "clerk",
+      "updatedAt": 1766000300000,
+      "original": null,
+      "lines": [
+        {
+          "lineNo": 1,
+          "sku": null,
+          "hsn": "4823",
+          "description": "Disposable Paper Cup 150ml Pack",
+          "uom": "PCS",
+          "qtyMilli": 33000,
+          "unitPricePaise": 7891,
+          "taxablePaise": 260403,
+          "gstRateBp": 1800,
+          "taxPaise": 46873,
+          "poLineNo": 1
+        },
+        {
+          "lineNo": 2,
+          "sku": "GLV-NIT",
+          "hsn": "4015",
+          "description": "Nitrile Gloves Powder Free Medium",
+          "uom": "PCS",
+          "qtyMilli": 57000,
+          "unitPricePaise": 55600,
+          "taxablePaise": 3169200,
+          "gstRateBp": 1800,
+          "taxPaise": 570456,
+          "poLineNo": 2
+        },
+        {
+          "lineNo": 3,
+          "sku": "HLD-B22",
+          "hsn": "8536",
+          "description": "B22 Batten Holder",
+          "uom": "PCS",
+          "qtyMilli": 8000,
+          "unitPricePaise": 2600,
+          "taxablePaise": 20800,
+          "gstRateBp": 1800,
+          "taxPaise": 3744,
+          "poLineNo": 3
+        },
+        {
+          "lineNo": 4,
+          "sku": "CTN-5P",
+          "hsn": "4819",
+          "description": "Carton 5 Ply 18x12x10",
+          "uom": "PCS",
+          "qtyMilli": 26000,
+          "unitPricePaise": 6500,
+          "taxablePaise": 169000,
+          "gstRateBp": 1800,
+          "taxPaise": 30420,
+          "poLineNo": 4
+        }
+      ],
+      "exceptions": [
+        {
+          "code": "NO_RECEIPT",
+          "subject": "line:2",
+          "facts": {},
+          "amountAtRiskPaise": 0
+        },
+        {
+          "code": "PRICE_VARIANCE",
+          "subject": "line:1",
+          "facts": {
+            "poUnitPricePaise": 7600,
+            "invoiceUnitPricePaise": 7891,
+            "qtyMilli": 33000,
+            "sku": null
+          },
+          "amountAtRiskPaise": 9603
+        }
+      ]
+    },
+    {
+      "id": "inv_c_0011_1",
+      "docId": "doc_c_0011_1",
+      "filename": "invoice_c_0011_1.pdf",
+      "invoiceNumber": "00101/2026",
+      "vendorName": "Sami Impex Ltd",
+      "vendorGstin": "27NPNCS1299P1Z5",
+      "poNumber": "PO/26-27/0011",
+      "invoiceDate": "2026-09-13",
+      "totalPaise": 782812,
+      "status": "exception",
+      "amountAtRiskPaise": 0,
+      "exceptionCodes": ["NO_RECEIPT", "UNMATCHED_LINE"],
+      "requiredRole": "clerk",
+      "updatedAt": 1766000360000,
+      "original": null,
+      "lines": [
+        {
+          "lineNo": 1,
+          "sku": "TPE-INS",
+          "hsn": "3919",
+          "description": "PVC Electrical Tape Black",
+          "uom": "PCS",
+          "qtyMilli": 25000,
+          "unitPricePaise": 1600,
+          "taxablePaise": 40000,
+          "gstRateBp": 1800,
+          "taxPaise": 7200,
+          "poLineNo": 1
+        },
+        {
+          "lineNo": 2,
+          "sku": "BAG-DST",
+          "hsn": "3923",
+          "description": "Dustbin Liner Bags Medium",
+          "uom": "PCS",
+          "qtyMilli": 15000,
+          "unitPricePaise": 9000,
+          "taxablePaise": 135000,
+          "gstRateBp": 1800,
+          "taxPaise": 24300,
+          "poLineNo": 2
+        },
+        {
+          "lineNo": 3,
+          "sku": "FAN-PED",
+          "hsn": "8414",
+          "description": "Pedestal Fan",
+          "uom": "PCS",
+          "qtyMilli": 2000,
+          "unitPricePaise": 244200,
+          "taxablePaise": 488400,
+          "gstRateBp": 1800,
+          "taxPaise": 87912,
+          "poLineNo": null
+        }
+      ],
+      "exceptions": [
+        {
+          "code": "NO_RECEIPT",
+          "subject": "line:2",
+          "facts": {},
+          "amountAtRiskPaise": 0
+        },
+        {
+          "code": "UNMATCHED_LINE",
+          "subject": "line:3",
+          "facts": {},
+          "amountAtRiskPaise": 0
+        }
+      ]
+    },
+    {
+      "id": "inv_c_0012_1",
+      "docId": "doc_c_0012_1",
+      "filename": "invoice_c_0012_1.pdf",
+      "invoiceNumber": "INV428",
+      "vendorName": "Balay Solutions Private Limited",
+      "vendorGstin": "27FTFCB0743X1ZR",
+      "poNumber": "PO/26-27/0012",
+      "invoiceDate": "2026-09-07",
+      "totalPaise": 3158602,
+      "status": "approved",
+      "amountAtRiskPaise": 0,
+      "exceptionCodes": [],
+      "requiredRole": null,
+      "updatedAt": 1766000420000,
+      "original": null,
+      "lines": [
+        {
+          "lineNo": 1,
+          "sku": "GLV-NIT",
+          "hsn": "4015",
+          "description": "Nitrile Gloves Powder Free Medium",
+          "uom": "PCS",
+          "qtyMilli": 34000,
+          "unitPricePaise": 55600,
+          "taxablePaise": 1890400,
+          "gstRateBp": 1800,
+          "taxPaise": 340272,
+          "poLineNo": 1
+        },
+        {
+          "lineNo": 2,
+          "sku": "TRC-LED",
+          "hsn": "8513",
+          "description": "Eveready LED Torch Rechargeable",
+          "uom": "PCS",
+          "qtyMilli": 7000,
+          "unitPricePaise": 28100,
+          "taxablePaise": 196700,
+          "gstRateBp": 1800,
+          "taxPaise": 35406,
+          "poLineNo": 2
+        },
+        {
+          "lineNo": 3,
+          "sku": "MRK-WB",
+          "hsn": "9608",
+          "description": "Dry Erase Marker Black",
+          "uom": "PCS",
+          "qtyMilli": 52000,
+          "unitPricePaise": 3400,
+          "taxablePaise": 176800,
+          "gstRateBp": 1800,
+          "taxPaise": 31824,
+          "poLineNo": 3
+        },
+        {
+          "lineNo": 4,
+          "sku": "ENR-250",
+          "hsn": "2202",
+          "description": "Energy Drink 250ml",
+          "uom": "PCS",
+          "qtyMilli": 30000,
+          "unitPricePaise": 11600,
+          "taxablePaise": 348000,
+          "gstRateBp": 4000,
+          "taxPaise": 139200,
+          "poLineNo": 4
+        }
+      ],
+      "exceptions": []
+    },
+    {
+      "id": "inv_c_0013_1",
+      "docId": "doc_c_0013_1",
+      "filename": "invoice_c_0013_1.pdf",
+      "invoiceNumber": "INV/26-27/0411",
+      "vendorName": "Chaudry Impex LLP",
+      "vendorGstin": "27BDCCC0173Q1Z8",
+      "poNumber": "PO/26-27/0013",
+      "invoiceDate": "2026-09-13",
+      "totalPaise": 17509784,
+      "status": "ready",
+      "amountAtRiskPaise": 0,
+      "exceptionCodes": [],
+      "requiredRole": null,
+      "updatedAt": 1766000480000,
+      "original": null,
+      "lines": [
+        {
+          "lineNo": 1,
+          "sku": "MCB-16",
+          "hsn": "8536",
+          "description": "MCB 16A SP",
+          "uom": "PCS",
+          "qtyMilli": 9000,
+          "unitPricePaise": 25600,
+          "taxablePaise": 230400,
+          "gstRateBp": 1800,
+          "taxPaise": 41472,
+          "poLineNo": 1
+        },
+        {
+          "lineNo": 2,
+          "sku": "DSK-LSH",
+          "hsn": "9403",
+          "description": "L-Shaped Desk",
+          "uom": "PCS",
+          "qtyMilli": 5000,
+          "unitPricePaise": 1660000,
+          "taxablePaise": 8300000,
+          "gstRateBp": 1800,
+          "taxPaise": 1494000,
+          "poLineNo": 2
+        },
+        {
+          "lineNo": 3,
+          "sku": "SWT-24",
+          "hsn": "8517",
+          "description": "Netgear 24 Port Gigabit Switch",
+          "uom": "PCS",
+          "qtyMilli": 6000,
+          "unitPricePaise": 1051400,
+          "taxablePaise": 6308400,
+          "gstRateBp": 1800,
+          "taxPaise": 1135512,
+          "poLineNo": 3
+        }
+      ],
+      "exceptions": []
+    },
+    {
+      "id": "inv_c_0014_1",
+      "docId": "doc_c_0014_1",
+      "filename": "invoice_c_0014_1.pdf",
+      "invoiceNumber": "INV179",
+      "vendorName": "Ahuja Impex Ltd",
+      "vendorGstin": "24QFHCA6289G1ZS",
+      "poNumber": "PO/26-27/0014",
+      "invoiceDate": "2026-09-29",
+      "totalPaise": 975978,
+      "status": "ready",
+      "amountAtRiskPaise": 0,
+      "exceptionCodes": [],
+      "requiredRole": null,
+      "updatedAt": 1766000540000,
+      "original": null,
+      "lines": [
+        {
+          "lineNo": 1,
+          "sku": "ANC-12",
+          "hsn": "7318",
+          "description": "Wedge Anchor Bolt 12 mm",
+          "uom": "PCS",
+          "qtyMilli": 7000,
+          "unitPricePaise": 1600,
+          "taxablePaise": 11200,
+          "gstRateBp": 1800,
+          "taxPaise": 2016,
+          "poLineNo": 1
+        },
+        {
+          "lineNo": 2,
+          "sku": "MCB-16",
+          "hsn": "8536",
+          "description": "16 Amp SP MCB C Curve",
+          "uom": "PCS",
+          "qtyMilli": 27000,
+          "unitPricePaise": 24300,
+          "taxablePaise": 656100,
+          "gstRateBp": 1800,
+          "taxPaise": 118098,
+          "poLineNo": 2
+        },
+        {
+          "lineNo": 3,
+          "sku": "SWT-6A",
+          "hsn": "8536",
+          "description": "Switch 6A",
+          "uom": "PCS",
+          "qtyMilli": 34000,
+          "unitPricePaise": 4700,
+          "taxablePaise": 159800,
+          "gstRateBp": 1800,
+          "taxPaise": 28764,
+          "poLineNo": 3
+        }
+      ],
+      "exceptions": []
+    },
+    {
+      "id": "inv_c_0014_2",
+      "docId": "doc_c_0014_2",
+      "filename": "invoice_c_0014_2.pdf",
+      "invoiceNumber": "INV 179",
+      "vendorName": "Ahuja Impex Ltd",
+      "vendorGstin": "24QFHCA6289G1ZS",
+      "poNumber": "PO/26-27/0014",
+      "invoiceDate": "2026-10-07",
+      "totalPaise": 975978,
+      "status": "exception",
+      "amountAtRiskPaise": 975978,
+      "exceptionCodes": ["DUPLICATE_INVOICE"],
+      "requiredRole": "clerk",
+      "updatedAt": 1766000600000,
+      "original": {
+        "invoiceNumber": "INV179",
+        "invoiceDate": "2026-09-29",
+        "totalPaise": 975978,
+        "taxablePaise": 827100,
+        "bankAccount": "490659041933",
+        "lineCount": 3
+      },
+      "lines": [
+        {
+          "lineNo": 1,
+          "sku": "ANC-12",
+          "hsn": "7318",
+          "description": "Wedge Anchor Bolt 12 mm",
+          "uom": "PCS",
+          "qtyMilli": 7000,
+          "unitPricePaise": 1600,
+          "taxablePaise": 11200,
+          "gstRateBp": 1800,
+          "taxPaise": 2016,
+          "poLineNo": 1
+        },
+        {
+          "lineNo": 2,
+          "sku": "MCB-16",
+          "hsn": "8536",
+          "description": "16 Amp SP MCB C Curve",
+          "uom": "PCS",
+          "qtyMilli": 27000,
+          "unitPricePaise": 24300,
+          "taxablePaise": 656100,
+          "gstRateBp": 1800,
+          "taxPaise": 118098,
+          "poLineNo": 2
+        },
+        {
+          "lineNo": 3,
+          "sku": "SWT-6A",
+          "hsn": "8536",
+          "description": "Switch 6A",
+          "uom": "PCS",
+          "qtyMilli": 34000,
+          "unitPricePaise": 4700,
+          "taxablePaise": 159800,
+          "gstRateBp": 1800,
+          "taxPaise": 28764,
+          "poLineNo": 3
+        }
+      ],
+      "exceptions": [
+        {
+          "code": "DUPLICATE_INVOICE",
+          "subject": "invoice",
+          "facts": {
+            "invoiceNumber": "INV 179",
+            "supplierGstin": "24QFHCA6289G1ZS"
+          },
+          "amountAtRiskPaise": 975978
+        }
+      ]
+    },
+    {
+      "id": "inv_c_0016_1",
+      "docId": "doc_c_0016_1",
+      "filename": "invoice_c_0016_1.pdf",
+      "invoiceNumber": "INV/26-27/0091",
+      "vendorName": "Choudhury Distributors Ltd",
+      "vendorGstin": "29AQNCC5472A1ZO",
+      "poNumber": "PO/26-27/0016",
+      "invoiceDate": "2026-08-22",
+      "totalPaise": 126142,
+      "status": "ready",
+      "amountAtRiskPaise": 0,
+      "exceptionCodes": [],
+      "requiredRole": null,
+      "updatedAt": 1766000660000,
+      "original": null,
+      "lines": [
+        {
+          "lineNo": 1,
+          "sku": "PLT-WD",
+          "hsn": "4415",
+          "description": "Wooden Pallet 1200x1000",
+          "uom": "PCS",
+          "qtyMilli": 1000,
+          "unitPricePaise": 91600,
+          "taxablePaise": 91600,
+          "gstRateBp": 1800,
+          "taxPaise": 16488,
+          "poLineNo": 1
+        },
+        {
+          "lineNo": 2,
+          "sku": "HLT-Y",
+          "hsn": "9608",
+          "description": "Highlighter Yellow",
+          "uom": "PCS",
+          "qtyMilli": 9000,
+          "unitPricePaise": 1700,
+          "taxablePaise": 15300,
+          "gstRateBp": 1800,
+          "taxPaise": 2754,
+          "poLineNo": 2
+        }
+      ],
+      "exceptions": []
+    },
+    {
+      "id": "inv_c_0019_1",
+      "docId": "doc_c_0019_1",
+      "filename": "invoice_c_0019_1.pdf",
+      "invoiceNumber": "INV/26-27/0249",
+      "vendorName": "Chanda Solutions Private Limited",
+      "vendorGstin": "09ZUDCC0328T1ZF",
+      "poNumber": "PO/26-27/0019",
+      "invoiceDate": "2026-09-28",
+      "totalPaise": 39984772,
+      "status": "ready",
+      "amountAtRiskPaise": 0,
+      "exceptionCodes": [],
+      "requiredRole": null,
+      "updatedAt": 1766000720000,
+      "original": null,
+      "lines": [
+        {
+          "lineNo": 1,
+          "sku": "CAB-PED",
+          "hsn": "9403",
+          "description": "Drawer Pedestal 3 Drawer",
+          "uom": "PCS",
+          "qtyMilli": 10000,
+          "unitPricePaise": 675700,
+          "taxablePaise": 6757000,
+          "gstRateBp": 1800,
+          "taxPaise": 1216260,
+          "poLineNo": 1
+        },
+        {
+          "lineNo": 2,
+          "sku": "DSK-STD",
+          "hsn": "9403",
+          "description": "Standing Desk Electric",
+          "uom": "PCS",
+          "qtyMilli": 13000,
+          "unitPricePaise": 2086800,
+          "taxablePaise": 27128400,
+          "gstRateBp": 1800,
+          "taxPaise": 4883112,
+          "poLineNo": 2
+        }
+      ],
+      "exceptions": []
+    },
+    {
+      "id": "inv_c_0020_1",
+      "docId": "doc_c_0020_1",
+      "filename": "invoice_c_0020_1.pdf",
+      "invoiceNumber": "INV450",
+      "vendorName": "Konda Impex Private Limited",
+      "vendorGstin": "29MMRCK8501M1ZR",
+      "poNumber": "PO/26-27/0020",
+      "invoiceDate": "2026-08-06",
+      "totalPaise": 6744874,
+      "status": "approved",
+      "amountAtRiskPaise": 0,
+      "exceptionCodes": [],
+      "requiredRole": null,
+      "updatedAt": 1766000780000,
+      "original": null,
+      "lines": [
+        {
+          "lineNo": 1,
+          "sku": "SLT-1K",
+          "hsn": "2501",
+          "description": "Salt 1kg",
+          "uom": "PCS",
+          "qtyMilli": 8000,
+          "unitPricePaise": 2500,
+          "taxablePaise": 20000,
+          "gstRateBp": 0,
+          "taxPaise": 0,
+          "poLineNo": 1
+        },
+        {
+          "lineNo": 2,
+          "sku": "HLM-SAF",
+          "hsn": "6506",
+          "description": "Industrial Safety Helmet Yellow",
+          "uom": "PCS",
+          "qtyMilli": 19000,
+          "unitPricePaise": 38000,
+          "taxablePaise": 722000,
+          "gstRateBp": 1800,
+          "taxPaise": 129960,
+          "poLineNo": 2
+        },
+        {
+          "lineNo": 3,
+          "sku": "COL-2L",
+          "hsn": "2202",
+          "description": "Coca-Cola 2 Litre PET",
+          "uom": "PCS",
+          "qtyMilli": 18000,
+          "unitPricePaise": 9400,
+          "taxablePaise": 169200,
+          "gstRateBp": 4000,
+          "taxPaise": 67680,
+          "poLineNo": 3
+        },
+        {
+          "lineNo": 4,
+          "sku": "DSK-120",
+          "hsn": "9403",
+          "description": "Office Desk 1200x600 Laminate",
+          "uom": "PCS",
+          "qtyMilli": 5000,
+          "unitPricePaise": 831400,
+          "taxablePaise": 4157000,
+          "gstRateBp": 1800,
+          "taxPaise": 748260,
+          "poLineNo": 4
+        },
+        {
+          "lineNo": 5,
+          "sku": "SUG-KG",
+          "hsn": "1701",
+          "description": "Sugar",
+          "uom": "KG",
+          "qtyMilli": 29500,
+          "unitPricePaise": 5200,
+          "taxablePaise": 153400,
+          "gstRateBp": 500,
+          "taxPaise": 7670,
+          "poLineNo": 5
+        },
+        {
+          "lineNo": 6,
+          "sku": "JKT-HV",
+          "hsn": "6210",
+          "description": "Hi-Vis Jacket",
+          "uom": "PCS",
+          "qtyMilli": 12000,
+          "unitPricePaise": 36200,
+          "taxablePaise": 434400,
+          "gstRateBp": 1800,
+          "taxPaise": 78192,
+          "poLineNo": 6
+        },
+        {
+          "lineNo": 7,
+          "sku": "BAT-AAA",
+          "hsn": "8506",
+          "description": "AAA 1.5V Alkaline Cell",
+          "uom": "PCS",
+          "qtyMilli": 22000,
+          "unitPricePaise": 2200,
+          "taxablePaise": 48400,
+          "gstRateBp": 1800,
+          "taxPaise": 8712,
+          "poLineNo": 7
+        }
+      ],
+      "exceptions": []
+    },
+    {
+      "id": "inv_c_0022_1",
+      "docId": "doc_c_0022_1",
+      "filename": "invoice_c_0022_1.pdf",
+      "invoiceNumber": "00134/2026",
+      "vendorName": "Sami Impex Ltd",
+      "vendorGstin": "27NPNCS1299P1Z5",
+      "poNumber": "PO/26-27/0022",
+      "invoiceDate": "2026-10-15",
+      "totalPaise": 33210612,
+      "status": "exception",
+      "amountAtRiskPaise": 5097212,
+      "exceptionCodes": ["GSTIN_INVALID", "QTY_OVER_ORDERED"],
+      "requiredRole": "clerk",
+      "updatedAt": 1766000840000,
+      "original": null,
+      "lines": [
+        {
+          "lineNo": 1,
+          "sku": "SOD-600",
+          "hsn": "2202",
+          "description": "Flavoured Soda Lemon 600 ml",
+          "uom": "PCS",
+          "qtyMilli": 18000,
+          "unitPricePaise": 5300,
+          "taxablePaise": 95400,
+          "gstRateBp": 4000,
+          "taxPaise": 38160,
+          "poLineNo": 1
+        },
+        {
+          "lineNo": 2,
+          "sku": "MON-27",
+          "hsn": "8528",
+          "description": "Dell 27 inch QHD Monitor",
+          "uom": "PCS",
+          "qtyMilli": 12000,
+          "unitPricePaise": 2332600,
+          "taxablePaise": 27991200,
+          "gstRateBp": 1800,
+          "taxPaise": 5038416,
+          "poLineNo": 2
+        },
+        {
+          "lineNo": 3,
+          "sku": "TIS-BOX",
+          "hsn": "4818",
+          "description": "Soft Tissue Paper Box 2 Ply",
+          "uom": "PCS",
+          "qtyMilli": 6000,
+          "unitPricePaise": 6700,
+          "taxablePaise": 40200,
+          "gstRateBp": 1800,
+          "taxPaise": 7236,
+          "poLineNo": 3
+        }
+      ],
+      "exceptions": [
+        {
+          "code": "GSTIN_INVALID",
+          "subject": "field:supplier_gstin",
+          "facts": {
+            "cgstPaise": 0,
+            "sgstPaise": 0,
+            "igstPaise": 5083812,
+            "supplierGstin": "27NPNCS1299P2Z5"
+          },
+          "amountAtRiskPaise": 5083812
+        },
+        {
+          "code": "QTY_OVER_ORDERED",
+          "subject": "line:3",
+          "facts": {
+            "orderedMilli": 4000,
+            "acceptedMilli": 6000,
+            "billedMilli": 6000,
+            "sku": "TIS-BOX"
+          },
+          "amountAtRiskPaise": 13400
+        }
+      ]
+    },
+    {
+      "id": "inv_c_0023_1",
+      "docId": "doc_c_0023_1",
+      "filename": "invoice_c_0023_1.pdf",
+      "invoiceNumber": "TI/367/26-27",
+      "vendorName": "Balan Traders Pvt Ltd",
+      "vendorGstin": "07LZHCB7653V1ZY",
+      "poNumber": "PO/26-27/0023",
+      "invoiceDate": "2026-09-14",
+      "totalPaise": 19253470,
+      "status": "ready",
+      "amountAtRiskPaise": 0,
+      "exceptionCodes": [],
+      "requiredRole": null,
+      "updatedAt": 1766000900000,
+      "original": null,
+      "lines": [
+        {
+          "lineNo": 1,
+          "sku": "DSK-120",
+          "hsn": "9403",
+          "description": "Desk 120cm",
+          "uom": "PCS",
+          "qtyMilli": 19000,
+          "unitPricePaise": 806400,
+          "taxablePaise": 15321600,
+          "gstRateBp": 1800,
+          "taxPaise": 2757888,
+          "poLineNo": 1
+        },
+        {
+          "lineNo": 2,
+          "sku": "BRM-SFT",
+          "hsn": "9603",
+          "description": "Broom Soft",
+          "uom": "PCS",
+          "qtyMilli": 1000,
+          "unitPricePaise": 11400,
+          "taxablePaise": 11400,
+          "gstRateBp": 1800,
+          "taxPaise": 2052,
+          "poLineNo": 2
+        },
+        {
+          "lineNo": 3,
+          "sku": "TRC-LED",
+          "hsn": "8513",
+          "description": "Rechargeable LED Flashlight",
+          "uom": "PCS",
+          "qtyMilli": 35000,
+          "unitPricePaise": 28100,
+          "taxablePaise": 983500,
+          "gstRateBp": 1800,
+          "taxPaise": 177030,
+          "poLineNo": 3
+        }
+      ],
+      "exceptions": []
+    },
+    {
+      "id": "inv_c_0024_1",
+      "docId": "doc_c_0024_1",
+      "filename": "invoice_c_0024_1.pdf",
+      "invoiceNumber": "INV150",
+      "vendorName": "Dash Associates Ltd",
+      "vendorGstin": "19MUZCD3602I1ZR",
+      "poNumber": "PO/26-27/0024",
+      "invoiceDate": "2026-10-05",
+      "totalPaise": 52328870,
+      "status": "approved",
+      "amountAtRiskPaise": 0,
+      "exceptionCodes": [],
+      "requiredRole": null,
+      "updatedAt": 1766000960000,
+      "original": null,
+      "lines": [
+        {
+          "lineNo": 1,
+          "sku": "DSK-STD",
+          "hsn": "9403",
+          "description": "Sit Stand Desk Motorised",
+          "uom": "PCS",
+          "qtyMilli": 17000,
+          "unitPricePaise": 2191100,
+          "taxablePaise": 37248700,
+          "gstRateBp": 1800,
+          "taxPaise": 6704766,
+          "poLineNo": 1
+        },
+        {
+          "lineNo": 2,
+          "sku": "SHO-SAF",
+          "hsn": "6402",
+          "description": "Steel Toe Safety Shoes",
+          "uom": "PCS",
+          "qtyMilli": 46000,
+          "unitPricePaise": 154300,
+          "taxablePaise": 7097800,
+          "gstRateBp": 1800,
+          "taxPaise": 1277604,
+          "poLineNo": 2
+        }
+      ],
+      "exceptions": []
+    },
+    {
+      "id": "inv_c_0045_1",
+      "docId": "doc_c_0045_1",
+      "filename": "invoice_c_0045_1.pdf",
+      "invoiceNumber": "INV/26-27/0323",
+      "vendorName": "Oak Impex Ltd",
+      "vendorGstin": "24GRZCO6873V1ZO",
+      "poNumber": "PO/26-27/0045",
+      "invoiceDate": "2026-09-06",
+      "totalPaise": 56145570,
+      "status": "exception",
+      "amountAtRiskPaise": 56145570,
+      "exceptionCodes": ["TAX_MATH_ERROR", "VENDOR_MISMATCH"],
+      "requiredRole": "clerk",
+      "updatedAt": 1766001020000,
+      "original": null,
+      "lines": [
+        {
+          "lineNo": 1,
+          "sku": "DET-1K",
+          "hsn": "3402",
+          "description": "Surf Excel Detergent Powder 1kg",
+          "uom": "PCS",
+          "qtyMilli": 4000,
+          "unitPricePaise": 14200,
+          "taxablePaise": 56800,
+          "gstRateBp": 1800,
+          "taxPaise": 10224,
+          "poLineNo": 1
+        },
+        {
+          "lineNo": 2,
+          "sku": "LAP-T14",
+          "hsn": "8471",
+          "description": "Lenovo ThinkPad T14 Gen4",
+          "uom": "PCS",
+          "qtyMilli": 6000,
+          "unitPricePaise": 7857800,
+          "taxablePaise": 47146800,
+          "gstRateBp": 1800,
+          "taxPaise": 8486424,
+          "poLineNo": 2
+        },
+        {
+          "lineNo": 3,
+          "sku": "FAN-CLG",
+          "hsn": "8414",
+          "description": "Havells Ceiling Fan 1200 mm White",
+          "uom": "PCS",
+          "qtyMilli": 1000,
+          "unitPricePaise": 372000,
+          "taxablePaise": 372000,
+          "gstRateBp": 1800,
+          "taxPaise": 66960,
+          "poLineNo": 3
+        }
+      ],
+      "exceptions": [
+        {
+          "code": "TAX_MATH_ERROR",
+          "subject": "invoice",
+          "facts": {
+            "cgstPaise": 0,
+            "sgstPaise": 0,
+            "igstPaise": 8563608,
+            "supplierGstin": "24QGZCY6543Y1ZU"
+          },
+          "amountAtRiskPaise": 8563608
+        },
+        {
+          "code": "VENDOR_MISMATCH",
+          "subject": "invoice",
+          "facts": {
+            "invoiceNumber": "INV/26-27/0323",
+            "supplierGstin": "24QGZCY6543Y1ZU"
+          },
+          "amountAtRiskPaise": 56145570
+        }
+      ]
+    }
+  ],
+  "exceptions": {
+    "GST_RATE_INVALID": [
+      {
+        "invoiceId": "inv_c_0001_1",
+        "code": "GST_RATE_INVALID",
+        "subject": "line:1",
+        "facts": {
+          "gstRateBp": 2800,
+          "sku": "GLV-NIT"
+        },
+        "amountAtRiskPaise": 365904
+      }
+    ],
+    "NO_PO": [
+      {
+        "invoiceId": "inv_c_0001_1",
+        "code": "NO_PO",
+        "subject": "invoice",
+        "facts": {
+          "invoiceNumber": "INV81",
+          "supplierGstin": "19MUZCD3602I1ZR"
+        },
+        "amountAtRiskPaise": 2182464
+      },
+      {
+        "invoiceId": "inv_c_0003_1",
+        "code": "NO_PO",
+        "subject": "invoice",
+        "facts": {
+          "invoiceNumber": "00077/2026",
+          "supplierGstin": "27NPNCS1299P1Z5"
+        },
+        "amountAtRiskPaise": 591888
+      }
+    ],
+    "BANK_CHANGED": [
+      {
+        "invoiceId": "inv_c_0003_1",
+        "code": "BANK_CHANGED",
+        "subject": "invoice",
+        "facts": {
+          "invoiceNumber": "00077/2026",
+          "supplierGstin": "27NPNCS1299P1Z5"
+        },
+        "amountAtRiskPaise": 591888
+      },
+      {
+        "invoiceId": "inv_c_0004_1",
+        "code": "BANK_CHANGED",
+        "subject": "invoice",
+        "facts": {
+          "invoiceNumber": "LAL/0020",
+          "supplierGstin": "19IITCL6460H1Z6"
+        },
+        "amountAtRiskPaise": 3911982
+      }
+    ],
+    "QTY_OVER_ORDERED": [
+      {
+        "invoiceId": "inv_c_0004_1",
+        "code": "QTY_OVER_ORDERED",
+        "subject": "line:2",
+        "facts": {
+          "orderedMilli": 39000,
+          "acceptedMilli": 40000,
+          "billedMilli": 40000,
+          "sku": "MLK-1L"
+        },
+        "amountAtRiskPaise": 6500
+      },
+      {
+        "invoiceId": "inv_c_0022_1",
+        "code": "QTY_OVER_ORDERED",
+        "subject": "line:3",
+        "facts": {
+          "orderedMilli": 4000,
+          "acceptedMilli": 6000,
+          "billedMilli": 6000,
+          "sku": "TIS-BOX"
+        },
+        "amountAtRiskPaise": 13400
+      }
+    ],
+    "QTY_OVER_RECEIVED": [
+      {
+        "invoiceId": "inv_c_0006_1",
+        "code": "QTY_OVER_RECEIVED",
+        "subject": "line:3",
+        "facts": {
+          "orderedMilli": 25000,
+          "acceptedMilli": 14000,
+          "billedMilli": 17000,
+          "sku": "BUB-WRP"
+        },
+        "amountAtRiskPaise": 264300
+      }
+    ],
+    "TAX_TYPE_MISMATCH": [
+      {
+        "invoiceId": "inv_c_0006_1",
+        "code": "TAX_TYPE_MISMATCH",
+        "subject": "invoice",
+        "facts": {
+          "cgstPaise": 1855323,
+          "sgstPaise": 1855323,
+          "igstPaise": 0,
+          "supplierGstin": "19WIFCY8996P1ZR"
+        },
+        "amountAtRiskPaise": 3710646
+      }
+    ],
+    "NO_RECEIPT": [
+      {
+        "invoiceId": "inv_c_0010_1",
+        "code": "NO_RECEIPT",
+        "subject": "line:2",
+        "facts": {},
+        "amountAtRiskPaise": 0
+      },
+      {
+        "invoiceId": "inv_c_0011_1",
+        "code": "NO_RECEIPT",
+        "subject": "line:2",
+        "facts": {},
+        "amountAtRiskPaise": 0
+      }
+    ],
+    "PRICE_VARIANCE": [
+      {
+        "invoiceId": "inv_c_0010_1",
+        "code": "PRICE_VARIANCE",
+        "subject": "line:1",
+        "facts": {
+          "poUnitPricePaise": 7600,
+          "invoiceUnitPricePaise": 7891,
+          "qtyMilli": 33000,
+          "sku": null
+        },
+        "amountAtRiskPaise": 9603
+      }
+    ],
+    "UNMATCHED_LINE": [
+      {
+        "invoiceId": "inv_c_0011_1",
+        "code": "UNMATCHED_LINE",
+        "subject": "line:3",
+        "facts": {},
+        "amountAtRiskPaise": 0
+      }
+    ],
+    "DUPLICATE_INVOICE": [
+      {
+        "invoiceId": "inv_c_0014_2",
+        "code": "DUPLICATE_INVOICE",
+        "subject": "invoice",
+        "facts": {
+          "invoiceNumber": "INV 179",
+          "supplierGstin": "24QFHCA6289G1ZS"
+        },
+        "amountAtRiskPaise": 975978
+      }
+    ],
+    "GSTIN_INVALID": [
+      {
+        "invoiceId": "inv_c_0022_1",
+        "code": "GSTIN_INVALID",
+        "subject": "field:supplier_gstin",
+        "facts": {
+          "cgstPaise": 0,
+          "sgstPaise": 0,
+          "igstPaise": 5083812,
+          "supplierGstin": "27NPNCS1299P2Z5"
+        },
+        "amountAtRiskPaise": 5083812
+      }
+    ],
+    "TAX_MATH_ERROR": [
+      {
+        "invoiceId": "inv_c_0045_1",
+        "code": "TAX_MATH_ERROR",
+        "subject": "invoice",
+        "facts": {
+          "cgstPaise": 0,
+          "sgstPaise": 0,
+          "igstPaise": 8563608,
+          "supplierGstin": "24QGZCY6543Y1ZU"
+        },
+        "amountAtRiskPaise": 8563608
+      }
+    ],
+    "VENDOR_MISMATCH": [
+      {
+        "invoiceId": "inv_c_0045_1",
+        "code": "VENDOR_MISMATCH",
+        "subject": "invoice",
+        "facts": {
+          "invoiceNumber": "INV/26-27/0323",
+          "supplierGstin": "24QGZCY6543Y1ZU"
+        },
+        "amountAtRiskPaise": 56145570
+      }
+    ]
+  }
+}

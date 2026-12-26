@@ -1,3 +1,10 @@
+import { ToastProvider } from '../components/ui/Toast';
+import { Gallery } from '../features/gallery/Gallery';
+
 export default function DevComponents() {
-  return <main className="p-8 text-ink">Component gallery</main>;
+  return (
+    <ToastProvider>
+      <Gallery />
+    </ToastProvider>
+  );
 }
