@@ -73,3 +73,22 @@ warm and 19 ms cold earlier the same day, and unpdf measured 41 to 100 ms warm n
 0024, so the staging machine was about 2 times slower in this window: the absolute gate depends on when it is
 measured. Relative to unpdf in the same window the custom extractor costs about 1/4 to 1/6. All calls returned
 `ok` with 0 CPU-limit errors. Not merged until the gate is re-measured or re-stated (see the report).
+
+## Gate history (kept in order)
+
+1. **Original (PRD, decision 0024): cold median at most 10 ms per layout**, the documented free-plan limit, not enforced on this account.
+2. **Measured, session 1:** about 19 ms cold, 10 ms warm (classic, 3 samples). Not met.
+3. **Amended to cold median at most 25 ms and warm median at most 12 ms on all 5 layouts.** Full protocol (table above): cold 20 to 33, warm 13.5 to 23. Not met. unpdf in that window cost 41 to 100 ms warm, against 17 to 44 ms in decision 0024: staging was about 2 times slower than in session 1.
+4. **Amended to a relative gate:** custom median at most 1/3 of unpdf's, measured in the same window, on every layout, cold and warm, plus absolute ceilings of 35 ms cold and 25 ms warm. The reason: staging speed varied about 2 times between sessions while the ratio to unpdf stayed about 1/4 to 1/6.
+
+### Paired measurement for gate 4 (2026-12-26, 50 cold deploys, 6 interleaved warm rounds per layout)
+
+| layout | cold custom / unpdf (median) | ratio | warm custom / unpdf (median) | ratio |
+| --- | --- | --- | --- | --- |
+| classic | 25 / 99 | 0.25 | 9.5 / 104.5 | 0.09 |
+| landscape_hsn | 21 / 132 | 0.16 | 21.5 / 70.5 | 0.30 |
+| minimal | 16 / 109 | 0.15 | 15.5 / 24 | **0.65** |
+| tally | **54** / 145 | **0.37** | 16.5 / 50 | 0.33 |
+| two_page | 29 / 174 | 0.17 | 12.5 / 50.5 | 0.25 |
+
+By the letter gate 4 fails twice: minimal warm (ratio 0.65; unpdf's warm median was unusually low, 14 to 62 ms) and tally cold (ratio 0.37 and 54 ms, over the 35 ms ceiling; the five custom samples were 14, 20, 54, 58, 60, two clusters). Each cell has 5 or 6 samples and single calls vary 3 to 4 times, so a median moves with one sample. Absolute ceilings otherwise hold (cold at most 29, warm at most 21.5 apart from tally cold). Not merged.
