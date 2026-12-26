@@ -24,22 +24,29 @@ export type UserVars = { Bindings: Env; Variables: { user: AuthUser } };
  * Signs a person in from `Authorization: Bearer <token>` (decision 0005). KV holds only the
  * SHA-256 of each token as the key, so the token itself is never stored or logged.
  */
+/** The signed-in person for a bearer token, or null. Shared by the REST routes and the agent WebSocket. */
+export async function userForToken(env: Env, token: string): Promise<AuthUser | null> {
+  if (!token) return null;
+  const raw = await env.CONFIG.get(`auth:token:${await sha256Hex(token)}`);
+  if (!raw) return null;
+  try {
+    const user = JSON.parse(raw) as AuthUser;
+    return user.userId && user.role ? user : null;
+  } catch {
+    // A damaged entry is the same as no entry.
+    return null;
+  }
+}
+
 export const requireUser: MiddlewareHandler<UserVars> = async (c, next) => {
   const header = c.req.header('authorization') ?? '';
-  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-  if (token) {
-    const raw = await c.env.CONFIG.get(`auth:token:${await sha256Hex(token)}`);
-    if (raw) {
-      try {
-        const user = JSON.parse(raw) as AuthUser;
-        if (user.userId && user.role) {
-          c.set('user', user);
-          return next();
-        }
-      } catch {
-        // A damaged entry is the same as no entry: fall through to 401.
-      }
-    }
+  const user = await userForToken(
+    c.env,
+    header.startsWith('Bearer ') ? header.slice(7).trim() : '',
+  );
+  if (user) {
+    c.set('user', user);
+    return next();
   }
   return problem(c, 401, 'UNAUTHORIZED', 'A valid bearer token is required.');
 };

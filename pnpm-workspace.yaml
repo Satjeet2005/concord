@@ -4,5 +4,6 @@ packages:
 
 # Build scripts we allow: wrangler's local runtime (workerd) and its bundler (esbuild).
 allowBuilds:
+  core-js-pure: false
   esbuild: true
   workerd: true

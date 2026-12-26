@@ -21,6 +21,16 @@ Pre-UI: PRD milestones M0 to M5, tickets T-01 to T-27.
 6. After 2 failed attempts at the same problem, stop and tell me what you tried and what you suspect.
 7. Keep replies short. Don't paste whole files back to me; point to paths and line ranges.
 
+## Speed mode (from 2026-12-26, T-18 to T-24)
+
+1. Work through M3 and M4 (T-18 to T-24) without waiting for a go between tickets.
+2. Standing approvals: merge `--no-ff` to `main`, push, and deploy staging whenever `pnpm check` exits 0; additive-only staging migrations (apply them, put the SQL in the report); read-only remote SELECTs.
+3. Stop and ask only for: anything on the Ask-first list (new dependency, third-party service, API or contract change beyond the PRD); destructive operations; a gate that fails twice; any real-model run over 50 requests.
+4. Reports: at most 15 lines per ticket: the Done-when result, key numbers, decisions needed. Details go in decision records.
+5. Mutation checks only for `packages/core` and grounding; skip them for glue code.
+6. Evals: tests use the mock model. Re-check changes with `--rescore` (free) and small slices. Full dev runs only at milestone ends.
+7. The UI is built in a separate worktree by another session. Do not edit `apps/web` or `docs/design`. If the API contract changes, say so in the report.
+
 ## Decisions you must ask me about
 
 Ask before choosing, installing or wiring up any of the following, **even when the PRD names a default**. PRD defaults are proposals until I confirm them.
@@ -177,3 +187,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0026 | 2026-12-18 | Tally line GST rate: derived from the printed tax total when one slab fits; else invoice-level check against PO rates, or against the slabs alone with no PO (10-line cap) | `docs/decisions/0026-tally-implied-gst-rate.md` |
 | 0027 | 2026-12-18 | Flat `{f,l,v,s,c}` extraction schema (Gemini refused the nested one), every provider request counted, 4xx never retried, batch aborts on a provider 4xx | `docs/decisions/0027-flat-extraction-schema-and-request-accounting.md` |
 | 0028 | 2026-12-26 | T-16b custom text extractor merged; paired CPU gate missed on tally cold (0.37, 54 ms) and minimal warm (0.65); custom beat unpdf on every cell | `docs/decisions/0028-t16b-custom-text-extractor.md` |
+| 0029 | 2026-12-26 | T-18: pipeline in `src/pipeline`, parse before classify, `invoice_failures` table, BatchAgent and AgentWorkflow, agent WebSocket auth by `?token=` | `docs/decisions/0029-t18-pipeline-agent-workflow.md` |

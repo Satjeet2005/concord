@@ -392,3 +392,18 @@ export const embeddingCache = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.textHash, t.model] })],
 );
+
+// --- Pipeline failures (T-18) -------------------------------------------------------------------
+
+/**
+ * Why an invoice is `failed` (NO_TEXT_LAYER, PARSE_CPU_LIMIT, EXTRACTION_FAILED, ...). The PRD's
+ * `invoices` table has no column for it, and an additive table keeps the migration additive. One
+ * row per invoice, an upsert on the invoice id.
+ */
+export const invoiceFailures = sqliteTable('invoice_failures', {
+  invoiceId: text('invoice_id').primaryKey(),
+  reason: text('reason').notNull(),
+  detail: text('detail'),
+  step: text('step'),
+  createdAt: integer('created_at').notNull(),
+});

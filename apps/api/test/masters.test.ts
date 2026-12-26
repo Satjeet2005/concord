@@ -20,6 +20,7 @@ beforeAll(async () => {
   env = {
     DB: t.d1,
     CONFIG: {} as KVNamespace,
+    BATCH_AGENT: {} as unknown as Env['BATCH_AGENT'],
     AI_GATEWAY_ID: 'x',
     HASH_PEPPER: PEPPER,
     CI_TOKEN: TOKEN,

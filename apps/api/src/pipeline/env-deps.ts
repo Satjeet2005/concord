@@ -1,0 +1,60 @@
+import { ModelsConfig, PricesConfig } from '@concord/contracts';
+import models from '../../config/models.default.json';
+import prices from '../../config/prices.default.json';
+import { makeDb } from '../db/client';
+import type { Env } from '../env';
+import { d1Sink, googleModel, type LlmDeps, Throttle } from '../llm';
+import { ChainExtractor } from '../parse/chain-extractor';
+import { CustomExtractor } from '../parse/custom-extractor';
+import { UnpdfExtractor } from '../parse/unpdf-extractor';
+import { D1BlobStore } from '../storage';
+import { routePolicy, taxRoundingPaise } from './policy';
+import type { PipelineDeps } from './types';
+
+/** One throttle per isolate: requests-per-minute for the pipeline's model calls. */
+const throttle = new Throttle();
+
+/**
+ * The pipeline's dependencies from the Worker's bindings. The model config is the committed
+ * default unless KV holds `config:models` (replaceable at runtime, PRD "Config"). Workers AI is not
+ * resolved here (no provider package for it is approved), so the chain skips it.
+ */
+export async function pipelineDeps(
+  env: Env,
+  report: PipelineDeps['report'],
+  now: () => number = Date.now,
+): Promise<PipelineDeps> {
+  const kvModels = await env.CONFIG.get('config:models');
+  const cfg = ModelsConfig.parse(kvModels ? JSON.parse(kvModels) : models);
+  const primary = cfg.purposes.extract[0] ?? 'gemini-3.5-flash-lite';
+  const db = makeDb(env.DB);
+  const llm: LlmDeps = {
+    models: cfg,
+    prices: PricesConfig.parse(prices),
+    throttle,
+    sink: d1Sink(db),
+    resolve: (key) => {
+      const entry = cfg.models[key];
+      const { GOOGLE_GENERATIVE_AI_API_KEY: apiKey, AI_GATEWAY_TOKEN: token } = env;
+      const accountId = env.CLOUDFLARE_ACCOUNT_ID;
+      if (!entry || entry.provider !== 'google' || !apiKey || !token || !accountId) return null;
+      return googleModel({
+        apiKey,
+        modelId: entry.modelId,
+        gateway: { accountId, gatewayId: env.AI_GATEWAY_ID, token },
+      });
+    },
+  };
+  void primary;
+  return {
+    db,
+    blobs: new D1BlobStore(env.DB),
+    extractor: new ChainExtractor(new CustomExtractor(), new UnpdfExtractor()),
+    llm,
+    policy: { taxRoundingPaise },
+    routePolicy,
+    pepper: env.HASH_PEPPER,
+    now,
+    report,
+  };
+}

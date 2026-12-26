@@ -17,6 +17,7 @@ const PUBLISHED: Record<string, string> = {
   'extract.repair@v2': '4ebb32aa4951fe64ec4d47ac7bafa7c13556f8b8e7f11484bf1bd0dea3b3507f',
   'extract.invoice@v3': 'bd5973ada465fe6d0cff7ac99b3c91321d1182ebf604ad55999773ac2987011e',
   'extract.invoice@v4': '0299a7c4e1556d018385b57ef1f3b337d918050ae89fb31ec819db2c8827b2e3',
+  'classify.doc@v1': 'e1a018466a562069fcf0a1053f53466f81a7661d6bc3a00f12725ba20bf611a7',
 };
 
 describe('prompts', () => {

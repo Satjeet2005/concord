@@ -38,6 +38,16 @@ export function cleanFilename(raw: string | undefined): string {
   return name.slice(0, 200) || 'upload.pdf';
 }
 
+/** How a batch's Workflow gets started. Tests use this default; the Worker entry swaps in the BatchAgent. */
+export type BatchStarter = (env: UserVars['Bindings'], batchId: string) => Promise<void>;
+let starter: BatchStarter = async (env, batchId) => {
+  await env.RECONCILE.create({ id: batchId, params: { batchId, mode: 'full' } });
+};
+/** Called once from `src/index.ts`: the batch's BatchAgent starts the Workflow (PRD "Upload flow" step 3). */
+export const setBatchStarter = (fn: BatchStarter): void => {
+  starter = fn;
+};
+
 /** Moves a batch to `processing` and starts its Workflow. Safe to call twice (decision: idempotent). */
 export async function startBatch(
   env: UserVars['Bindings'],
@@ -46,7 +56,7 @@ export async function startBatch(
   const db = makeDb(env.DB);
   // The Workflow instance id is the batch id, so a second start finds the same instance.
   try {
-    await env.RECONCILE.create({ id: batchId, params: { batchId, mode: 'full' } });
+    await starter(env, batchId);
   } catch (e) {
     if (!/already.*exist|exist.*already|duplicate/i.test(e instanceof Error ? e.message : '')) {
       throw e;

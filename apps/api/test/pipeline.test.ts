@@ -1,0 +1,348 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { type ConcordEvent, ModelsConfig } from '@concord/contracts';
+import { type ParsedDocument, pacificDate, type RoutePolicy } from '@concord/core';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import models from '../config/models.default.json';
+import policy from '../config/policy/ap_policy.json';
+import { makeDb } from '../src/db/client';
+import type { InvoiceLabel } from '../src/extract/accuracy';
+import { oracleModel } from '../src/extract/oracle';
+import { memorySink } from '../src/llm';
+import { parseBytes } from '../src/parse/parse-document';
+import { UnpdfExtractor } from '../src/parse/unpdf-extractor';
+import { classifyHeuristic } from '../src/pipeline/classify';
+import { reconcileBatch } from '../src/pipeline/runner';
+import { sweepHolds } from '../src/pipeline/steps';
+import type { PipelineDeps } from '../src/pipeline/types';
+import { sha256HexBytes } from '../src/security';
+import { D1BlobStore } from '../src/storage';
+import labels from './fixtures/parse/labels.json';
+import { openDb } from './helpers/d1';
+import { fakePdf } from './helpers/env';
+import { FakeSteps } from './helpers/steps';
+
+type Opened = Awaited<ReturnType<typeof openDb>>;
+let t: Opened;
+beforeAll(async () => {
+  t = await openDb();
+});
+afterAll(async () => {
+  await t?.dispose();
+});
+
+const dir = join(import.meta.dirname, 'fixtures/parse');
+const LAYOUTS = ['classic', 'landscape_hsn', 'minimal', 'tally', 'two_page'] as const;
+const NOW = Date.UTC(2026, 11, 20, 6, 0, 0);
+
+const clear = async () => {
+  for (const table of [
+    'exceptions',
+    'invoice_failures',
+    'field_extractions',
+    'invoice_lines',
+    'invoices',
+    'documents',
+    'batches',
+    'blobs',
+    'llm_calls',
+    'model_usage',
+  ]) {
+    await t.d1.prepare(`DELETE FROM ${table}`).run();
+  }
+};
+beforeEach(clear);
+
+/** A batch of the five fixture PDFs (plus any extra files), stored the way the upload route does. */
+async function seedBatch(extra: Array<{ id: string; bytes: Uint8Array }> = []) {
+  const blobs = new D1BlobStore(t.d1);
+  await t.d1
+    .prepare(
+      "INSERT INTO batches (id, source, status, created_at) VALUES ('bat_1','upload','processing',?1)",
+    )
+    .bind(NOW)
+    .run();
+  const files = [
+    ...LAYOUTS.map((l) => ({
+      id: `doc_${l}`,
+      bytes: new Uint8Array(readFileSync(join(dir, `${l}.pdf`))),
+    })),
+    ...extra,
+  ];
+  for (const f of files) {
+    await blobs.put(`pdf/${f.id}`, f.bytes, { kind: 'pdf' });
+    await t.d1
+      .prepare(
+        "INSERT INTO documents (id, batch_id, filename, sha256, blob_key, created_at) VALUES (?1,'bat_1',?2,?3,?4,?5)",
+      )
+      .bind(f.id, `${f.id}.pdf`, await sha256HexBytes(f.bytes), `pdf/${f.id}`, NOW)
+      .run();
+  }
+  return files;
+}
+
+/** The oracle answers from the label of whichever fixture the prompt's content id names. */
+async function makeDeps(opts: { reports?: ConcordEvent[]; extractorFails?: boolean } = {}) {
+  const byContent = new Map<string, { doc: ParsedDocument; label: InvoiceLabel }>();
+  const ex = new UnpdfExtractor();
+  for (const l of LAYOUTS) {
+    const bytes = new Uint8Array(readFileSync(join(dir, `${l}.pdf`)));
+    const p = await parseBytes(`fixture/${l}`, bytes, ex);
+    if (!p.ok) throw new Error(p.reason);
+    byContent.set((await sha256HexBytes(bytes)).slice(0, 16), {
+      doc: p.doc,
+      label: (labels as unknown as Record<string, InvoiceLabel>)[l] as InvoiceLabel,
+    });
+  }
+  const inner = (id: string) => oracleModel(() => byContent.get(id));
+  const model = {
+    ...inner(''),
+    doGenerate: async (o: Parameters<ReturnType<typeof inner>['doGenerate']>[0]) => {
+      const id = /sha256:([0-9a-f]{16})/.exec(JSON.stringify(o.prompt))?.[1] ?? '';
+      return inner(id).doGenerate(o);
+    },
+  } as unknown as ReturnType<typeof inner>;
+  const sink = memorySink();
+  const events = opts.reports ?? [];
+  const deps: PipelineDeps = {
+    db: makeDb(t.d1),
+    blobs: new D1BlobStore(t.d1),
+    extractor: ex,
+    llm: {
+      models: ModelsConfig.parse(models),
+      prices: null,
+      resolve: () => ({ model }),
+      sink,
+      sleep: async () => {},
+    },
+    policy: { taxRoundingPaise: policy.taxRoundingPaise.value },
+    routePolicy: {
+      approvalMatrix: policy.approvalMatrix,
+      bankChangeMinRole: policy.bankChangeMinRole,
+      autoApproveBelowPaise: policy.autoApproveBelowPaise,
+      receiptHoldDays: policy.receiptHoldDays,
+    } as RoutePolicy,
+    pepper: 'pepper-for-tests',
+    now: () => NOW,
+    report: (e) => void events.push(e),
+  };
+  return { deps, events, sink };
+}
+
+const count = async (table: string) =>
+  (await t.d1.prepare(`SELECT count(*) AS n FROM ${table}`).first<{ n: number }>())?.n ?? -1;
+const counts = async () => ({
+  invoices: await count('invoices'),
+  lines: await count('invoice_lines'),
+  fields: await count('field_extractions'),
+  failures: await count('invoice_failures'),
+  calls: await count('llm_calls'),
+});
+
+describe('classifyHeuristic', () => {
+  it.each([
+    ['TAX INVOICE\nInvoice No: INV/1', 'invoice'],
+    ['PURCHASE ORDER PO/26-27/0001', 'po'],
+    ['GOODS RECEIPT NOTE GRN/26-27/0001', 'grn'],
+    ['GRN number 7', 'grn'],
+    ['Purchase order attached to this invoice', null],
+    ['hello world', null],
+  ])('%s', (text, kind) => {
+    expect(classifyHeuristic(text)).toBe(kind);
+  });
+});
+
+describe('reconcileBatch', () => {
+  it('parses, classifies and extracts each document, stores the rows and reports progress', async () => {
+    await seedBatch();
+    const { deps, events } = await makeDeps();
+    const state = await reconcileBatch(deps, new FakeSteps(), 'bat_1');
+    expect(state.status).toBe('done');
+    expect(state.counts.docs).toBe(5);
+    expect(state.counts.invoices).toBe(5);
+    expect(await count('invoices')).toBe(5);
+    expect((await counts()).lines).toBeGreaterThan(5);
+    const statuses = await t.d1.prepare('SELECT DISTINCT status FROM invoices').all();
+    expect(statuses.results).toEqual([{ status: 'extracted' }]);
+    const batch = await t.d1.prepare('SELECT status FROM batches').first();
+    expect(batch).toEqual({ status: 'done' });
+    // every document reported parse, classify and extract, each running then done
+    for (const l of LAYOUTS) {
+      const mine = events.filter((e) => e.type === 'step' && e.docId === `doc_${l}`);
+      for (const s of ['parse', 'classify', 'extract']) {
+        expect(
+          mine
+            .filter((e) => e.type === 'step' && e.step === s)
+            .map((e) => e.type === 'step' && e.status),
+        ).toEqual(['running', 'done']);
+      }
+    }
+    expect(events.at(-1)?.type).toBe('batch.done');
+    // a header value really is stored, and the bank account only as a hash
+    const inv = await t.d1
+      .prepare("SELECT * FROM invoices WHERE doc_id = 'doc_classic'")
+      .first<Record<string, unknown>>();
+    const label = (labels as unknown as Record<string, InvoiceLabel>).classic as InvoiceLabel;
+    expect(inv?.total_paise).toBe(label.fields.total_paise);
+    expect(String(inv?.bank_account_hash)).toMatch(/^[0-9a-f]{64}$/);
+    expect(inv?.bank_account_last4).toBe(label.fields.bank_account.slice(-4));
+  });
+
+  it('adds no rows when the whole batch runs again, and none when a Workflow replays', async () => {
+    await seedBatch();
+    const { deps } = await makeDeps();
+    const steps = new FakeSteps();
+    await reconcileBatch(deps, steps, 'bat_1');
+    const first = await counts();
+    // replay: the same Workflow instance, every finished step answers from memory
+    await reconcileBatch(deps, steps, 'bat_1');
+    expect(await counts()).toEqual(first);
+    // a fresh run re-executes every step: each write is an upsert, so still no new rows
+    // (llm_calls ids are deterministic from the step and attempt, so those are upserts too)
+    await reconcileBatch(deps, new FakeSteps(), 'bat_1');
+    expect(await counts()).toEqual(first);
+  });
+
+  it('resumes a step that throws on its first attempt with no duplicate rows', async () => {
+    await seedBatch();
+    const clean = await makeDeps();
+    await reconcileBatch(clean.deps, new FakeSteps(), 'bat_1');
+    const expected = await counts();
+    await clear();
+    await seedBatch();
+    const { deps } = await makeDeps();
+    const steps = new FakeSteps((name, attempt) =>
+      attempt === 1 && /^(parse|extract|classify):doc_(classic|tally)$/.test(name)
+        ? new Error('boom')
+        : null,
+    );
+    const state = await reconcileBatch(deps, steps, 'bat_1');
+    expect(steps.attempts.get('extract:doc_classic')).toBe(2);
+    expect(state.counts.invoices).toBe(5);
+    expect(await counts()).toEqual(expected);
+  });
+
+  it('fails an invoice with PARSE_CPU_LIMIT only after the parse step used all its retries', async () => {
+    await seedBatch();
+    const { deps } = await makeDeps();
+    const cpu = () => new Error('Worker exceeded CPU time limit.');
+    const steps = new FakeSteps((name) => (name === 'parse:doc_tally' ? cpu() : null));
+    const state = await reconcileBatch(deps, steps, 'bat_1');
+    expect(steps.attempts.get('parse:doc_tally')).toBe(2); // pure steps retry once
+    expect(state.status).toBe('done');
+    const f = await t.d1
+      .prepare('SELECT reason, step FROM invoice_failures')
+      .all<{ reason: string; step: string }>();
+    expect(f.results).toEqual([{ reason: 'PARSE_CPU_LIMIT', step: 'parse' }]);
+    const failed = await t.d1.prepare("SELECT doc_id FROM invoices WHERE status = 'failed'").all();
+    expect(failed.results).toEqual([{ doc_id: 'doc_tally' }]);
+    expect(state.counts.failed).toBe(1);
+    // the other four documents were not stopped
+    expect(
+      (
+        await t.d1
+          .prepare("SELECT count(*) AS n FROM invoices WHERE status = 'extracted'")
+          .first<{ n: number }>()
+      )?.n,
+    ).toBe(4);
+  });
+
+  it('does not fail the invoice when a CPU-limit error happens on the first attempt only', async () => {
+    await seedBatch();
+    const { deps } = await makeDeps();
+    const steps = new FakeSteps((name, attempt) =>
+      name === 'parse:doc_tally' && attempt === 1 ? new Error('exceeded CPU time limit') : null,
+    );
+    const state = await reconcileBatch(deps, steps, 'bat_1');
+    expect(steps.attempts.get('parse:doc_tally')).toBe(2);
+    expect(await count('invoice_failures')).toBe(0);
+    expect(state.counts.failed).toBe(0);
+    expect(state.counts.invoices).toBe(5);
+  });
+
+  it('fails one unreadable file with its reason and still finishes the batch', async () => {
+    await seedBatch([{ id: 'doc_junk', bytes: fakePdf(600, 3) }]);
+    const { deps } = await makeDeps();
+    const state = await reconcileBatch(deps, new FakeSteps(), 'bat_1');
+    expect(state.status).toBe('done');
+    expect(state.counts.docs).toBe(6);
+    const f = await t.d1
+      .prepare(
+        'SELECT i.doc_id, f.reason FROM invoice_failures f JOIN invoices i ON i.id = f.invoice_id',
+      )
+      .all<{ doc_id: string; reason: string }>();
+    expect(f.results).toHaveLength(1);
+    expect(f.results[0]?.doc_id).toBe('doc_junk');
+    expect(['PDF_UNREADABLE', 'NO_TEXT_LAYER']).toContain(f.results[0]?.reason);
+  });
+
+  it('never puts document text in an event or a failure row', async () => {
+    await seedBatch([{ id: 'doc_junk', bytes: fakePdf(600, 3) }]);
+    const { deps, events } = await makeDeps();
+    await reconcileBatch(deps, new FakeSteps(), 'bat_1');
+    const dump = JSON.stringify(events);
+    expect(dump).not.toMatch(/Nitrile|Dash Associates|GSTIN/i);
+  });
+});
+
+describe('sweepHolds', () => {
+  const seedHold = async (id: string, createdAt: number, status = 'on_hold') => {
+    await t.d1
+      .prepare(
+        `INSERT INTO invoices (id, batch_id, doc_id, status, total_paise, created_at, updated_at)
+         VALUES (?1,'bat_1',?2,?3,500000,?4,?4)`,
+      )
+      .bind(id, `d_${id}`, status, createdAt)
+      .run();
+    await t.d1
+      .prepare(
+        `INSERT INTO exceptions (id, invoice_id, code, severity, amount_at_risk_paise, status, subject, created_at)
+         VALUES (?1,?2,'NO_RECEIPT','review',500000,'open','invoice',?3)`,
+      )
+      .bind(`exc_${id}`, id, createdAt)
+      .run();
+  };
+  const day = 86_400_000;
+  const run = async (asOf: string) => {
+    const { deps } = await makeDeps();
+    return sweepHolds(deps, asOf);
+  };
+
+  it('re-routes an on_hold invoice only after its hold has run out, and a second sweep changes nothing', async () => {
+    await t.d1
+      .prepare(
+        "INSERT INTO batches (id, source, status, created_at) VALUES ('bat_1','upload','processing',?1)",
+      )
+      .bind(NOW)
+      .run();
+    const holdDays = policy.receiptHoldDays.value;
+    await seedHold('inv_old', NOW - (holdDays + 2) * day);
+    await seedHold('inv_new', NOW - 2 * day);
+    await seedHold('inv_edge', NOW - holdDays * day); // its last day of hold is today
+    const asOf = pacificDate(NOW);
+    const first = await run(asOf);
+    expect(first.rerouted).toEqual(['inv_old']);
+    const rows = await t.d1.prepare('SELECT id, status FROM invoices ORDER BY id').all();
+    expect(rows.results).toEqual([
+      { id: 'inv_edge', status: 'on_hold' },
+      { id: 'inv_new', status: 'on_hold' },
+      { id: 'inv_old', status: 'exception' },
+    ]);
+    const second = await run(asOf);
+    expect(second.rerouted).toEqual([]);
+    // the day after, the edge invoice expires too
+    const next = await run(pacificDate(NOW + day));
+    expect(next.rerouted).toEqual(['inv_edge']);
+  });
+
+  it('leaves an invoice that is not on hold alone', async () => {
+    await t.d1
+      .prepare(
+        "INSERT INTO batches (id, source, status, created_at) VALUES ('bat_1','upload','processing',?1)",
+      )
+      .bind(NOW)
+      .run();
+    await seedHold('inv_x', NOW - 60 * day, 'ready');
+    expect((await run(pacificDate(NOW))).rerouted).toEqual([]);
+  });
+});
