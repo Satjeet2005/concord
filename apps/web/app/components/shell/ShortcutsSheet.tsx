@@ -2,7 +2,7 @@ import { Keycap } from '../ui/Keycap';
 import { Modal } from '../ui/Overlay';
 
 /** Static keyboard map (DESIGN.md section 8 plus the brief's additions). No API data. */
-const GROUPS: { title: string; rows: { keys: string[]; does: string }[] }[] = [
+export const SHORTCUT_GROUPS: { title: string; rows: { keys: string[]; does: string }[] }[] = [
   {
     title: 'Anywhere',
     rows: [
@@ -23,11 +23,10 @@ const GROUPS: { title: string; rows: { keys: string[]; does: string }[] }[] = [
   {
     title: 'Decisions',
     rows: [
-      { keys: ['A'], does: 'Approve' },
-      { keys: ['H'], does: 'Hold' },
-      { keys: ['R'], does: 'Reject (Issues) or start the run (Drop)' },
-      { keys: ['S'], does: 'Skip to the next issue' },
-      { keys: ['E'], does: 'Edit the focused field (Review)' },
+      { keys: ['A'], does: 'Approve the selected invoices (Queue)' },
+      { keys: ['H'], does: 'Hold the selected invoices (Queue)' },
+      { keys: ['R'], does: 'Reject the open invoice (Issues, Review)' },
+      { keys: ['S'], does: 'Skip to the next issue (Issues)' },
     ],
   },
 ];
@@ -41,7 +40,7 @@ export function ShortcutsSheet({ open, onClose }: { open: boolean; onClose: () =
       description="Single keys are ignored while you are typing in a field"
     >
       <div className="max-h-[60vh] space-y-5 overflow-auto p-6">
-        {GROUPS.map((g) => (
+        {SHORTCUT_GROUPS.map((g) => (
           <section key={g.title} aria-labelledby={`sc-${g.title}`}>
             <h3
               id={`sc-${g.title}`}
