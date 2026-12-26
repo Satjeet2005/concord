@@ -168,10 +168,12 @@ describe('typed hc client', () => {
       return Response.json({ status: 'ok' });
     });
     const api = createApi('http://api.test', () => 'tok', fetcher as unknown as typeof fetch);
-    // `hc` is `unknown` until the API chains its routes (see api.ts), so the call shape is asserted here.
-    const res = await (
-      api as unknown as { v1: { health: { $get: () => Promise<Response> } } }
-    ).v1.health.$get();
+    // These property accesses are type-checked against the API's chained routes.
+    expect([typeof api.v1.batches.sample.$post, typeof api.v1.batches[':id'].$get]).toEqual([
+      'function',
+      'function',
+    ]);
+    const res = await api.v1.health.$get();
     expect(await res.json()).toEqual({ status: 'ok' });
     expect(seen[0]).toEqual({ url: 'http://api.test/v1/health', auth: 'Bearer tok' });
   });

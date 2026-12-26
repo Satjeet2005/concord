@@ -1,5 +1,5 @@
 {
   "root": false,
   "extends": "//",
-  "files": { "includes": ["**", "!prototype.html"] }
+  "files": { "includes": ["**", "!prototype.html", "!**/*.md"] }
 }
