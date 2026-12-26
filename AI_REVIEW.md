@@ -178,3 +178,51 @@ Copy this block to the top of the list below.
 - what the code did: my edit script replaced text in `routes/batches.ts` without asserting the text was found. The formatter had already reflowed those lines, so the replace matched nothing and the daily-cap check was silently missing. The first run of the new limit tests would have passed the per-IP cases but not the daily ones.
 - how it was caught: the new daily-cap test (`expected 202 to be 429`) and a counter test (`sample:day` was 0 after a 202). The same run showed `Retry-After` missing because `problem()` ignored headers set on the context.
 - test added: `apps/api/test/limits.test.ts` (daily cap across IPs, Pacific-midnight rollover, daily slot not used by a refused or no-sample call, header checks). I now assert every scripted replacement matched.
+
+### 2026-12-18 · T-17 · the RPM throttle was rebuilt on every call and limited nothing
+
+- status: draft
+- ticket: T-17
+- what the code did: `callLlm` created `new Throttle(...)` when no throttle was passed in, once per call, so the sliding window never held more than one request and the 12-requests-a-minute limit (decision 0006) was never applied.
+- how it was caught: the test "the 13th call in a minute waits until the first one is 60 seconds old" got no wait.
+- test added: `apps/api/test/llm-call.test.ts` (RPM wait, cache-hit refund, `Throttle` unit). The throttle now lives on the `LlmDeps` object. Note: in a Worker the window is per isolate, so the RPM limit is a best effort across isolates (the daily quota is in D1 and is exact); T-18 must keep model calls to one place or add a Durable Object counter if that matters.
+
+### 2026-12-18 · T-17 · a scripted edit landed between an `if` and its body
+
+- status: draft
+- ticket: T-17
+- what the code did: in `scripts/eval-extract.ts` an `--oracle` line was inserted by a replace script between a one-line `if` (reflowed by Biome onto two lines) and its body, so `entry.rpm` became `NaN` on every run; the throttle's `live.length < NaN` is never true, so the first model call waited forever.
+- how it was caught: the oracle run printed its header and then hung; a debug script that called `extractInvoice` directly worked, which pointed at the script's own setup.
+- test added: none yet for the script. Follow-up: `Throttle.acquire` should reject a non-finite or non-positive `rpm` instead of waiting forever (test added with this entry's fix), and edits to scripts are made on content with braces, as for the earlier slip.
+
+### 2026-12-18 · T-17 · the scorer crashed on a null `sku` in a label
+
+- status: draft
+- ticket: T-17
+- what the code did: `scoreInvoice` typed label `sku` and `hsn` as strings and called `tidy(l.sku)`; some dev labels have `sku: null` (the invoice prints no item code), so 6 of 30 invoices threw `Cannot read properties of null (reading 'replace')` and were dropped from the run.
+- how it was caught: the first `--oracle --slice 30` run listed 6 failed invoices.
+- test added: `apps/api/test/extract-accuracy.test.ts` ("expects a null sku to stay null") and the null-sku line in the five-layout oracle test (`extract-oracle.test.ts`).
+
+### 2026-12-18 · T-17 · the nested schema was too big for Gemini, and failed requests were not counted
+
+- status: draft
+- ticket: T-17
+- what the code did: the extraction schema sent to Gemini was the nested `InvoiceExtraction` (nullable unions, bounded arrays, long names); Gemini answered HTTP 400 "too many states for serving" on every call. `callLlm` recorded a request only after a successful reply, and refunded the RPM slot after any error, so the script reported 0 provider requests while 15 had been sent, and a retry or the next document could exceed the real limit. The script also treated the 400 as a per-invoice failure and went on to send 29 more doomed requests.
+- how it was caught: the first real 30-invoice slice (0 of 30 scored) against the AI Studio request count. The mock model could not show it: it accepts any schema.
+- tests added: `llm-call.test.ts` (failed requests count, also in `model_usage`; 4xx never retried; retries and failed requests use RPM slots; budget hook; plain JSON mode), `run-batch.test.ts` (a provider 400 aborts after one request), `extract-invoice.test.ts` (the provider schema has no bounds, unions or long names), `flat.test.ts`. A real one-request check against Gemini confirmed the flat schema is accepted.
+
+### 2026-12-18 · T-17 · a 5xx was not retried, so a busy provider dropped invoices
+
+- status: draft
+- ticket: T-17
+- what the code did: `callLlm` retried only a 429 and rethrew every other error, including 503 "high demand". When I made 4xx errors fatal I never separated them from 5xx, which are transient. In the real 30-invoice slice 6 invoices were dropped, each after a single request, and the gate was not met only because of them.
+- how it was caught: the user's slice report (6 dropped on Gemini 503). The earlier test "does not retry or hide other errors" pinned the wrong behaviour with a 500, so it passed.
+- tests added: `llm-call.test.ts` (503, 503, 200 succeeds and counts 3 requests; retry-after honoured on a 503; three 503s give up with the error, all counted), `run-batch.test.ts` (a persistent 500 fails only that invoice after 3 attempts). The old 500 test now uses a 404.
+
+### 2026-12-18 · T-17 · prompt v2 let tally descriptions swallow the bracketed SKU
+
+- status: draft
+- ticket: T-17
+- what the code did: `extract.invoice@v2` did not say what to do with "led torch [trc-led]". On tally invoices the model put the whole text in `line.description`, so 22 descriptions scored wrong (all 22 wrong values in the slice).
+- how it was caught: the user's slice, per-field failures grouped by layout. The oracle could not show it because it answers from the labels.
+- test added: `prompts.test.ts` pins `extract.invoice@v3` and its bracket rule (v2 untouched). The real check is the tally run recorded in the T-17 report.

@@ -382,7 +382,10 @@ def _stale_rate(c: _Ctx) -> bool:
     new = c.rng.choice([1200, 2800])
     ln["gst_rate_bp"] = new
     c.used.add(ln["po_line_no"])
-    c.expect(c.inv, "GST_RATE_INVALID", f"line:{ln['line_no']}")
+    # The tally layout prints no rate per line, so a stale rate shows only in the tax total
+    # and the exception is on the invoice (decision 0026).
+    subject = "invoice" if c.plan.layout == "tally" else f"line:{ln['line_no']}"
+    c.expect(c.inv, "GST_RATE_INVALID", subject)
     c.record("stale_rate", {"lineNo": ln["line_no"], "fromBp": old, "toBp": new})
     return True
 

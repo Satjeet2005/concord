@@ -252,7 +252,7 @@ datagen/out/{split}/
 | `missing_grn` | Invoice line with nothing received yet | `NO_RECEIPT` | on\_hold |
 | `duplicate` | Same invoice re-sent with a reformatted number | `DUPLICATE_INVOICE` | exception |
 | `wrong_tax_type` | IGST on an intra-state supply, or the reverse | `TAX_TYPE_MISMATCH` | exception |
-| `stale_rate` | 12% or 28% on an invoice dated after 21 Sep 2025 | `GST_RATE_INVALID` | exception |
+| `stale_rate` | 12% or 28% on an invoice dated after 21 Sep 2025 | `GST_RATE_INVALID` (subject `line:N`; subject `invoice` on the `tally` layout, which prints no rate per line) | exception |
 | `bad_gstin` | One character changed so the check digit fails | `GSTIN_INVALID` | exception |
 | `bank_change` | Bank account differs from the vendor master | `BANK_CHANGED` | exception, manager |
 | `tax_math` | Tax or total off by more than ₹1 | `TAX_MATH_ERROR` | exception |
@@ -345,6 +345,9 @@ export const InvoiceExtraction = z.object({
     description: Str, sku: Str, hsn: Str, quantity: Str, uom: Str,
     unitPrice: Str, gstRate: Str, lineTaxable: Str,
   })).max(50),
+  hsnRows: z.array(z.object({                   // the HSN/SAC tax summary table, when printed
+    hsn: Str, taxable: Str, rate: Str, cgst: Str, sgst: Str, igst: Str,
+  })).max(20),
 });
 
 // apps/api/src/workflow/extract.ts
@@ -378,13 +381,17 @@ const { output, usage } = await generateText({
 
 **Grounding (`packages/core/ground.ts`)**
 
-1. `null` value: passes only if `spanIds` is empty.
+1. `null` value: passes only if `spanIds` is empty; a `null` that still cites spans fails with `NULL_WITH_SPANS`.
 2. Any span id that does not exist fails with `UNKNOWN_SPAN`.
 3. Join the cited spans’ text in reading order.
 4. Amount, quantity, date and rate: parse every token of that kind in the joined text; pass if any equals the normalised value.
 5. Text fields: pass on normalised substring containment (case-insensitive, whitespace collapsed), else on a Levenshtein ratio of at least 0.92.
 6. Otherwise fail with `VALUE_NOT_IN_SPANS`.
 7. On pass, store the union of the cited boxes per page as the citation.
+
+**Derived totals.** Some layouts (`landscape_hsn`) print tax only per HSN row, so the invoice-level CGST, SGST and IGST totals are absent. The model extracts the HSN summary rows (`hsnRows`: `hsn`, `taxable`, `rate`, `cgst`, `sgst`, `igst`, each a cited field). When a header tax total comes back `null` and there is at least one row, `packages/core` sums that column of the rows into the total, only then; a printed total is never replaced. The stored field has `derived: true`, a citation that is the union of the summed rows' spans, and counts as grounded only if every summed row is grounded. The rate and tax-math checks still run on the rows' lines (decision 0025).
+
+**Derived line rates (decision 0026).** The `tally` layout prints no GST rate on any line, only invoice-level Output CGST, SGST or IGST. When every line's rate comes back `null` and every input is grounded (the invoice date, each line's taxable value, at least one tax total), `packages/core` takes Σ tax ÷ Σ taxable, with Σ taxable the sum of the line taxable values and Σ tax the printed CGST + SGST + IGST. If, within the tax rounding tolerance (₹1), exactly one slab valid on the invoice date fits, that slab becomes every line's rate: `derived: true`, a citation that is the union of the tax-total and line-taxable spans, confidence the lowest of those inputs. The line-level rate rules then run on it as normal. When no single slab fits (a multi-rate invoice, or an invalid rate) no rate is derived and the field stays `null`; the rate is then checked at invoice level (see `GST_RATE_INVALID`). The tolerance is `taxRoundingPaise` from the AP policy.
 
 **Repair and fallback.** All failed fields go back to the model once in a single call (`extract.repair@v1`) with the failure reason and the relevant lines. A field that still fails, or a critical field with confidence under 0.80, is stored with `grounded = 0` and raises `FIELD_UNVERIFIED`. A non-critical field that still fails is stored as null, so no ungrounded value can sit on a `ready` invoice. Critical fields: invoice number and date, supplier GSTIN, the four totals, and each line’s quantity and unit price.
 
@@ -401,7 +408,7 @@ Fifteen exception codes, every one a pure function in `packages/core/rules/` tha
 | `VENDOR_MISMATCH` | Supplier GSTIN is not in the vendor master, or (when the invoice has a PO) differs from the PO’s vendor | block | Invoice total |
 | `NO_PO` | PO number missing, or not found in the master. Matching is then skipped (see Suppression rules) | block | Invoice total |
 | `TAX_TYPE_MISMATCH` | Supplier state (GSTIN digits 1–2) equals place of supply but IGST > 0 or CGST/SGST = 0; or the states differ but CGST/SGST > 0. Only when the invoice carries tax above zero | block | Total GST |
-| `GST_RATE_INVALID` | A line rate is outside the set valid on the invoice date ({0, 5, 18, 40}% from 22 Sep 2025; {0, 5, 12, 18, 28}% before), or (when the invoice has a PO) differs from the PO line’s rate | review | Tax difference at the PO rate |
+| `GST_RATE_INVALID` | A line rate is outside the set valid on the invoice date ({0, 5, 18, 40}% from 22 Sep 2025; {0, 5, 12, 18, 28}% before), or (when the invoice has a PO) differs from the PO line’s rate. On an invoice that prints no per-line rate and where no single slab fits the printed tax, one exception with subject `invoice` (decision 0026): with a PO, when every line matched a PO line and expected tax Σ line taxable × PO-line rate differs from the printed tax by more than ₹1 (facts `expectedTaxPaise`, `printedTaxPaise`, `differencePaise`, `derivation`); with no PO, when no assignment of valid slabs to the lines gives the printed tax within ₹1 (facts `printedTaxPaise`, `closestTaxPaise`, `linesChecked`, `validRatesBp`; amount at risk the gap to the closest tax). The no-PO check runs for up to 10 lines; above that it records `rate check not evaluated (too many lines)` in the evaluation result and does not fire | review | Tax difference at the PO rate |
 | `TAX_MATH_ERROR` | Any check is off by more than ₹1: qty × price vs line taxable; sum of lines vs taxable total; taxable × rate vs tax; CGST vs SGST; taxable + taxes vs grand total | block | Absolute difference |
 | `UNMATCHED_LINE` | An invoice line has no PO line above the match floor | review | Line total incl. tax |
 | `PRICE_VARIANCE` | A matched line’s unit price differs from the PO price by more than ±2% | review | (invoice − PO price) × qty, plus tax |
@@ -435,7 +442,7 @@ export function gstinCheckChar(first14: string): string {
 - `FIELD_UNVERIFIED` on a line’s quantity or price suppresses that line’s `PRICE_VARIANCE`, `QTY_OVER_RECEIVED` and `QTY_OVER_ORDERED`.
 - `QTY_OVER_RECEIVED` suppresses `QTY_OVER_ORDERED` on the same line.
 - `DUPLICATE_INVOICE` suppresses the quantity and receipt codes (`QTY_OVER_RECEIVED`, `QTY_OVER_ORDERED`, `NO_RECEIPT`) on the duplicate, because its lines were already billed; the duplicate's quantity still counts toward later invoices' billed-to-date (decision 0020).
-- `NO_PO` skips matching for that invoice: no `PRICE_VARIANCE`, `UNMATCHED_LINE`, `NO_RECEIPT`, `QTY_OVER_RECEIVED` or `QTY_OVER_ORDERED`, no PO-rate comparison for `GST_RATE_INVALID`, and not the “differs from the PO’s vendor” half of `VENDOR_MISMATCH`. The slab check, the arithmetic checks (`TAX_MATH_ERROR`), `GSTIN_INVALID`, `BANK_CHANGED`, `TAX_TYPE_MISMATCH` and the vendor-master half of `VENDOR_MISMATCH` still run.
+- `NO_PO` skips matching for that invoice: no `PRICE_VARIANCE`, `UNMATCHED_LINE`, `NO_RECEIPT`, `QTY_OVER_RECEIVED` or `QTY_OVER_ORDERED`, no PO-rate comparison for `GST_RATE_INVALID` (and no invoice-level tax check against PO rates; the invoice-level check against the slabs alone still runs), and not the “differs from the PO’s vendor” half of `VENDOR_MISMATCH`. The slab check, the arithmetic checks (`TAX_MATH_ERROR`), `GSTIN_INVALID`, `BANK_CHANGED`, `TAX_TYPE_MISMATCH` and the vendor-master half of `VENDOR_MISMATCH` still run.
 - `NO_RECEIPT` suppresses `QTY_OVER_RECEIVED` on the same line, because nothing accepted would make every billed unit an excess. `QTY_OVER_ORDERED` still runs; if it fires, the invoice routes to `exception`, not `on_hold`, since `on_hold` needs every code to be `NO_RECEIPT`.
 - `TAX_TYPE_MISMATCH` needs tax above zero on the invoice, so an all-0% invoice (CGST = SGST = 0) never fires it.
 
@@ -689,7 +696,9 @@ This is the boundary the UI phase builds against: versioned under `/v1`, defined
 
 ```ts
 type CitedValue = { raw: string | null; norm: string | number | null; page: number | null;
-                    bbox: [number, number, number, number] | null; confidence: number; grounded: boolean };
+                    bbox: [number, number, number, number] | null; confidence: number; grounded: boolean;
+                    /** true when core summed it from other cited fields (an invoice-level tax total from HSN rows) */
+                    derived: boolean };
 
 type InvoiceListItem = {
   id: string; docId: string; filename: string; invoiceNumber: string | null;
@@ -883,12 +892,12 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
   Done when, for every dev case, every labelled header value appears in the joined span text of its invoice. One exception, found when the check ran: the `landscape_hsn` layout prints tax only per HSN row, so its invoice-level CGST, SGST and IGST totals are not printed anywhere; for those three fields the check accepts the sum of the printed HSN rows, and T-17 must derive them the same way in code. The check runs on all 160 dev invoices (`apps/api/test/parse-dataset.test.ts`, run by the `datagen-full` job). The parse step reads PDFs through a `PdfTextExtractor` interface (unpdf for now; decision 0024), returns only keys and counts, and fails a document with `NO_TEXT_LAYER`, `TOO_MANY_PAGES` (over 10 pages) or `PDF_UNREADABLE`.
 - [ ] T-17 Extract, ground and repair
 
-  Done when an eval run on dev shows field accuracy of at least 0.95 and no ungrounded field on a `ready` invoice. Also: running the sample batch twice gives AI Gateway cache hits on the second run and adds no `model_usage` requests, which is the real protection for the Gemini daily quota; the report states the gateway's cache TTL and whether it covers a second run (decision 0023).
+  Done when an offline extraction run on dev (`scripts/eval-extract.ts`, the real parse and extraction code, calls through the AI Gateway) shows field accuracy of at least 0.95 and no ungrounded field on a `ready` invoice (every non-null field that failed grounding is either a critical field that raises `FIELD_UNVERIFIED`, or was set to null). The run reports accuracy overall, per field and per layout, the grounded rate and repair counts. The gateway cache check moved to T-18 (decision 0025).
 
   Sub-task (from T-09): tag each failed case with the first stage that diverged from its label (extraction, grounding), and add `--repeat` to the runner.
 - [ ] T-18 BatchAgent, ReconcileWorkflow and events
 
-  Done when US-03 passes, and a step forced to throw on its first attempt resumes with no duplicate rows (asserted by row counts). The hold-expiry sweep (re-route every `on_hold` invoice past `holdExpiresOn`) runs at batch start and at GRN import, and running it twice changes nothing.
+  Done when US-03 passes, running the sample batch twice gives AI Gateway cache hits on the second run and adds no `model_usage` requests (the real protection for the Gemini daily quota; the report states the gateway's cache TTL and whether it covers a second run, decision 0023), and a step forced to throw on its first attempt resumes with no duplicate rows (asserted by row counts). The hold-expiry sweep (re-route every `on_hold` invoice past `holdExpiresOn`) runs at batch start and at GRN import, and running it twice changes nothing.
 
   Sub-task (from T-09): the runner follows the batch WebSocket until `batch.done` instead of polling `GET /v1/batches/:id`.
 - [ ] T-19 Match and route steps

@@ -13,7 +13,8 @@ import {
 } from '../matching/match';
 import { convertToPoUnits } from '../matching/units';
 import { mulDivRoundHalfUp } from '../money';
-import { gstinInvalid, gstRateInvalid, taxMathError, taxTypeMismatch } from './gst';
+import { gstinInvalid, taxMathError, taxTypeMismatch } from './gst';
+import { gstRateChecks } from './implied-rate';
 import type { NormInvoice, NormLine, RuleException } from './types';
 
 export type EvalLine = NormLine & {
@@ -35,6 +36,11 @@ export type EvalInvoice = {
   /** Line fields that failed grounding (FIELD_UNVERIFIED); they suppress that line's price and quantity codes. */
   readonly unverified?: ReadonlyArray<{ readonly lineNo: number; readonly field: 'qty' | 'price' }>;
   readonly rejected?: boolean;
+  /**
+   * False when the invoice prints no GST rate per line (the tally layout): the rate rules then work
+   * from the tax total (decision 0026). Default true.
+   */
+  readonly ratesPrinted?: boolean;
 };
 
 export type PoInput = {
@@ -82,6 +88,8 @@ export type EvalResult = {
   readonly matches: LineMatch[];
   /** What this invoice adds to the running totals, by PO line, in PO units. */
   readonly billedDelta: Record<number, number>;
+  /** Set when a check could not run, e.g. `rate check not evaluated (too many lines)`. */
+  readonly notEvaluated?: string;
 };
 
 export function lineKey(l: { sku: string | null; description: string }): string {
@@ -298,7 +306,11 @@ export function evaluateInvoice(env: EvalEnv, inv: EvalInvoice, state: EvalState
   }
 
   // the slab check runs with or without a PO; the PO-rate comparison only for matched lines
-  out.push(...gstRateInvalid(doc, po !== null ? poRates : null));
+  const rateChecks = gstRateChecks(doc, po !== null ? poRates : null, {
+    ratesPrinted: inv.ratesPrinted !== false,
+    tolerancePaise: policy.taxRoundingPaise,
+  });
+  out.push(...rateChecks.exceptions);
 
   const seen = new Set<string>();
   const exceptions = out
@@ -311,7 +323,12 @@ export function evaluateInvoice(env: EvalEnv, inv: EvalInvoice, state: EvalState
     .sort((a, b) =>
       a.code === b.code ? a.subject.localeCompare(b.subject) : a.code.localeCompare(b.code),
     );
-  return { exceptions, matches, billedDelta };
+  return {
+    exceptions,
+    matches,
+    billedDelta,
+    ...(rateChecks.notEvaluated ? { notEvaluated: rateChecks.notEvaluated } : {}),
+  };
 }
 
 /**

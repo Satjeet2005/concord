@@ -47,4 +47,28 @@ describe.skipIf(!have)('parse step on every dev invoice', () => {
     expect(checked).toBe(160);
     expect(spans / checked).toBeGreaterThan(50);
   });
+
+  it('tally invoices print no GST rate per line (why line.gstRate is excluded from extraction accuracy)', async () => {
+    const extractor = new UnpdfExtractor();
+    let tally = 0;
+    const printed: string[] = [];
+    for (const f of readdirSync(join(dir, 'labels')).sort()) {
+      const label = JSON.parse(readFileSync(join(dir, 'labels', f), 'utf8')) as {
+        caseId: string;
+        layout: string;
+        invoices: Array<{ docFile: string }>;
+      };
+      if (label.layout !== 'tally') continue;
+      for (const inv of label.invoices) {
+        tally++;
+        const bytes = new Uint8Array(readFileSync(join(dir, 'docs', label.caseId, inv.docFile)));
+        const r = await parseBytes(`${label.caseId}/${inv.docFile}`, bytes, extractor);
+        if (r.ok && r.doc.spans.some((s) => /\d\s*%|@\s*\d/.test(s.text))) {
+          printed.push(`${label.caseId}/${inv.docFile}`);
+        }
+      }
+    }
+    expect(tally).toBe(31);
+    expect(printed).toEqual([]);
+  });
 });

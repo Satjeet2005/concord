@@ -11,15 +11,15 @@
   },
   "digests": {
     "dev/contracts": "ec8a3af203e0502f844d74260535a9e83cc09ff1e8f5b2488652359d90cf3ee7",
-    "dev/labels": "b6775c9a8b5a51c179896d7186907e4f3883356d4489c5a29df629f27e17c2f5",
-    "dev/manifest": "9250d080dc543b7e8c677dc469bab9f290cfff6d27742e6980edb789bc072916",
+    "dev/labels": "7260e4ca1eb26efca215f7fd4348eeafa537364b6e34f4a7b3984845bd7fb377",
+    "dev/manifest": "6d9f8158994a9ed4ce4bd62b46f82b4d9312466f10cc6bdf3e7e51bb805e25ec",
     "dev/masters": "b1ec2ac82ddb76433b677808e27e7bf0f072b97ae4e92f84f341477945d526f5",
     "dev/policy": "17b31993a1811d86233af314d9d833cc97b5b29ee59f504a079d97594c038609",
     "test/contracts": "ec8a3af203e0502f844d74260535a9e83cc09ff1e8f5b2488652359d90cf3ee7",
-    "test/labels": "295d4631904047339fdeb603371cf0c93cc0226c5fc9b308ec2c54e7b9cabdc6",
-    "test/manifest": "3210334aae229e84587705dc7b1d1ec10a6e5dccea0e7e37f843fc22c71fbda7",
+    "test/labels": "38d9454de00881bb2ba26be5510cfa28d518e63fa6c75dceac1e8e44663804f2",
+    "test/manifest": "2df8eeb022d2127d5bba5bf190bdd66e88a9b3aecd9741afcd5b6ef1ffcbecb1",
     "test/masters": "13204fcc5193c92dd8e761714f135eebdb6a4aa0e816ebe03dd4c5601e81552e",
     "test/policy": "17b31993a1811d86233af314d9d833cc97b5b29ee59f504a079d97594c038609"
   },
-  "generator_version": "0.3.2"
+  "generator_version": "0.3.3"
 }

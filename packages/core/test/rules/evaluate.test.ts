@@ -445,3 +445,66 @@ describe('evaluateSequence', () => {
     );
   });
 });
+
+describe('GST_RATE_INVALID when the invoice prints no rate per line (tally layout)', () => {
+  const twoLinePo = () => po([{ lineNo: 1 }, { lineNo: 2 }]);
+  const tally = (inv: ReturnType<typeof invoice>) => ({ ...inv, ratesPrinted: false });
+
+  it('stays quiet on a single-rate invoice whose rate matches the PO', () => {
+    const inv = tally(invoice('A', [ln(1), ln(2)]));
+    expect(codes(run(inv, env({ po: twoLinePo() })))).toEqual([]);
+  });
+
+  it('uses the policy rounding tolerance: a tax total 50 paise off is still the one slab', () => {
+    const base = invoice('A', [ln(1), ln(2)]);
+    const off = { ...base, invoice: { ...base.invoice, cgstPaise: base.invoice.cgstPaise + 50 } };
+    expect(codes(run(tally(off), env({ po: twoLinePo() })))).toEqual([]);
+  });
+
+  it('reports a stale rate on one line at invoice level, with expected and printed tax', () => {
+    const inv = tally(invoice('A', [ln(1, { rate: 2800 }), ln(2)]));
+    const r = run(inv, env({ po: twoLinePo() }));
+    expect(codes(r)).toEqual(['GST_RATE_INVALID|invoice']);
+    const e = r.exceptions[0];
+    expect(e?.facts).toMatchObject({ reason: 'TAX_TOTAL' });
+    expect(e?.facts.printedTaxPaise).toBeGreaterThan(e?.facts.expectedTaxPaise as number);
+    expect(e?.amountAtRiskPaise).toBe(e?.facts.differencePaise);
+  });
+
+  it('reports it at invoice level with no PO too, next to NO_PO', () => {
+    const inv = tally(invoice('A', [ln(1, { rate: 2800 }), ln(2)], { poNumber: '' }));
+    const r = run(inv, env({ po: null }));
+    expect(codes(r)).toEqual(['GST_RATE_INVALID|invoice', 'NO_PO|invoice']);
+    expect(r.exceptions.find((x) => x.code === 'GST_RATE_INVALID')?.facts.reason).toBe(
+      'NO_SLAB_COMBINATION',
+    );
+  });
+
+  it('with the same invoice printing its rates, the stale line is reported on the line', () => {
+    const inv = invoice('A', [ln(1, { rate: 2800 }), ln(2)], { poNumber: '' });
+    expect(codes(run(inv, env({ po: null })))).toEqual([
+      'GST_RATE_INVALID|line:1',
+      'NO_PO|invoice',
+    ]);
+  });
+
+  it('a genuine two-rate invoice is quiet with a PO that has both rates', () => {
+    const inv = tally(invoice('A', [ln(1, { rate: 1800 }), ln(2, { rate: 4000 })]));
+    const r = run(inv, env({ po: po([{ lineNo: 1 }, { lineNo: 2, rate: 4000 }]) }));
+    expect(codes(r)).toEqual([]);
+  });
+
+  it('records "not evaluated" for a no-PO invoice of more than 10 lines and does not fire', () => {
+    const lines = Array.from({ length: 11 }, (_, k) =>
+      ln(k + 1, { rate: k === 0 ? 2800 : 1800, price: 10_000 + k }),
+    );
+    const inv = tally(invoice('A', lines, { poNumber: '' }));
+    const r = run(inv, env({ po: null }));
+    expect(codes(r)).toEqual(['NO_PO|invoice']);
+    expect(r.notEvaluated).toBe('rate check not evaluated (too many lines)');
+  });
+
+  it('does not set notEvaluated otherwise', () => {
+    expect(run(invoice('A', [ln(1)])).notEvaluated).toBeUndefined();
+  });
+});
