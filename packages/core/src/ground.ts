@@ -95,8 +95,9 @@ const DATE_TOKENS = [
  * "conduit pipe 25mm 3 metre" for a quantity of 3 would otherwise pass (c_0072 line 4).
  */
 /** A short label ending in a colon ("Taxable Value: Rs.9,44,792.00") may lead the number in one span.
- * Free text without a colon before the number (the c_0072 description) still does not ground it. */
-const LABEL_PREFIX = /^\s*[A-Za-z][A-Za-z .&/()'-]{0,40}:\s*/;
+ * The label holds no digit, and the number must be the whole remainder after the colon, so
+ * "Item 3: 12 pcs" does not ground a quantity of 3 and free text (the c_0072 description) does not either. */
+const LABEL_PREFIX = /^\s*[^\d:]{1,40}:\s*/;
 const NUMBER_SPAN = {
   amount: /^\s*(?:₹|Rs\.?|INR)?\s*\d[\d,]*(?:\.\d+)?\s*(?:\/-|INR|only)?\s*$/i,
   quantity: /^\s*\d[\d,]*(?:\.\d+)?\s*(?:[A-Za-z][A-Za-z.]{0,9})?\s*$/,

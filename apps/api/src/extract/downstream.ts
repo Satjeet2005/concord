@@ -212,6 +212,8 @@ export interface Summary {
   falseApprovals: Outcome[];
   /** Expected ready or approved, got an exception or hold (extra work for a person, not a loss). */
   falseAlarms: Outcome[];
+  /** Clean invoice sent to review only because the payee fields were null: correct behaviour, not a false alarm. */
+  payeeReviews: Outcome[];
   /** Wrong route but neither of the above (for example exception vs on_hold). */
   otherMisroutes: Outcome[];
   perCode: Array<{
@@ -230,6 +232,7 @@ const PASS = new Set(['ready', 'approved']);
 export function summarise(outcomes: readonly Outcome[]): Summary {
   const falseApprovals: Outcome[] = [];
   const falseAlarms: Outcome[] = [];
+  const payeeReviews: Outcome[] = [];
   const otherMisroutes: Outcome[] = [];
   let routeCorrect = 0;
   const tally = new Map<string, { tp: number; fp: number; fn: number }>();
@@ -241,8 +244,13 @@ export function summarise(outcomes: readonly Outcome[]): Summary {
   for (const o of outcomes) {
     if (o.expectedRoute === o.gotRoute) routeCorrect++;
     else if (PASS.has(o.gotRoute) && !PASS.has(o.expectedRoute)) falseApprovals.push(o);
-    else if (!PASS.has(o.gotRoute) && PASS.has(o.expectedRoute)) falseAlarms.push(o);
-    else otherMisroutes.push(o);
+    else if (!PASS.has(o.gotRoute) && PASS.has(o.expectedRoute)) {
+      const payeeOnly =
+        o.got.length === 0 &&
+        o.flagged.length > 0 &&
+        o.flagged.every((k) => k === 'header.bankAccount' || k === 'header.ifsc');
+      (payeeOnly ? payeeReviews : falseAlarms).push(o);
+    } else otherMisroutes.push(o);
     const want = new Set(o.expected);
     const have = new Set(o.got);
     for (const k of want) bump(k.split('|')[0] ?? k, have.has(k) ? 'tp' : 'fn');
@@ -254,6 +262,7 @@ export function summarise(outcomes: readonly Outcome[]): Summary {
     routeCorrect,
     falseApprovals,
     falseAlarms,
+    payeeReviews,
     otherMisroutes,
     perCode: [...tally.entries()]
       .sort(([a], [b]) => a.localeCompare(b))

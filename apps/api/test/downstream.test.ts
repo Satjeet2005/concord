@@ -60,13 +60,16 @@ function perfect(r: Row): Extracted {
   return m;
 }
 
-const run = (tweak?: (key: string, m: Map<string, string | number | null>) => void) => {
+const run = (
+  tweak?: (key: string, m: Map<string, string | number | null>, unverified: string[]) => void,
+) => {
   const extracted = new Map<string, { values: Extracted; unverified: readonly string[] }>();
   for (const c of fixture.cases)
     for (const r of c.invoices) {
       const m = perfect(r) as Map<string, string | number | null>;
-      tweak?.(`${c.caseId}/${r.id}`, m);
-      extracted.set(`${c.caseId}/${r.id}`, { values: m, unverified: [] });
+      const unverified: string[] = [];
+      tweak?.(`${c.caseId}/${r.id}`, m, unverified);
+      extracted.set(`${c.caseId}/${r.id}`, { values: m, unverified });
     }
   return summarise(analyse({ fixture, extracted, policy: evalPolicy, routePolicy }).outcomes);
 };
@@ -97,6 +100,21 @@ describe('downstream check from extracted values', () => {
       if (k === clean.key) m.set('header.grandTotal', Number(m.get('header.grandTotal')) + 5000);
     });
     expect(s.falseAlarms.map((o) => `${o.caseId}/${o.id}`)).toEqual([clean.key]);
+    expect(s.falseApprovals).toEqual([]);
+  });
+
+  it('files a clean invoice sent to review only for a null payee field as a payee review', () => {
+    const clean = fixture.cases
+      .flatMap((c) => c.invoices.map((r) => ({ key: `${c.caseId}/${r.id}`, r })))
+      .find((x) => x.r.expectedRoute === 'ready');
+    if (!clean) throw new Error('no clean invoice in the fixture');
+    const s = run((k, m, unv) => {
+      if (k !== clean.key) return;
+      m.set('header.bankAccount', null);
+      unv.push('header.bankAccount');
+    });
+    expect(s.payeeReviews.map((o) => `${o.caseId}/${o.id}`)).toEqual([clean.key]);
+    expect(s.falseAlarms).toEqual([]);
     expect(s.falseApprovals).toEqual([]);
   });
 });

@@ -87,6 +87,10 @@ for (const o of s.falseAlarms)
   console.log(
     `  ${o.caseId}/${o.id}: got ${o.gotRoute}; extra ${o.got.filter((e) => !o.expected.includes(e))}; unverified ${o.flagged}`,
   );
+console.log(
+  `payee reviews (clean invoice, null bank account or IFSC, sent to review: correct behaviour, not a false alarm): ${s.payeeReviews.length}`,
+);
+for (const o of s.payeeReviews) console.log(`  ${o.caseId}/${o.id}: unverified ${o.flagged}`);
 console.log(`other misroutes: ${s.otherMisroutes.length}`);
 for (const o of s.otherMisroutes)
   console.log(`  ${o.caseId}/${o.id}: want ${o.expectedRoute}, got ${o.gotRoute}`);
