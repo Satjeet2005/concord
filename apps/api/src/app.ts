@@ -4,6 +4,7 @@ import { ImportTooLargeError } from './masters/import';
 import { problem } from './problem';
 import { batchRoutes } from './routes/batches';
 import { masters } from './routes/masters';
+import { policy } from './routes/policy';
 import { samples } from './routes/samples';
 import { BlobTooLargeError } from './storage';
 
@@ -15,7 +16,8 @@ export const app = base
   .get('/v1/health', (c) => c.json({ status: 'ok' }))
   .route('/v1/masters', masters)
   .route('/v1/batches', batchRoutes)
-  .route('/v1/samples', samples);
+  .route('/v1/samples', samples)
+  .route('/v1/policy', policy);
 export type AppType = typeof app;
 
 // One error shape for the whole API: RFC 9457 problem+json with a stable `code`.

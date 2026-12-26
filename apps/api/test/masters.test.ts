@@ -22,6 +22,8 @@ beforeAll(async () => {
     CONFIG: {} as KVNamespace,
     BATCH_AGENT: {} as unknown as Env['BATCH_AGENT'],
     AI_GATEWAY_ID: 'x',
+    AI: {} as Ai,
+    POLICY_INDEX: {} as VectorizeIndex,
     HASH_PEPPER: PEPPER,
     CI_TOKEN: TOKEN,
     RECONCILE: {} as Workflow,
