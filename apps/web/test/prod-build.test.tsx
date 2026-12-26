@@ -23,6 +23,11 @@ describe('production build', () => {
     expect(files.length).toBeGreaterThan(0);
     const text = files.map((f) => readFileSync(f, 'utf8')).join('\n');
     expect(text).not.toContain('CONCORD_FIXTURE_DATA');
+    // The dev-only PDF route and the generator citations stay out too.
+    expect(text).not.toContain('__dev/pdf');
+    expect(text).not.toMatch(/"pdf":"c_\d+\//);
+    expect(walk('build/client').filter((f) => f.endsWith('.pdf'))).toEqual([]);
+    expect(files.some((f) => /getDocumentProxy|pdfjs/i.test(readFileSync(f, 'utf8')))).toBe(true); // the viewer itself ships
     const vendors = [
       ...new Set(fixtures.invoices.map((i) => i.item.vendorName).filter(Boolean)),
     ] as string[];

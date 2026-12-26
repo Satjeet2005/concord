@@ -1,12 +1,24 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../app/components/ui/Toast';
 import { fixtureDetail, fixtureItems, resetFixtures } from '../app/data/fixtures';
 import { ReviewPage } from '../app/features/review/ReviewPage';
 import { SessionProvider } from '../app/lib/session';
 import type { Role } from '../app/lib/types';
 import { axeViolations } from './axe';
+
+// The viewer's geometry is tested in viewer.test.tsx; here pdf.js and the network are stand-ins.
+vi.mock('unpdf', () => ({
+  getDocumentProxy: async () => ({
+    numPages: 1,
+    destroy: async () => {},
+    getPage: async () => ({
+      getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }),
+      render: () => ({ promise: Promise.resolve(), cancel: () => {} }),
+    }),
+  }),
+}));
 
 function mem(role: Role): Storage {
   const m = new Map<string, string>([
@@ -44,7 +56,11 @@ function renderReview(id: string, role: Role = 'cfo') {
     </ToastProvider>,
   );
 }
-beforeEach(() => resetFixtures());
+beforeEach(() => {
+  resetFixtures();
+  vi.stubGlobal('fetch', async () => new Response(new Uint8Array([37]), { status: 200 }));
+  HTMLCanvasElement.prototype.getContext = (() => ({ setTransform() {} })) as never;
+});
 
 const withPo = () =>
   fixtureItems().find((i) => i.status === 'exception' && fixtureDetail(i.id)?.po) as ReturnType<
@@ -66,7 +82,7 @@ describe('Review (fixtures)', () => {
     expect(screen.getByText('Grand total')).toBeTruthy();
     expect(screen.getByRole('table', { name: /Invoice lines/ })).toBeTruthy();
     expect(screen.getByText('No one has decided on this invoice yet.')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Document viewer' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Fit width' })).toBeTruthy();
   });
 
   it('marks an open exception as failed in Checks, and says line checks did not run without a PO', async () => {

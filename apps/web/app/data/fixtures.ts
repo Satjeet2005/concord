@@ -5,6 +5,7 @@
  */
 import { ROLE_ORDER } from '@concord/contracts';
 import raw from '../../test/fixtures/dev.json';
+import viewer from '../../test/fixtures/viewer.json';
 import { ApiError } from '../lib/http';
 import type {
   DecisionBody,
@@ -113,3 +114,14 @@ export function decideFixture(
   emit();
   return { status: next };
 }
+
+type ViewerRow = {
+  pdf: string;
+  layout: string;
+  fields: { key: string; boxes: { page: number; x: number; y: number; w: number; h: number }[] }[];
+};
+/** The generator PDF (served by the dev-only Vite plugin) and its real citations, if this invoice has them. */
+export const viewerSource = (id: string) => {
+  const v = (viewer as unknown as Record<string, ViewerRow>)[id];
+  return v ? { url: `/__dev/pdf/${v.pdf}`, layout: v.layout, fields: v.fields } : null;
+};
