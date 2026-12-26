@@ -1,9 +1,12 @@
 import { MastersImport } from '@concord/contracts';
+import { pacificDate } from '@concord/core';
 import { Hono } from 'hono';
 import { requireCiToken } from '../auth';
 import { makeDb } from '../db/client';
 import type { Env } from '../env';
 import { importMasters, masterCounts } from '../masters/import';
+import { routePolicy } from '../pipeline/policy';
+import { sweepHolds } from '../pipeline/steps';
 import { problem } from '../problem';
 
 export const masters = new Hono<{ Bindings: Env }>();
@@ -25,7 +28,12 @@ masters.post('/import', async (c) => {
       },
     );
   }
-  const counts = await importMasters(makeDb(c.env.DB), parsed.data, c.env.HASH_PEPPER);
+  const db = makeDb(c.env.DB);
+  const counts = await importMasters(db, parsed.data, c.env.HASH_PEPPER);
+  // New receipts can end a hold: re-route every on_hold invoice whose hold has run out (decision 0021).
+  if ((parsed.data.grns?.length ?? 0) > 0) {
+    await sweepHolds({ db, routePolicy, report: () => {} }, pacificDate(Date.now()));
+  }
   return c.json(counts);
 });
 

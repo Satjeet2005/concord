@@ -1,0 +1,154 @@
+import { type BatchState, type DocState, recount, type StepName } from '@concord/contracts';
+import { pacificDate } from '@concord/core';
+import { eq } from 'drizzle-orm';
+import { batches, documents, invoices } from '../db/schema';
+import { isCpuLimitError } from '../parse/parse-document';
+import { classifyStep, extractStep, failStep, parseStep, sweepHolds } from './steps';
+import { isFailed, type PipelineDeps, type StepRunner } from './types';
+
+/** Documents processed at once. The model's requests-per-minute throttle paces the extract calls. */
+export const DOC_CONCURRENCY = 5;
+
+const errText = (e: unknown): string => (e instanceof Error ? e.message : 'unknown error');
+
+async function pool<T>(items: readonly T[], size: number, fn: (x: T) => Promise<void>) {
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(size, items.length) }, async () => {
+      while (next < items.length) {
+        const item = items[next++] as T;
+        await fn(item);
+      }
+    }),
+  );
+}
+
+/**
+ * One batch, start to finish. Step names are deterministic (`parse:{docId}`) so a retried or
+ * replayed Workflow resumes in place; every step returns keys and counts, never spans.
+ *
+ * Plan (decision 0029): load-batch, sweep-holds, then per document `parse`, `classify` and, for an
+ * invoice, `extract` (grounding runs inside it), then `finalize`. Validate, match and route are
+ * T-19. Parse runs before classify, which reads page-1 text, so a document is not parsed twice.
+ */
+export async function reconcileBatch(
+  deps: PipelineDeps,
+  step: StepRunner,
+  batchId: string,
+): Promise<BatchState> {
+  const docIds = await step.do('load-batch', { kind: 'pure' }, async () => {
+    const rows = await deps.db.select().from(documents).where(eq(documents.batchId, batchId));
+    return rows.map((r) => r.id).sort();
+  });
+  const state: BatchState = {
+    batchId,
+    status: 'processing',
+    docs: Object.fromEntries(
+      docIds.map((id): [string, DocState] => [
+        id,
+        { kind: null, step: 'parse', status: 'pending' },
+      ]),
+    ),
+    counts: recount({}, {}),
+  };
+
+  await step.do('sweep-holds', { kind: 'pure' }, () =>
+    sweepHolds(deps, pacificDate(deps.now()), { batchId }),
+  );
+
+  const emit = async (
+    docId: string,
+    name: StepName,
+    status: 'running' | 'done' | 'failed',
+    extra: { ms?: number; summary?: string; invoiceId?: string } = {},
+  ) => {
+    const d = state.docs[docId];
+    if (d) {
+      d.step = name;
+      d.status = status === 'running' ? 'running' : status === 'failed' ? 'failed' : 'done';
+      if (extra.invoiceId) d.invoiceId = extra.invoiceId;
+    }
+    await deps.report({
+      v: 1,
+      type: 'step',
+      docId,
+      step: name,
+      status,
+      ...(extra.ms === undefined ? {} : { ms: extra.ms }),
+      ...(extra.summary ? { summary: extra.summary } : {}),
+      ...(extra.invoiceId ? { invoiceId: extra.invoiceId } : {}),
+    });
+  };
+
+  await pool(docIds, DOC_CONCURRENCY, async (docId) => {
+    const timed = async <T>(
+      name: StepName,
+      opts: { kind: 'llm' | 'pure' },
+      fn: () => Promise<T>,
+    ): Promise<T> => {
+      await emit(docId, name, 'running');
+      const t0 = deps.now();
+      const r = await step.do(`${name}:${docId}`, opts, fn);
+      const ms = Math.max(0, deps.now() - t0);
+      await emit(docId, name, isFailed(r) ? 'failed' : 'done', {
+        ms,
+        ...(isFailed(r) ? { summary: r.failed } : {}),
+      });
+      return r;
+    };
+    try {
+      const parsed = await timed('parse', { kind: 'pure' }, () => parseStep(deps, docId));
+      if (isFailed(parsed)) return;
+      const cls = await timed('classify', { kind: 'llm' }, () => classifyStep(deps, docId));
+      if (state.docs[docId]) (state.docs[docId] as DocState).kind = cls.kind;
+      if (cls.kind === 'unknown') {
+        await step.do(`fail:${docId}`, { kind: 'pure' }, () =>
+          failStep(deps, docId, 'UNKNOWN_DOCUMENT', 'classify'),
+        );
+        await emit(docId, 'classify', 'failed', { summary: 'UNKNOWN_DOCUMENT' });
+        return;
+      }
+      if (cls.kind !== 'invoice') return;
+      const ex = await timed('extract', { kind: 'llm' }, () => extractStep(deps, docId));
+      if (!isFailed(ex)) await emit(docId, 'ground', 'done', { invoiceId: ex.invoiceId });
+    } catch (e) {
+      // A step that threw on every attempt: expected failures return `{ failed }`, so this is a
+      // crash. A CPU-limit kill is named, and only now that the step's retries are exhausted.
+      const reason = isCpuLimitError(e) ? 'PARSE_CPU_LIMIT' : 'STEP_FAILED';
+      const at = (state.docs[docId]?.step ?? 'parse') as StepName;
+      await step.do(`fail:${docId}`, { kind: 'pure' }, () =>
+        failStep(
+          deps,
+          docId,
+          at === 'parse' ? reason : 'STEP_FAILED',
+          at,
+          errText(e).slice(0, 200),
+        ),
+      );
+      await emit(docId, at, 'failed', { summary: reason });
+    }
+  });
+
+  return step.do('finalize', { kind: 'pure' }, async () => {
+    const rows = await deps.db.select().from(invoices).where(eq(invoices.batchId, batchId));
+    const status: Record<string, string> = {};
+    for (const r of rows) {
+      status[r.id] = r.status;
+    }
+    for (const r of rows) {
+      const doc = r.docId ? state.docs[r.docId] : undefined;
+      if (doc) {
+        doc.invoiceId = r.id;
+        if (r.status === 'failed') doc.status = 'failed';
+      }
+    }
+    state.counts = recount(state.docs, status);
+    state.status = 'done';
+    await deps.db
+      .update(batches)
+      .set({ status: 'done', completedAt: deps.now() })
+      .where(eq(batches.id, batchId));
+    await deps.report({ v: 1, type: 'batch.done', counts: state.counts });
+    return state;
+  });
+}

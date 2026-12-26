@@ -12,6 +12,7 @@
     "@ai-sdk/google": "4.0.143",
     "@concord/contracts": "workspace:*",
     "@concord/core": "workspace:*",
+    "agents": "0.38.1",
     "ai": "7.1.9",
     "drizzle-orm": "0.45.4",
     "hono": "5.0.3",

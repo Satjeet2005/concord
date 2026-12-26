@@ -39,6 +39,7 @@ export async function makeEnv(
     AI_GATEWAY_ID: 'x',
     HASH_PEPPER: 'pepper-for-tests',
     CI_TOKEN: CI,
+    BATCH_AGENT: {} as unknown as Env['BATCH_AGENT'],
     RECONCILE: {
       create: async (o: { id: string; params: unknown }) => {
         if (opts.workflowFails) throw new Error(opts.workflowFails);
