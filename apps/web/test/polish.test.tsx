@@ -9,8 +9,8 @@ import { scrollBehavior } from '../app/lib/motion';
 import { SessionProvider } from '../app/lib/session';
 import Drop from '../app/routes/drop';
 import Evals from '../app/routes/evals';
-import Home from '../app/routes/home';
 import Impact from '../app/routes/impact';
+import Landing from '../app/routes/landing';
 import Live from '../app/routes/live';
 import { axeViolations } from './axe';
 
@@ -62,7 +62,7 @@ describe('reduced motion', () => {
 
 describe('axe on every route page', () => {
   it.each([
-    ['home', Home],
+    ['landing', Landing],
     ['drop', Drop],
     ['live', Live],
     ['impact', Impact],
@@ -71,11 +71,15 @@ describe('axe on every route page', () => {
     const router = createMemoryRouter([
       {
         path: '/',
-        element: (
-          <main>
+        // the landing page owns its <main>; the other pages are rendered inside the shell's
+        element:
+          _n === 'landing' ? (
             <Page />
-          </main>
-        ),
+          ) : (
+            <main>
+              <Page />
+            </main>
+          ),
       },
     ]);
     render(

@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import landing from '../app/features/landing/landing-stats.json';
 import fixtures from './fixtures/dev.json';
 
 function walk(dir: string): string[] {
@@ -33,6 +34,8 @@ describe('production build', () => {
       ...new Set(fixtures.invoices.map((i) => i.item.vendorName).filter(Boolean)),
     ] as string[];
     expect(vendors.length).toBeGreaterThan(5);
-    for (const v of vendors) expect(text, `vendor "${v}" leaked into the bundle`).not.toContain(v);
+    // The landing page's trace card shows one real sample supplier, on purpose (U-13).
+    for (const v of vendors.filter((v) => v !== landing.trace.supplier))
+      expect(text, `vendor "${v}" leaked into the bundle`).not.toContain(v);
   }, 180_000);
 });

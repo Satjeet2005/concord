@@ -8,8 +8,8 @@ import { Eyebrow } from '../../components/ui/Eyebrow';
 import { StatusPill } from '../../components/ui/StatusPill';
 import { setCurrentBatchId } from '../../lib/batch';
 import { cn } from '../../lib/cn';
-import { ApiError } from '../../lib/http';
 import { useSession } from '../../lib/session';
+import { useSampleBatch } from './useSampleBatch';
 import { type UploadItem, useUploads } from './useUploads';
 
 const kb = (n: number) =>
@@ -81,8 +81,7 @@ export function DropPage() {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [sampling, setSampling] = useState(false);
-  const [limit, setLimit] = useState<string | null>(null);
+  const { sample, sampling, limit } = useSampleBatch();
 
   async function start() {
     if (!up.batchId) return;
@@ -95,22 +94,6 @@ export function DropPage() {
       reportError(e);
     } finally {
       setStarting(false);
-    }
-  }
-
-  async function sample() {
-    setSampling(true);
-    setLimit(null);
-    try {
-      const r = await endpoints.sampleBatch();
-      setCurrentBatchId(r.batchId);
-      navigate('/live');
-    } catch (e) {
-      // 429 is the per-IP limit or the daily cap; the server's sentence says which.
-      if (e instanceof ApiError && e.code === 'RATE_LIMITED') setLimit(e.message);
-      else reportError(e);
-    } finally {
-      setSampling(false);
     }
   }
 

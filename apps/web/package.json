@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "react-router dev",
     "dev:staging": "VITE_USE_API=1 VITE_API_BASE_URL=same-origin react-router dev --port 5173 --strictPort",
-    "build": "react-router build",
+    "landing:stats": "node --import tsx scripts/make-landing-stats.ts",
+    "build": "node --import tsx scripts/make-landing-stats.ts && react-router build",
     "typecheck": "tsc -b ../api && react-router typegen && tsc --noEmit",
     "test": "vitest run",
     "test:build": "vitest run --config vitest.build.config.ts",

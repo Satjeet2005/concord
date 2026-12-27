@@ -1,0 +1,47 @@
+{
+  "split": "dev",
+  "source": "evals/baseline/dev.json",
+  "invoices": 160,
+  "metrics": {
+    "fieldAccuracy": 0.9984977466199298,
+    "groundedRate": 0.997888198757764,
+    "routeAccuracy": 0.99375,
+    "exceptionRecall": 1,
+    "exceptionPrecision": 1
+  },
+  "falseApprovals": 0,
+  "gatesPassed": true,
+  "sample": {
+    "cases": 12,
+    "files": 40
+  },
+  "codes": 13,
+  "routes": {
+    "exception": 75,
+    "ready": 82,
+    "on_hold": 3
+  },
+  "trace": {
+    "caseId": "c_0010",
+    "variancePct": 3.83,
+    "supplier": "Lalla Distributors Pvt Ltd",
+    "gstin": "19IITCL6460H1Z6",
+    "po": {
+      "number": "PO/26-27/0010",
+      "lineNo": 1,
+      "qtyMilli": 38000,
+      "unitPricePaise": 7600,
+      "uom": "PCS"
+    },
+    "grn": {
+      "number": "GRN-0010-1",
+      "receivedMilli": 38000,
+      "orderedMilli": 38000
+    },
+    "invoice": {
+      "number": "LAL/0038",
+      "qtyMilli": 33000,
+      "unitPricePaise": 7891
+    }
+  }
+}
