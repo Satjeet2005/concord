@@ -16,6 +16,7 @@ import {
   type ToolSet,
 } from 'ai';
 import type { ZodType } from 'zod';
+import { asBudgetError } from './budget';
 import { Throttle } from './throttle';
 
 /** One row of `llm_calls`. Ids are deterministic from the step key and attempt (PRD). */
@@ -240,6 +241,9 @@ export async function callLlm<T>(deps: LlmDeps, req: LlmRequest<T>): Promise<Llm
             : {}),
         });
       } catch (e) {
+        // The batch budget refused before anything was sent: not a provider request, not retried.
+        const budget = asBudgetError(e);
+        if (budget) throw budget;
         // A request that reached the provider counts against its quota whatever came back (4xx,
         // 5xx, 429, a body that did not parse) and keeps its RPM slot. Only a gateway cache hit is free.
         await deps.sink.recordRequest(key, now(), { input: 0, output: 0 });

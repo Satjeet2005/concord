@@ -39,6 +39,7 @@ export class ReconcileWorkflow extends AgentWorkflow<BatchAgent, StageParams, Co
       },
       Date.now,
       meter,
+      p.batchId,
     );
     const runner: StepRunner = {
       do: (name, opts, fn) =>

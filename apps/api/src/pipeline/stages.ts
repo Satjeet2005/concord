@@ -191,7 +191,9 @@ export async function explainStage(
     const r = await step.do(`explain:${invoiceId}`, { kind: templateOnly ? 'pure' : 'llm' }, () =>
       explainInvoice(deps, invoiceId, { templatesOnly: templateOnly }),
     );
-    await emit(docId, 'explain', 'done', { summary: r.fallback ? 'template' : 'verified' });
+    await emit(docId, 'explain', 'done', {
+      summary: r.fallback ? `template${r.reason ? ` (${r.reason})` : ''}` : 'verified',
+    });
   } catch (e) {
     // An explanation is never worth failing the batch: the exception and its status are already stored.
     console.log(`explain ${invoiceId}: failed after retries: ${errText(e).slice(0, 200)}`);

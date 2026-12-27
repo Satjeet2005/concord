@@ -3,7 +3,8 @@ import models from '../../config/models.default.json';
 import prices from '../../config/prices.default.json';
 import { makeDb } from '../db/client';
 import type { Env } from '../env';
-import { d1Sink, googleModel, type LlmDeps, Throttle } from '../llm';
+import { loadLimits } from '../limits';
+import { d1RequestGate, d1Sink, googleModel, type LlmDeps, Throttle } from '../llm';
 import { ChainExtractor } from '../parse/chain-extractor';
 import { CustomExtractor } from '../parse/custom-extractor';
 import { UnpdfExtractor } from '../parse/unpdf-extractor';
@@ -26,6 +27,7 @@ export async function pipelineDeps(
   report: PipelineDeps['report'],
   now: () => number = Date.now,
   meter?: SubrequestMeter,
+  batchId?: string,
 ): Promise<PipelineDeps> {
   if (meter) {
     env = {
@@ -40,6 +42,9 @@ export async function pipelineDeps(
   const cfg = ModelsConfig.parse(kvModels ? JSON.parse(kvModels) : models);
   const primary = cfg.purposes.extract[0] ?? 'gemini-3.5-flash-lite';
   const db = makeDb(env.DB);
+  const gate = batchId
+    ? d1RequestGate(env.DB, batchId, (await loadLimits(env.CONFIG)).batch.geminiRequests, now)
+    : undefined;
   const limitRaw = Number(await env.CONFIG.get('config:explain_limit'));
   const llm: LlmDeps = {
     models: cfg,
@@ -56,6 +61,7 @@ export async function pipelineDeps(
         modelId: entry.modelId,
         gateway: { accountId, gatewayId: env.AI_GATEWAY_ID, token },
         ...(meter ? { fetchImpl: meterFetch(meter) } : {}),
+        ...(gate ? { gate } : {}),
       });
     },
   };
