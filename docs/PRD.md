@@ -695,9 +695,10 @@ This is the boundary the UI phase builds against: versioned under `/v1`, defined
 | POST | `/v1/grns` | `{ grnNumber, poNumber, receivedDate, lines: [{ poLineNo, qtyReceivedMilli, qtyRejectedMilli }] }`; re-evaluates the PO's invoices and the hold sweep | 201 `{ grnId, rematched, changed: invoiceId[] }`, 404, 409 duplicate number |
 | PUT | `/v1/config/policy` and `/v1/config/models` | Replace policy or model config (validated) | 200 |
 | POST | `/v1/policy/reindex` | Re-embed policy and contracts into Vectorize | 202 |
-| POST | `/v1/ask` | `{ question, batchId? }`; streamed answer with citations | AI SDK UI message stream (SSE) |
-| GET | `/v1/metrics/summary` | Impact metrics by `batchId` or date range | `MetricsSummary` |
-| POST / GET | `/v1/eval-runs`, `/v1/eval-runs/:id` | CI posts runs; read list and detail with case results | `EvalRun` |
+| POST | `/v1/ask` | `{ question, batchId? }`; the answer is checked (`verifyAsk`) before it is streamed: every figure must be in a cited tool result, else it is withheld and `data-citations.verified` is false. 6 questions per IP per minute (`config:limits.ask`) | AI SDK UI message stream: `text-*` parts, then `data-citations` `{ verified, links: [{ resultId, kind, id, href }] }` |
+| GET | `/v1/metrics/summary` | Impact metrics by `batchId`, or `from` and `to` (Pacific dates, `YYYY-MM-DD`); no filter means everything | `MetricsSummary` |
+| POST | `/v1/eval-runs` | CI token. The runner's report (`evals.runner.to_api_body`); the API recomputes the gates and fills in the configured models | 201 `{ id, gatesPassed }` |
+| GET | `/v1/eval-runs`, `/v1/eval-runs/:id` | List (newest first, `?split=`) and detail with metrics, per-code recall and precision, and case results | `EvalRunListItem[]`, `EvalRun` |
 | GET | `/v1/health` | Liveness and binding checks | 200 |
 
 ```ts
@@ -709,6 +710,7 @@ type CitedValue = { raw: string | null; norm: string | number | null; page: numb
                     correctedBy: Role | null };
 
 type InvoiceListItem = {
+  autoApproved: boolean; /* decision actor system:policy */
   id: string; docId: string; filename: string; invoiceNumber: string | null;
   vendorName: string | null; invoiceDate: string | null; totalPaise: number | null;
   status: InvoiceStatus; amountAtRiskPaise: number; exceptionCodes: ExceptionCode[];
@@ -797,7 +799,7 @@ The security model assumes every invoice is hostile: no text inside a document c
 | Key | Contents |
 | --- | --- |
 | `config:explain_limit` | Optional integer: the most invoices the exception agent explains in one batch; the rest get the deterministic template. Absent means no cap. It bounds Gemini requests on a demo run (decision 0035, 0036) |
-| `config:limits` | Caps on the public sample route: calls per IP per minute and sample batches per Pacific day. Also `batch.geminiRequests`, a hard per-batch cap on provider requests (default 80, decision 0036). Seed file `apps/api/config/limits.default.json`; schema in `packages/contracts` (decision 0023) |
+| `config:limits` | Caps on the public sample route: calls per IP per minute and sample batches per Pacific day. Also `batch.geminiRequests`, a hard per-batch cap on provider requests (default 80, decision 0036), and `ask.perIpPerMinute` (default 6). Seed file `apps/api/config/limits.default.json`; schema in `packages/contracts` (decision 0023) |
 | `config:models` | Model entries with their free-tier limits (RPM, TPM, RPD, throttle %), a fallback chain per purpose (`classify`, `extract`, `agent`, `ask`), the embedding model and the daily-usage table (`model_usage`). Defaults: Flash-Lite for classify, extract, agent; Flash for ask; Workers AI `gpt-oss-20b` last. Seed file `apps/api/config/models.default.json`; schema in `packages/contracts` (decisions 0001, 0006) |
 | `config:policy` | The policy JSON from the Routing section |
 | `config:prices` | Billed price per model (0 on free tiers), dated paid-equivalent reference prices in micro-USD (pick by call date), and the INR exchange rate (decision 0011) |
@@ -997,3 +999,7 @@ The biggest risk is scores that look great on synthetic data and mean little; th
 - [AI SDK 6 migration guide](https://ai-sdk.dev/docs/migration-guides/migration-guide-6-0), for `Output.object` replacing `generateObject`
 - GSTIN check-digit algorithm, verified locally against 27AAPFU0939F1ZV and 29AAGCB7383J1Z4
 - Concord flagship spec (the earlier doc in this conversation)
+
+### T-23 metric definitions (decision 0038)
+
+`MetricsSummary`: `touchless` counts invoices in `ready` or `approved` with no exception row of any status and no correction; `amountAtRiskCaughtPaise` sums `amount_at_risk_paise` over rejected invoices and invoices with a `request_credit_note` decision; `cost` sums `llm_calls` (billed and paid-equivalent micro-USD, per invoice in USD); `latencyMs` is the invoice's last update minus the batch's creation time, over invoices in a routed final status that no person has touched (a decision or correction moves `updated_at`), with the sample size reported.

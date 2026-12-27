@@ -28,6 +28,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_MAX_REQUESTS,
         help="Stop and ask for confirmation above this many estimated requests.",
     )
+    p.add_argument(
+        "--post",
+        action="store_true",
+        help="Post the report to /v1/eval-runs (needs --base-url and CONCORD_CI_TOKEN).",
+    )
     p.add_argument("--slice", type=int, default=None, help="Run only the first N cases.")
     return p
 
@@ -37,10 +42,12 @@ def validate(args: argparse.Namespace) -> None:
         raise SystemExit("refusing --split test without --ci: only CI runs the test split")
     if not args.stub and not args.base_url:
         raise SystemExit("give --base-url, or --stub to score the built-in stub")
+    if args.post and (args.stub or not os.environ.get("CONCORD_CI_TOKEN")):
+        raise SystemExit("--post needs --base-url (not --stub) and CONCORD_CI_TOKEN")
 
 
 def main(argv: list[str] | None = None) -> int:
-    from .runner import REQUESTS_PER_CASE, markdown, run
+    from .runner import REQUESTS_PER_CASE, markdown, post_report, run
     from .stub import serve_stub
 
     args = build_parser().parse_args(argv)
@@ -70,4 +77,6 @@ def main(argv: list[str] | None = None) -> int:
     (out / f"{stem}.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     (out / f"{stem}.md").write_text(markdown(report))
     print(markdown(report))
+    if args.post:
+        print(f"posted as eval run {post_report(report, args.base_url, token or '')}")
     return 0 if report["gates_passed"] else 1
