@@ -23,14 +23,15 @@ import {
   purchaseOrders,
   vendors,
 } from '../db/schema';
-import { callLlm, QuotaExhaustedError } from '../llm';
+import { BatchBudgetError, callLlm, QuotaExhaustedError } from '../llm';
 import { PROMPTS } from '../prompts';
 import { searchPolicy } from '../rag';
 import type { PipelineDeps } from './types';
 
-export const PROMPT_AGENT = 'agent.exception@v2';
+export const PROMPT_AGENT = 'agent.exception@v3';
 export const AGENT_TIMEOUT_MS = 45_000;
-export const AGENT_MAX_STEPS = 6;
+/** One answer step plus at most two tool steps. The context below makes tools rarely needed. */
+export const AGENT_MAX_STEPS = 3;
 export const AGENT_MAX_OUTPUT_TOKENS = 1200;
 
 export interface ExplainOutcome {
@@ -39,6 +40,8 @@ export interface ExplainOutcome {
   verified: boolean;
   /** The stored sentences are the deterministic templates. */
   fallback: boolean;
+  /** Why no model was used: the batch request budget (`BUDGET`) or the daily quota (`QUOTA`). */
+  reason?: 'BUDGET' | 'QUOTA';
   attempts: number;
 }
 
@@ -149,7 +152,83 @@ function verifyContext(
   };
 }
 
-function buildPrompt(d: NonNullable<Loaded>, ctxEx: AgentExceptionCtx[], errors: string[]): string {
+const units = (milli: number | null) => (milli === null ? '' : String(milli / 1000));
+
+/**
+ * What the agent would otherwise fetch with tools, assembled by code (decision 0036): the PO lines,
+ * what was received, the vendor with the bank account masked, the text of each rule's source clause
+ * and, for a duplicate, a summary of the original invoice. One block, shown to the model as data.
+ */
+async function buildContext(
+  deps: PipelineDeps,
+  d: NonNullable<Loaded>,
+  ctxEx: AgentExceptionCtx[],
+): Promise<string> {
+  const parts: string[] = [];
+  if (d.po) {
+    const lineNo = new Map(d.poLineRows.map((l) => [l.id, l.lineNo]));
+    parts.push(
+      `PO ${d.po.poNumber} (${d.po.poDate ?? ''}) lines:\n${d.poLineRows
+        .map(
+          (l) =>
+            `  line ${l.lineNo}: ${l.description}; ordered ${units(l.qtyMilli)} ${l.uom ?? ''}; price ${rupees(l.unitPricePaise ?? 0)}; GST ${(l.gstRateBp ?? 0) / 100}%`,
+        )
+        .join('\n')}`,
+    );
+    parts.push(
+      d.grnRows.length === 0
+        ? 'Receipts: none yet.'
+        : `Receipts:\n${d.grnRows
+            .map(
+              (g) =>
+                `  ${g.grnNumber} (${g.receivedDate ?? ''}): ${d.grnLineRows
+                  .filter((l) => l.grnId === g.id)
+                  .map(
+                    (l) =>
+                      `line ${lineNo.get(l.poLineId ?? '') ?? '?'} received ${units(l.qtyReceivedMilli)}, rejected ${units(l.qtyRejectedMilli)}`,
+                  )
+                  .join('; ')}`,
+            )
+            .join('\n')}`,
+    );
+  } else {
+    parts.push('No purchase order is linked to this invoice.');
+  }
+  if (d.vendor) {
+    parts.push(
+      `Vendor: ${d.vendor.name} (GSTIN ${d.vendor.gstin}, state ${d.vendor.stateCode}); the bank account on file is masked. ${
+        d.inv.bankAccountLast4 ? `The invoice's account ends in ${d.inv.bankAccountLast4}.` : ''
+      }`,
+    );
+  }
+  const clauseIds = [...new Set(ctxEx.map((e) => sourceClause(e.code)))];
+  if (deps.rag) {
+    try {
+      const found = await deps.rag.store.getByIds(clauseIds);
+      for (const c of found) parts.push(`Clause ${c.meta.clauseId}:\n${c.meta.text}`);
+    } catch {
+      // A missing clause text only means the model sees the clause id; nothing else depends on it.
+    }
+  }
+  for (const e of ctxEx) {
+    const dup = e.code === 'DUPLICATE_INVOICE' ? String(e.facts.duplicateOf ?? '') : '';
+    if (!dup) continue;
+    const [orig] = await deps.db.select().from(invoices).where(eq(invoices.id, dup));
+    if (orig) {
+      parts.push(
+        `Original invoice ${orig.id}: number ${orig.invoiceNumber ?? ''}, dated ${orig.invoiceDate ?? ''}, total ${rupees(orig.totalPaise ?? 0)}, status ${orig.status}.`,
+      );
+    }
+  }
+  return parts.join('\n');
+}
+
+function buildPrompt(
+  d: NonNullable<Loaded>,
+  ctxEx: AgentExceptionCtx[],
+  errors: string[],
+  context: string,
+): string {
   const { inv } = d;
   const exc = ctxEx
     .map(
@@ -177,6 +256,9 @@ function buildPrompt(d: NonNullable<Loaded>, ctxEx: AgentExceptionCtx[], errors:
     '<facts>',
     exc,
     '</facts>',
+    '<context>',
+    context,
+    '</context>',
     '<document>',
     values,
     `citable fields: ${fieldNames}`,
@@ -322,10 +404,12 @@ export async function explainInvoice(
   const ctxEx = toCtx(d);
   const seen = new Set<string>();
   const vctx = verifyContext(d, ctxEx, seen);
+  const context = await buildContext(deps, d, ctxEx);
   let errors: string[] = [];
   let accepted: AgentResultT | null = null;
   let attempts = 0;
   let quota = opts.templatesOnly === true;
+  let reason: 'BUDGET' | 'QUOTA' | undefined;
 
   for (let n = 1; n <= 2 && accepted === null && !quota; n++) {
     attempts = n;
@@ -334,7 +418,7 @@ export async function explainInvoice(
         purpose: 'agent',
         promptVersion: PROMPT_AGENT,
         system: PROMPTS[PROMPT_AGENT],
-        prompt: buildPrompt(d, ctxEx, errors),
+        prompt: buildPrompt(d, ctxEx, errors, context),
         schema: AgentModelOutput,
         stepKey: `explain:${invoiceId}:${n}`,
         invoiceId,
@@ -360,8 +444,9 @@ export async function explainInvoice(
       errors = [...shape, ...verifyAgent(result, vctx)];
       if (errors.length === 0) accepted = result;
     } catch (e) {
-      if (e instanceof QuotaExhaustedError) {
+      if (e instanceof QuotaExhaustedError || e instanceof BatchBudgetError) {
         quota = true;
+        reason = e instanceof BatchBudgetError ? 'BUDGET' : 'QUOTA';
         break;
       }
       // A schema or JSON failure is a failed attempt; anything else (network, 5xx) fails the step so the Workflow retries it.
@@ -432,6 +517,7 @@ export async function explainInvoice(
     exceptions: rows.length,
     verified: accepted !== null,
     fallback: accepted === null,
+    ...(reason ? { reason } : {}),
     attempts,
   };
 }

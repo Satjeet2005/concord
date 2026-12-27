@@ -1,4 +1,5 @@
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import type { RequestGate } from './budget';
 import type { ModelHandle } from './call';
 
 /** How long the AI Gateway may serve an identical request from cache (minimum 60, maximum one month). */
@@ -10,6 +11,8 @@ export interface GatewayOptions {
   /** Cloudflare AI Gateway: leave out to call Google directly. */
   gateway?: { accountId: string; gatewayId: string; token: string };
   fetchImpl?: typeof fetch;
+  /** A per-batch request budget: reserved before each request, refunded on a cache hit. */
+  gate?: RequestGate;
 }
 
 /**
@@ -21,8 +24,10 @@ export function googleModel(o: GatewayOptions): ModelHandle {
   let hit = false;
   const base = o.fetchImpl ?? fetch;
   const wrapped: typeof fetch = async (input, init) => {
+    await o.gate?.reserve();
     const res = await base(input, init);
     hit = (res.headers.get('cf-aig-cache-status') ?? '').toUpperCase() === 'HIT';
+    if (hit) await o.gate?.refund();
     return res;
   };
   const provider = createGoogleGenerativeAI({

@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { makeDb } from '../src/db/client';
 import { exceptions, invoices } from '../src/db/schema';
+import { BatchBudgetError } from '../src/llm/budget';
 import { memorySink } from '../src/llm/sinks';
 import { explainInvoice } from '../src/pipeline/explain';
 import type { PipelineDeps } from '../src/pipeline/types';
@@ -198,6 +199,11 @@ describe('explainInvoice', () => {
       upsert: async (xs) => {
         for (const x of xs) items.set(x.id, x);
       },
+      getByIds: async (ids) =>
+        ids.flatMap((id) => {
+          const i = items.get(id);
+          return i ? [{ id, meta: i.meta }] : [];
+        }),
       query: async (): Promise<VectorHit[]> =>
         [...items.values()].map((i) => ({ id: i.id, score: 0.9, meta: i.meta })),
     };
@@ -295,5 +301,39 @@ describe('duplicate citations', () => {
     };
     const { deps } = depsWith([() => text(answer)]);
     expect((await explainInvoice(deps, 'inv_1')).verified).toBe(true);
+  });
+
+  it('puts what the tools would fetch into the prompt: PO lines, vendor, and the clause text', async () => {
+    const embedder: Embedder = {
+      model: 'f',
+      embed: async (xs) => xs.map(() => Float32Array.of(1, 0)),
+    };
+    const store: VectorStore = {
+      upsert: async () => {},
+      query: async () => [],
+      getByIds: async (ids) =>
+        ids.map((id) => ({
+          id,
+          meta: { clauseId: id, text: 'Tolerance clause text 2%.' } as never,
+        })),
+    };
+    const { deps, prompts } = depsWith([() => text(good)], {
+      rag: { embedder, store },
+    } as never);
+    await explainInvoice(deps, 'inv_1');
+    expect(prompts[0]).toContain('<context>');
+    expect(prompts[0]).toContain('Tolerance clause text 2%.');
+  });
+
+  it('a spent batch budget stores templates without a model call and without the marker', async () => {
+    const budget = () => {
+      throw new BatchBudgetError(80);
+    };
+    const { deps, prompts } = depsWith([budget]);
+    const r = await explainInvoice(deps, 'inv_1');
+    expect(r).toMatchObject({ fallback: true, reason: 'BUDGET' });
+    expect(prompts).toHaveLength(1);
+    expect((await row())?.explanation).toContain('₹105');
+    expect(await markers()).toBe(0);
   });
 });

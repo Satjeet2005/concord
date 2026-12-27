@@ -24,6 +24,8 @@ export interface VectorFilter {
 }
 
 export interface VectorStore {
+  /** Chunks by id (a policy clause id is its chunk id), for text the code already knows it needs. */
+  getByIds(ids: string[]): Promise<Array<{ id: string; meta: ChunkMeta }>>;
   upsert(items: VectorItem[]): Promise<void>;
   query(vector: Float32Array, opts: { topK: number; filter?: VectorFilter }): Promise<VectorHit[]>;
 }

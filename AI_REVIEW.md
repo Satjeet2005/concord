@@ -282,3 +282,19 @@ Copy this block to the top of the list below.
 - what the code did: a null or unverified grand total became 0 in the evaluator, so the `total` check failed and raised `TAX_MATH_ERROR` next to `FIELD_UNVERIFIED` (c_0039): two exceptions for one cause.
 - how it was caught: the downstream check on the real @v4 run; the oracle run never leaves a total unverified.
 - tests added: `gst-rules.test.ts` (firing and non-firing with unverified totals). Rule recorded in decision 0032 and the PRD suppression list.
+
+### 2026-12-27 · T-18/T-21 · no per-batch request cap; staging crossed the 150-request limit
+
+- status: draft
+- ticket: T-18, T-21
+- what the code did: every tool-loop step counted as a provider request, and only the daily cap in `model_usage` existed. Two sample batches cost about 73 to 74 requests each, so staging reached 180 against the user's hard cap of 150.
+- how it was caught: the `model_usage` report after the run, not by the code. The second run was stopped by hand.
+- fix: `LimitsConfig.batch.geminiRequests` (default 80), a D1 gate (`llm/budget.ts`) reserved before every provider request and refunded on a gateway cache hit. At the cap, extraction fails the document with `PROVIDER_QUOTA` and explain steps store templates with reason BUDGET. Tests: `budget.test.ts`, `explain.test.ts`.
+
+### 2026-12-27 · T-21 · agent citations and tool use on the real model (prompt v1)
+
+- status: draft
+- ticket: T-21
+- what the code did: with prompt v1 the real model gave citations with `kind` but no `clauseId`/`invoiceId`, cited a duplicate invoice id the verifier did not allow, and called tools for facts already in the prompt (12 agent calls cost about 56 requests). 3 of 11 invoices fell back (27%, gate under 10%).
+- how it was caught: the first real-model run on staging; the mock model had always followed the format.
+- fix: prompt v2 (explicit citation shapes), `duplicateOf` ids citable, then v3 with the context assembled by code and at most 3 steps. Real-model result for v3 still to be measured.

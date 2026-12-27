@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { inChunks } from '../db/client';
 import { documents, exceptions, grns, invoices, purchaseOrders } from '../db/schema';
 import { extractInvoice } from '../extract/extract-invoice';
-import { callLlm } from '../llm';
+import { BatchBudgetError, callLlm, QuotaExhaustedError } from '../llm';
 import { parseDocument, spansKey } from '../parse/parse-document';
 import { PROMPTS, promptVersion } from '../prompts';
 import { classifyHeuristic, GRN_NUMBER, PO_NUMBER } from './classify';
@@ -125,15 +125,33 @@ export async function extractStep(
   const spans = await loadSpans(deps, docId);
   if (!spans) throw new Error(`extract: no spans for ${docId}`);
   const invId = await ensureInvoice(deps.db, { ...doc, docId, now: deps.now() });
-  const ex = await extractInvoice(deps.llm, spans, {
-    contentId: `sha256:${doc.sha256?.slice(0, 16) ?? docId}`,
-    stepKey: `extract:${docId}`,
-    // Every master vendor has a bank account, so the payee fields are critical (T-17b); a vendor
-    // that is not in the master is blocked by VENDOR_MISMATCH whatever they say.
-    policy: { ...deps.policy, vendorHasBank: true },
-    batchId: doc.batchId,
-    invoiceId: invId,
-  });
+  let ex: Awaited<ReturnType<typeof extractInvoice>>;
+  try {
+    ex = await extractInvoice(deps.llm, spans, {
+      contentId: `sha256:${doc.sha256?.slice(0, 16) ?? docId}`,
+      stepKey: `extract:${docId}`,
+      // Every master vendor has a bank account, so the payee fields are critical (T-17b); a vendor
+      // that is not in the master is blocked by VENDOR_MISMATCH whatever they say.
+      policy: { ...deps.policy, vendorHasBank: true },
+      batchId: doc.batchId,
+      invoiceId: invId,
+    });
+  } catch (e) {
+    // The batch's request budget or every model's daily quota is spent: retrying cannot help, so
+    // this document fails with a stored reason and the others go on.
+    if (e instanceof BatchBudgetError || e instanceof QuotaExhaustedError) {
+      await failInvoice(deps.db, {
+        batchId: doc.batchId,
+        docId,
+        reason: 'PROVIDER_QUOTA',
+        detail: e instanceof BatchBudgetError ? 'BATCH_BUDGET' : e.message.slice(0, 200),
+        step: 'extract',
+        now: deps.now(),
+      });
+      return { failed: 'PROVIDER_QUOTA', detail: e.message.slice(0, 200) };
+    }
+    throw e;
+  }
   const saved = await saveExtraction(deps.db, {
     batchId: doc.batchId,
     docId,

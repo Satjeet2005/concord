@@ -19,6 +19,12 @@ export class VectorizeStore implements VectorStore {
     }
   }
 
+  async getByIds(ids: string[]): Promise<Array<{ id: string; meta: ChunkMeta }>> {
+    if (ids.length === 0) return [];
+    const rows = await this.index.getByIds(ids);
+    return rows.map((r) => ({ id: r.id, meta: r.metadata as unknown as ChunkMeta }));
+  }
+
   async query(
     vector: Float32Array,
     opts: { topK: number; filter?: VectorFilter },

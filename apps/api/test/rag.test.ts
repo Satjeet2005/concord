@@ -40,6 +40,12 @@ class MemStore implements VectorStore {
   async upsert(items: VectorItem[]) {
     for (const i of items) this.items.set(i.id, i);
   }
+  async getByIds(ids: string[]) {
+    return ids.flatMap((id) => {
+      const i = this.items.get(id);
+      return i ? [{ id, meta: i.meta as ChunkMeta }] : [];
+    });
+  }
   async query(v: Float32Array, o: { topK: number; filter?: VectorFilter }): Promise<VectorHit[]> {
     return [...this.items.values()]
       .filter((i) => !o.filter?.docType || i.meta.docType === o.filter.docType)

@@ -20,6 +20,7 @@ const PUBLISHED: Record<string, string> = {
   'classify.doc@v1': 'e1a018466a562069fcf0a1053f53466f81a7661d6bc3a00f12725ba20bf611a7',
   'agent.exception@v1': '01a6083af5e59e8dd038373827dcb25d8abd31152a845dfdca1c4045e130778e',
   'agent.exception@v2': '6fecdd2f6bf0d7a49d9c4e024cfc6cb2a561f7176b651d709ef4244011485b21',
+  'agent.exception@v3': '9c90871e2968c6b9152b32446cdde129777d4446addf25664332c6d62cd02c76',
 };
 
 describe('prompts', () => {

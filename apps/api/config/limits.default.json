@@ -1,4 +1,5 @@
 {
   "version": 1,
-  "sample": { "perIpPerMinute": 10, "batchesPerDay": 10 }
+  "sample": { "perIpPerMinute": 10, "batchesPerDay": 10 },
+  "batch": { "geminiRequests": 80 }
 }

@@ -150,5 +150,7 @@ export const LimitsConfig = z.object({
     /** Sample batches created per Pacific day, across every caller. */
     batchesPerDay: PosInt,
   }),
+  /** A hard cap on provider requests one batch may make across all its Workflow instances (a cache hit is refunded). */
+  batch: z.object({ geminiRequests: PosInt }).default({ geminiRequests: 80 }),
 });
 export type LimitsConfig = z.infer<typeof LimitsConfig>;
