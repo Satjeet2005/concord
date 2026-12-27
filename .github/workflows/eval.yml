@@ -1,21 +1,65 @@
 name: eval
 
-# T-25: score a PR's dev-split slice against a deployed API, compare with the baseline from main
-# (evals/baseline/dev.json), comment on the PR, and fail on a drop of more than 2 points.
-# Off until the repository variable CONCORD_EVAL_URL (and the secret CONCORD_CI_TOKEN) are set.
-# The slice costs about 3 Gemini requests per case: keep it small (decision 0041).
+# T-25. Two jobs (decision 0041):
+#  gate:  every PR. Free and deterministic: re-scores the committed raw model output of the full dev
+#         run with the PR's code (no key, zero provider requests), runs the values through the rules
+#         and routing, compares with evals/baseline/dev.json, comments on the PR, and fails on a drop
+#         of more than 2 points, a rise in false approvals, or a failed PRD gate.
+#  real:  manual only (workflow_dispatch), for prompt or model changes. Not wired with secrets.
 
 on:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: API to score (a real-model run; needs the CONCORD_CI_TOKEN secret)
+        required: true
+      slice:
+        description: Cases to run
+        default: "30"
 
 permissions:
   contents: read
   pull-requests: write
 
 jobs:
-  eval:
-    name: eval gate (dev slice)
-    if: vars.CONCORD_EVAL_URL != ''
+  gate:
+    name: eval gate (re-scored dev run)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: System libraries for WeasyPrint
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-noto-core fonts-noto-mono fonts-dejavu-core
+      - run: pnpm install --frozen-lockfile
+      - run: uv sync --locked
+      - run: uv run datagen --seed 42
+      - name: Score
+        id: gate
+        run: |
+          set +e
+          node --import tsx scripts/eval-gate.ts --comment-file eval-comment.md
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+      - name: Comment on the PR
+        if: always() && hashFiles('eval-comment.md') != '' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr comment "${{ github.event.pull_request.number }}" --edit-last --create-if-none --body-file eval-comment.md
+      - name: Gate
+        run: exit ${{ steps.gate.outputs.code }}
+
+  real:
+    name: real-model eval (manual)
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -26,20 +70,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-noto-core fonts-noto-mono fonts-dejavu-core
       - run: uv sync --locked
-      - run: uv run datagen --seed 42 --limit 30
+      - run: uv run datagen --seed 42 --limit ${{ inputs.slice }}
       - name: Run the slice
-        id: run
         env:
           CONCORD_CI_TOKEN: ${{ secrets.CONCORD_CI_TOKEN }}
-        run: |
-          set +e
-          uv run evals --split dev --base-url "${{ vars.CONCORD_EVAL_URL }}" --slice 30 \
-            --baseline evals/baseline/dev.json --comment-file eval-comment.md
-          echo "code=$?" >> "$GITHUB_OUTPUT"
-      - name: Comment on the PR
-        if: always() && hashFiles('eval-comment.md') != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh pr comment "${{ github.event.pull_request.number }}" --edit-last --create-if-none --body-file eval-comment.md
-      - name: Gate
-        run: exit ${{ steps.run.outputs.code }}
+        run: uv run evals --split dev --base-url "${{ inputs.base_url }}" --slice ${{ inputs.slice }} --comment-file real-comment.md
+      - run: cat real-comment.md >> "$GITHUB_STEP_SUMMARY"
+        if: always()
