@@ -146,12 +146,12 @@ export function QueuePage() {
       const keep = new Set(
         [...s].filter((id) => {
           const i = byId.get(id);
-          return i && i.status === 'ready' && canAct(i);
+          return i && i.status === 'ready';
         }),
       );
       return keep.size === s.size ? s : keep;
     });
-  }, [byId, canAct]);
+  }, [byId]);
 
   const counts = useMemo(() => {
     const c = { needs: 0, approved: 0 };
@@ -217,15 +217,16 @@ export function QueuePage() {
 
   const [holdOpen, setHoldOpen] = useState(false);
   const [holdReason, setHoldReason] = useState('');
+  const needHigher = selectedItems.filter((i) => !canAct(i)).length;
   const runRef = useRef(run);
   runRef.current = run;
   const hasSelection = selected.size > 0;
   const keys = useMemo(
     () => [
-      { key: 'a', handler: () => hasSelection && setConfirm(true) },
+      { key: 'a', handler: () => hasSelection && needHigher === 0 && setConfirm(true) },
       { key: 'h', handler: () => hasSelection && setHoldOpen(true) },
     ],
-    [hasSelection],
+    [hasSelection, needHigher],
   );
   useHotkeys(keys);
 
@@ -294,7 +295,7 @@ export function QueuePage() {
       rows: items.filter((i) => g.statuses.includes(i.status)).sort(SORTS[sort].cmp),
     }))
     .filter((g) => g.rows.length > 0);
-  const eligibleReady = items.filter((i) => i.status === 'ready' && canAct(i));
+  const allReady = items.filter((i) => i.status === 'ready');
 
   const columnsFor = (g: Group) => [
     {
@@ -306,9 +307,8 @@ export function QueuePage() {
           <Checkbox
             checked={selected.has(i.id)}
             onChange={(v) => toggle(i.id, v)}
-            disabled={!canAct(i)}
             label={`Select ${i.vendorName ?? 'invoice'} ${i.invoiceNumber ?? ''}`}
-            hint={canAct(i) ? undefined : `Needs ${i.requiredRole}`}
+            hint={canAct(i) ? undefined : `Approving needs ${i.requiredRole}; you can still hold`}
           />
         ) : null,
     },
@@ -470,16 +470,16 @@ export function QueuePage() {
                   </span>
                   {g.hint}
                 </h2>
-                {g.key === 'ready' && eligibleReady.length > 0 && (
+                {g.key === 'ready' && allReady.length > 0 && (
                   <span className="text-[13px] font-medium text-action-ink">
                     <Checkbox
                       showLabel
-                      checked={eligibleReady.every((i) => selected.has(i.id))}
+                      checked={allReady.every((i) => selected.has(i.id))}
                       onChange={(v) => {
                         if (v && selected.size === 0) startedAt.current = Date.now();
-                        setSelected(v ? new Set(eligibleReady.map((i) => i.id)) : new Set());
+                        setSelected(v ? new Set(allReady.map((i) => i.id)) : new Set());
                       }}
-                      label={`Select all eligible (${eligibleReady.length})`}
+                      label={`Select all ready (${allReady.length})`}
                     />
                   </span>
                 )}
@@ -512,7 +512,11 @@ export function QueuePage() {
             <p className="text-[26px] font-medium tracking-[-0.025em] tabular-nums text-ink">
               {formatInr(selectedTotal)}
             </p>
-            <p className="text-[13px] text-ink-secondary">{selected.size} selected</p>
+            <p className="text-[13px] text-ink-secondary">
+              {selected.size} selected
+              {needHigher > 0 &&
+                ` · ${needHigher} need${needHigher === 1 ? 's' : ''} a higher role to approve; you can still hold`}
+            </p>
           </div>
           <div className="flex items-center gap-3">
             <Button
@@ -528,7 +532,7 @@ export function QueuePage() {
             <Button
               size="lg"
               variant="cta"
-              disabled={busy}
+              disabled={busy || needHigher > 0}
               onClick={() => setConfirm(true)}
               aria-keyshortcuts="A"
               keyHint={<Keycap>A</Keycap>}

@@ -14,6 +14,8 @@ Date: 2026-12-27. Builds on the user's answers (a) to (d) of 2026-12-26 and deci
 ## Contract changes (before the T-24 freeze)
 `CitedValue.correctedBy`; `InvoiceDetail` gains `filename`, `totalPaise`, `promptVersion`, `holdReason`, `holdExpiresOn`, `failure`; new `DecisionBody`, `FieldFixBody`, `ReprocessBody`, `CreateGrnBody`, `InvoiceListQuery`, `InvoiceListPage`, `ExceptionCode`.
 
+## Update (2026-12-27)
+`hold` is allowed for every role regardless of required role or limit; the role and limit check stays for approve, reject, waive and request_credit_note.
+
 ## Open
 - Who may reprocess or add a GRN: any role for now (the batch budget bounds the cost).
-- `FORBIDDEN_ROLE` applies to `hold` and `reject` as well as `approve`, as the PRD rule is written once for all actions.

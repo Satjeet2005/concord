@@ -13,4 +13,3 @@ Nothing here is built. Each item needs the backend (or an owner decision) first.
 | Review, Issues | Policy approval tiers have no read endpoint (G15) | Role gating uses `requiredRole` only |
 | Issues | Paid dates and the original's bank, GRN and line count | Duplicate diff shows vendor, number, date, total |
 | Review | Per-check results | Checks are derived from open exceptions |
-| Decisions | Decision notes say hold is open to every role; `decide()` in core applies `requiredRole` and the approval limit to hold and reject too (decision 0037, line 19) | UI follows core: Hold, Reject and credit-note are disabled below the required role. Confirm which is intended |

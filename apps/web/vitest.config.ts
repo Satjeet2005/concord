@@ -7,5 +7,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['test/setup.ts'],
     css: false,
+    // jsdom renders the 45-row queue and the gallery slowly when the whole workspace's tests run at once.
+    testTimeout: 20_000,
   },
 });
