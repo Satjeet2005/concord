@@ -361,6 +361,10 @@ export async function explainInvoice(
     }
   }
 
+  if (!accepted && !quota) {
+    // Only the failed checks: they carry ids, codes and numbers, never document text.
+    console.log(JSON.stringify({ ev: 'agent_unverified', invoiceId, errors: errors.slice(0, 6) }));
+  }
   const rows = accepted
     ? accepted.perException.map((e) => ({
         id: e.exceptionId,

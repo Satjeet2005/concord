@@ -1,6 +1,9 @@
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import type { ModelHandle } from './call';
 
+/** How long the AI Gateway may serve an identical request from cache (minimum 60, maximum one month). */
+export const CACHE_TTL_SECONDS = 3600;
+
 export interface GatewayOptions {
   apiKey: string;
   modelId: string;
@@ -27,7 +30,11 @@ export function googleModel(o: GatewayOptions): ModelHandle {
     ...(o.gateway
       ? {
           baseURL: `https://gateway.ai.cloudflare.com/v1/${o.gateway.accountId}/${o.gateway.gatewayId}/google-ai-studio/v1beta`,
-          headers: { 'cf-aig-authorization': `Bearer ${o.gateway.token}` },
+          headers: {
+            'cf-aig-authorization': `Bearer ${o.gateway.token}`,
+            // Without a TTL the gateway keeps an entry for 5 minutes; an hour covers a repeated demo run.
+            'cf-aig-cache-ttl': String(CACHE_TTL_SECONDS),
+          },
         }
       : {}),
     fetch: wrapped,
