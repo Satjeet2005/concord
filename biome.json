@@ -9,6 +9,7 @@
       "!**/.venv",
       "!datagen/out",
       "!.cache",
+      "!.claude",
       "!evals/reports",
       "!pnpm-lock.yaml",
       "!uv.lock",

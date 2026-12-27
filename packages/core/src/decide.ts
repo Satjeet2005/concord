@@ -79,7 +79,10 @@ export function decide(i: DecideInput): DecideResult {
     return no('VALIDATION_FAILED', `A reason is required to ${i.action.replaceAll('_', ' ')}.`);
   }
 
+  // Stopping a payment is never blocked: a hold is open to every role whatever the tier or amount.
   const need = i.invoice.requiredRole;
+  if (i.action === 'hold')
+    return { ok: true, nextStatus: 'on_hold', waive: [], holdReason: 'MANUAL' };
   if (need !== null && rank(i.actor.role) < rank(need)) {
     return no('FORBIDDEN_ROLE', `This invoice needs a ${need} or above.`);
   }
@@ -97,7 +100,5 @@ export function decide(i: DecideInput): DecideResult {
     return { ok: true, nextStatus: 'approved', waive: openBlocks.map((e) => e.id) };
   }
   if (i.action === 'reject') return { ok: true, nextStatus: 'rejected', waive: [] };
-  if (i.action === 'hold')
-    return { ok: true, nextStatus: 'on_hold', waive: [], holdReason: 'MANUAL' };
   return { ok: true, nextStatus: 'on_hold', waive: [], holdReason: 'CREDIT_NOTE_REQUESTED' };
 }
