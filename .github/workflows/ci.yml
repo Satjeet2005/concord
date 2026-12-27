@@ -21,6 +21,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - name: OpenAPI spec is current
+        run: pnpm openapi && git diff --exit-code apps/api/openapi.json
 
   python:
     name: pytest and ruff (Python)

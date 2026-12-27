@@ -5,6 +5,13 @@
     "outDir": "dist",
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["src", "test", "config/*.json", "config/policy/*.json", "test/fixtures/**/*.json"],
+  "include": [
+    "src",
+    "openapi.json",
+    "test",
+    "config/*.json",
+    "config/policy/*.json",
+    "test/fixtures/**/*.json"
+  ],
   "references": [{ "path": "../../packages/contracts" }, { "path": "../../packages/core" }]
 }
