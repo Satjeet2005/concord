@@ -32,6 +32,18 @@ export function useSession(): Session {
   return s;
 }
 
+/**
+ * Where the API is. A production build is served by the same origin as the API. In dev the default is
+ * a local Worker; `VITE_API_BASE_URL=same-origin` uses the page's origin, which the Vite dev proxy
+ * (see vite.config.ts) forwards to a deployed API.
+ */
+function apiBase(): string {
+  const v = import.meta.env.VITE_API_BASE_URL;
+  if (v && v !== 'same-origin') return v;
+  if (v === 'same-origin' || !import.meta.env.DEV) return window.location.origin;
+  return 'http://localhost:8787';
+}
+
 function envTokens(): Tokens {
   const e = import.meta.env;
   const t: Tokens = {};
@@ -62,7 +74,7 @@ function load(storage: Storage | null): { role: Role; tokens: Tokens } {
  */
 export function SessionProvider({
   children,
-  baseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8787',
+  baseUrl = apiBase(),
   storage = typeof sessionStorage === 'undefined' ? null : sessionStorage,
 }: {
   children: ReactNode;

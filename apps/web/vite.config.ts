@@ -31,4 +31,16 @@ function devPdfs(): Plugin {
   };
 }
 
-export default defineConfig({ plugins: [tailwindcss(), reactRouter(), devPdfs()] });
+/**
+ * Dev only (`server` is ignored by `vite build`): forwards the API paths to a deployed API so the
+ * browser stays same-origin and there is no CORS. WebSockets are proxied too (the BatchAgent).
+ * Set CONCORD_PROXY_TARGET to point somewhere else; `pnpm dev:staging` uses the default.
+ */
+const proxyTarget =
+  process.env.CONCORD_PROXY_TARGET ?? 'https://concord-api-staging.satjeet2005.workers.dev';
+const proxied = { target: proxyTarget, changeOrigin: true, secure: true, ws: true };
+
+export default defineConfig({
+  plugins: [tailwindcss(), reactRouter(), devPdfs()],
+  server: { proxy: { '/v1': proxied, '/agents': proxied } },
+});
