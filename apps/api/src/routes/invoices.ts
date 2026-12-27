@@ -1,0 +1,215 @@
+import {
+  DecisionBody,
+  FieldFixBody,
+  HEADER_FIELDS,
+  LINE_FIELDS,
+  type Role,
+} from '@concord/contracts';
+import { decide, normaliseField, pacificDate, tierFor } from '@concord/core';
+import { and, desc, eq } from 'drizzle-orm';
+import { Hono } from 'hono';
+import { requireUser, type UserVars } from '../auth';
+import { type Db, makeDb } from '../db/client';
+import { detId } from '../db/ids';
+import {
+  corrections,
+  decisions,
+  exceptions,
+  fieldExtractions,
+  invoiceLines,
+  invoices,
+  users,
+} from '../db/schema';
+import type { Env } from '../env';
+import { effectiveFields, MANUAL } from '../pipeline/fields';
+import { routePolicy } from '../pipeline/policy';
+import { applyFieldToRow, groupKey, manualRowId, rerunInvoice } from '../pipeline/rerun';
+import { sweepHolds } from '../pipeline/steps';
+import { problem } from '../problem';
+import { buildDetail } from '../review/detail';
+import { D1BlobStore } from '../storage';
+
+/** What the review routes need: no model, no Workflow. `report` is a no-op; the BatchAgent rebuilds state from D1. */
+export const reviewDeps = (env: Env) => ({
+  db: makeDb(env.DB),
+  routePolicy,
+  report: () => {},
+  now: Date.now,
+});
+
+/** The statuses a person may still change an invoice from. */
+const OPEN_STATUSES = ['ready', 'exception', 'on_hold'];
+
+async function actor(db: Db, userId: string, role: Role) {
+  const [u] = await db.select().from(users).where(eq(users.id, userId));
+  // The seeded user row carries the limit; without one, the policy's tier for the role applies.
+  const tier = routePolicy.approvalMatrix.tiers.find((t) => t.role === role);
+  return { role, approvalLimitPaise: u ? u.approvalLimitPaise : (tier?.maxPaise ?? null) };
+}
+
+export const invoiceRoutes = new Hono<UserVars>()
+  .get('/:id', requireUser, async (c) => {
+    const deps = reviewDeps(c.env);
+    // An invoice whose receipt hold has run out is routed again on read (decision 0021). No model call.
+    await sweepHolds(deps, pacificDate(deps.now()), { invoiceId: c.req.param('id') });
+    const detail = await buildDetail(
+      deps.db,
+      new D1BlobStore(c.env.DB),
+      routePolicy,
+      c.req.param('id'),
+    );
+    return detail ? c.json(detail) : problem(c, 404, 'NOT_FOUND', 'No such invoice.');
+  })
+
+  .post('/:id/decision', requireUser, async (c) => {
+    const parsed = DecisionBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) {
+      return problem(c, 400, 'VALIDATION_FAILED', 'Send { action, reviewMs, expectedStatus }.');
+    }
+    const body = parsed.data;
+    const deps = reviewDeps(c.env);
+    const { db } = deps;
+    const id = c.req.param('id');
+    await sweepHolds(deps, pacificDate(deps.now()), { invoiceId: id });
+    const [inv] = await db.select().from(invoices).where(eq(invoices.id, id));
+    if (!inv) return problem(c, 404, 'NOT_FOUND', 'No such invoice.');
+    const excs = await db.select().from(exceptions).where(eq(exceptions.invoiceId, id));
+    const me = c.get('user');
+    const result = decide({
+      action: body.action,
+      reason: body.reason ?? null,
+      expectedStatus: body.expectedStatus,
+      invoice: {
+        status: inv.status,
+        requiredRole: (inv.requiredRole as Role | null) ?? null,
+        totalPaise: inv.totalPaise ?? 0,
+      },
+      exceptions: excs.map((e) => ({
+        id: e.id,
+        code: e.code ?? '',
+        severity: e.severity === 'block' ? 'block' : 'review',
+        status: (e.status ?? 'open') as 'open' | 'resolved' | 'waived',
+      })),
+      actor: await actor(db, me.userId, me.role),
+    });
+    if (!result.ok) {
+      const status =
+        result.code === 'FORBIDDEN_ROLE' ? 403 : result.code === 'INVALID_STATE' ? 409 : 400;
+      return problem(c, status, result.code, result.message);
+    }
+    // The status guard makes two reviewers on one invoice safe: the second update finds no row.
+    const moved = await c.env.DB.prepare(
+      'UPDATE invoices SET status = ?1, updated_at = ?2 WHERE id = ?3 AND status = ?4',
+    )
+      .bind(result.nextStatus, deps.now(), id, inv.status)
+      .run();
+    if ((moved.meta.changes ?? 0) === 0) {
+      return problem(c, 409, 'INVALID_STATE', 'The invoice changed while you were deciding.');
+    }
+    await db.insert(decisions).values({
+      id: await detId('dec', crypto.randomUUID()),
+      invoiceId: id,
+      actorId: me.userId,
+      action: body.action,
+      reason: body.reason?.trim() || null,
+      reviewMs: body.reviewMs,
+      createdAt: deps.now(),
+    });
+    for (const eid of result.waive) {
+      await db.update(exceptions).set({ status: 'waived' }).where(eq(exceptions.id, eid));
+    }
+    // A rejection frees the quantities it was billing, and a waiver changes what counts: the other
+    // open invoices on the same PO are evaluated again (PRD T-22).
+    if (result.nextStatus === 'rejected' || result.waive.length > 0) {
+      await rerunInvoice(deps, id, pacificDate(deps.now()));
+    }
+    return c.json({ status: result.nextStatus });
+  })
+
+  .patch('/:id/fields/:name', requireUser, async (c) => {
+    const name = c.req.param('name');
+    const parsed = FieldFixBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 400, 'VALIDATION_FAILED', 'Send { value, lineNo? }.');
+    const isHeader = (HEADER_FIELDS as readonly string[]).includes(name);
+    const isLine = (LINE_FIELDS as readonly string[]).includes(name);
+    if (!isHeader && !isLine) return problem(c, 400, 'VALIDATION_FAILED', `Unknown field ${name}.`);
+    // `hsn` and `description` names exist on lines only; a header field takes no lineNo.
+    const lineNo = isHeader ? 0 : (parsed.data.lineNo ?? 0);
+    if (isHeader && parsed.data.lineNo !== undefined) {
+      return problem(c, 400, 'VALIDATION_FAILED', `${name} is a header field: leave lineNo out.`);
+    }
+    if (!isHeader && lineNo === 0) {
+      return problem(c, 400, 'VALIDATION_FAILED', `${name} is a line field: send lineNo.`);
+    }
+    const norm = normaliseField(isHeader ? 'header' : 'line', name, parsed.data.value);
+    if (norm === null) {
+      return problem(c, 400, 'VALIDATION_FAILED', `"${parsed.data.value}" is not a valid ${name}.`);
+    }
+    const deps = reviewDeps(c.env);
+    const { db } = deps;
+    const id = c.req.param('id');
+    const [inv] = await db.select().from(invoices).where(eq(invoices.id, id));
+    if (!inv) return problem(c, 404, 'NOT_FOUND', 'No such invoice.');
+    if (!OPEN_STATUSES.includes(inv.status)) {
+      return problem(c, 409, 'INVALID_STATE', `A ${inv.status} invoice cannot be corrected.`);
+    }
+    if (lineNo > 0) {
+      const [line] = await db
+        .select()
+        .from(invoiceLines)
+        .where(and(eq(invoiceLines.invoiceId, id), eq(invoiceLines.lineNo, lineNo)));
+      if (!line) return problem(c, 404, 'NOT_FOUND', `The invoice has no line ${lineNo}.`);
+    }
+    const me = c.get('user');
+    const before = effectiveFields(
+      [inv],
+      await db.select().from(fieldExtractions).where(eq(fieldExtractions.invoiceId, id)),
+    ).find((f) => f.lineNo === lineNo && f.field === name);
+    const raw = parsed.data.value;
+    const now = deps.now();
+    // The correction row and a manual extraction row; the old extraction row stays as it was.
+    await db.insert(corrections).values({
+      id: await detId('cor', crypto.randomUUID()),
+      invoiceId: id,
+      lineNo,
+      field: name,
+      oldValue: before?.valueRaw ?? before?.valueNorm ?? null,
+      newValue: raw,
+      actorId: me.userId,
+      createdAt: now,
+    });
+    const row = {
+      id: await manualRowId(id, lineNo, name),
+      invoiceId: id,
+      lineNo,
+      field: name,
+      valueRaw: raw,
+      valueNorm: String(norm),
+      spanIds: '[]',
+      page: null,
+      bbox: null,
+      confidence: 1,
+      grounded: 1,
+      attempt: 1,
+      promptVersion: MANUAL,
+    };
+    await db
+      .insert(fieldExtractions)
+      .values(row)
+      .onConflictDoUpdate({
+        target: fieldExtractions.id,
+        set: { valueRaw: raw, valueNorm: String(norm) },
+      });
+    await applyFieldToRow(db, {
+      invoiceId: id,
+      lineNo,
+      field: name,
+      raw,
+      norm,
+      pepper: c.env.HASH_PEPPER,
+      now,
+    });
+    await rerunInvoice(deps, id, pacificDate(now));
+    const detail = await buildDetail(db, new D1BlobStore(c.env.DB), routePolicy, id);
+    return c.json(detail);
+  });

@@ -4,7 +4,7 @@ import { addDays, type ExceptionView, pacificDate, route, unverifiedFields } fro
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { inChunks } from '../db/client';
-import { documents, exceptions, grns, invoices, purchaseOrders } from '../db/schema';
+import { decisions, documents, exceptions, grns, invoices, purchaseOrders } from '../db/schema';
 import { extractInvoice } from '../extract/extract-invoice';
 import { BatchBudgetError, callLlm, QuotaExhaustedError } from '../llm';
 import { parseDocument, spansKey } from '../parse/parse-document';
@@ -195,18 +195,34 @@ export async function failStep(
 export async function sweepHolds(
   deps: Pick<PipelineDeps, 'db' | 'routePolicy' | 'report'>,
   asOf: string,
-  scope?: { batchId?: string },
+  scope?: { batchId?: string; invoiceId?: string },
 ): Promise<{ rerouted: string[] }> {
   const rows = await deps.db
     .select()
     .from(invoices)
     .where(
-      scope?.batchId
-        ? and(eq(invoices.status, 'on_hold'), eq(invoices.batchId, scope.batchId))
-        : eq(invoices.status, 'on_hold'),
+      and(
+        eq(invoices.status, 'on_hold'),
+        ...(scope?.batchId ? [eq(invoices.batchId, scope.batchId)] : []),
+        ...(scope?.invoiceId ? [eq(invoices.id, scope.invoiceId)] : []),
+      ),
     );
   const holdDays = deps.routePolicy.receiptHoldDays.value;
-  const expired = rows.filter((r) => asOf > addDays(pacificDate(r.createdAt), holdDays));
+  const pastDue = rows.filter((r) => asOf > addDays(pacificDate(r.createdAt), holdDays));
+  if (pastDue.length === 0) return { rerouted: [] };
+  // A hold a person placed (a plain hold or a credit-note request) is theirs to release: the sweep
+  // only moves holds that routing created while waiting for a receipt (decision 0037).
+  const userHeld = new Set(
+    (
+      await inChunks(
+        pastDue.map((r) => r.id),
+        (slice) => deps.db.select().from(decisions).where(inArray(decisions.invoiceId, slice)),
+      )
+    )
+      .filter((d) => d.action === 'hold' || d.action === 'request_credit_note')
+      .map((d) => d.invoiceId),
+  );
+  const expired = pastDue.filter((r) => !userHeld.has(r.id));
   if (expired.length === 0) return { rerouted: [] };
   const excs = await inChunks(
     expired.map((r) => r.id),
@@ -233,6 +249,24 @@ export async function sweepHolds(
       asOf,
     );
     if (r.status === 'on_hold') continue;
+    if (r.status === 'exception' && r.holdExpiredOn) {
+      // The explanation of an expired hold is the NO_RECEIPT template with the date, never a model call.
+      for (const e of excs.filter((x) => x.invoiceId === inv.id && x.code === 'NO_RECEIPT')) {
+        const facts = {
+          ...(JSON.parse(e.facts ?? '{}') as object),
+          holdExpiredOn: r.holdExpiredOn,
+        };
+        await deps.db
+          .update(exceptions)
+          .set({
+            facts: JSON.stringify(facts),
+            explanation: null,
+            suggestedAction: null,
+            citations: null,
+          })
+          .where(eq(exceptions.id, e.id));
+      }
+    }
     await deps.db
       .update(invoices)
       .set({ status: r.status, requiredRole: r.requiredRole, updatedAt: Date.now() })

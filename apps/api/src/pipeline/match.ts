@@ -64,19 +64,22 @@ export async function planMatch(
   const byPo = new Map(pos.map((p) => [compact(p.poNumber), p]));
   const vs = await db.select().from(vendors);
   const byGstin = new Map(vs.map((v) => [v.gstin ?? '', v]));
-  const poFields = await inChunks(
-    rows.map((r) => r.id),
-    (slice) =>
-      db
-        .select()
-        .from(fieldExtractions)
-        .where(
-          and(
-            inArray(fieldExtractions.invoiceId, slice),
-            eq(fieldExtractions.field, 'poNumber'),
-            eq(fieldExtractions.lineNo, 0),
+  const poFields = effectiveFields(
+    rows,
+    await inChunks(
+      rows.map((r) => r.id),
+      (slice) =>
+        db
+          .select()
+          .from(fieldExtractions)
+          .where(
+            and(
+              inArray(fieldExtractions.invoiceId, slice),
+              eq(fieldExtractions.field, 'poNumber'),
+              eq(fieldExtractions.lineNo, 0),
+            ),
           ),
-        ),
+    ),
   );
   const poText = new Map(poFields.map((f) => [f.invoiceId ?? '', f.valueRaw ?? f.valueNorm]));
   const keys = new Set<string>();
@@ -371,11 +374,10 @@ export async function matchGroup(
           lid,
           poLineId: m.poLineNo === null ? null : (loaded?.ids.get(m.poLineNo) ?? null),
           score: m.scorePpm / 1_000_000,
-          parts: JSON.stringify({
-            ...m.parts,
-            billedToDateMilli: res.toDate[m.invoiceLineNo]?.billedMilli ?? 0,
-            acceptedToDateMilli: res.toDate[m.invoiceLineNo]?.acceptedMilli ?? 0,
-          }),
+          parts: JSON.stringify(m.parts),
+          // `received_to_date_milli` holds the accepted quantity (received minus rejected).
+          billed: res.toDate[m.invoiceLineNo]?.billedMilli ?? 0,
+          accepted: res.toDate[m.invoiceLineNo]?.acceptedMilli ?? 0,
           status: m.status === 'unmatched' ? 'unmatched' : variance ? 'variance' : 'matched',
         },
       ];
@@ -422,6 +424,8 @@ export async function matchGroup(
             score: m.score,
             scoreParts: m.parts,
             status: m.status,
+            billedToDateMilli: m.billed,
+            receivedToDateMilli: m.accepted,
           })
           .onConflictDoUpdate({
             target: lineMatches.id,
@@ -430,6 +434,8 @@ export async function matchGroup(
               score: sql`excluded.score`,
               scoreParts: sql`excluded.score_parts`,
               status: sql`excluded.status`,
+              billedToDateMilli: sql`excluded.billed_to_date_milli`,
+              receivedToDateMilli: sql`excluded.received_to_date_milli`,
             },
           }),
       ),

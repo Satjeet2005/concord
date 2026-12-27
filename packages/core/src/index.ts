@@ -28,6 +28,7 @@ export {
   HSN_FIELDS,
   isCritical,
   LINE_FIELDS,
+  normaliseField,
   unverifiedFields,
 } from './extraction';
 export type { FlatEntry, FlatIssue, FlatIssueKind } from './flat';

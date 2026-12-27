@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Role } from './policy';
 
 /**
  * What the model returns for one field: the value exactly as printed, the span ids it read it from
@@ -102,5 +103,7 @@ export const CitedValue = z.object({
   grounded: z.boolean(),
   /** True when core summed it from other cited fields (an invoice-level tax total from HSN rows). */
   derived: z.boolean(),
+  /** The role of the person who corrected it (T-22), else null. A corrected field never raises FIELD_UNVERIFIED. */
+  correctedBy: Role.nullable().default(null),
 });
 export type CitedValue = z.infer<typeof CitedValue>;
