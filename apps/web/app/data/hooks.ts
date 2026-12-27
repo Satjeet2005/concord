@@ -189,6 +189,10 @@ export function useInvoiceDetail(invoiceId: string | null): InvoiceDetailResult 
       };
     return { status: 'ready', data: d, error: null, isFixture: true, reload, replace };
   }
+  // Between a change of id and the effect that starts the fetch, `live` still holds the previous
+  // invoice. Never hand that to a screen that is now showing another one.
+  if (live.status === 'ready' && live.data.id !== invoiceId)
+    return { status: 'loading', data: null, error: null, isFixture: false, reload, replace };
   return { ...live, reload, replace };
 }
 

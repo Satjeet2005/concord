@@ -47,11 +47,17 @@ const MONEY_FIELDS = new Set(['taxableTotal', 'cgstTotal', 'sgstTotal', 'igstTot
 const GATE = 0.95;
 
 function fieldText(name: string, v: CitedValue): string {
+  // Text fields show the value as the document prints it ("00134/2026"); `norm` is a matching key.
+  if (!MONEY_FIELDS.has(name) && name !== 'invoiceDate' && v.raw) return v.raw;
   if (v.norm === null) return 'Not found';
   if (MONEY_FIELDS.has(name) && typeof v.norm === 'number') return formatInr(v.norm);
   if (name === 'invoiceDate' && typeof v.norm === 'string') return formatDate(v.norm);
   return String(v.norm);
 }
+
+/** The normalised key differs from the printed text: shown only where it explains a duplicate. */
+const normDiffers = (v: CitedValue) =>
+  v.raw !== null && v.norm !== null && String(v.norm) !== v.raw;
 
 type Hover = { active: string | null; set: (k: string | null) => void };
 
@@ -60,11 +66,14 @@ function FieldRow({
   value,
   hover,
   onEdit,
+  showKey = false,
 }: {
   name: string;
   value: CitedValue;
   hover: Hover;
   onEdit: () => void;
+  /** Show the normalised matching key next to the printed value (a duplicate is explained by it). */
+  showKey?: boolean;
 }) {
   const label = HEADER_LABEL[name] ?? name;
   return (
@@ -81,7 +90,16 @@ function FieldRow({
       <span className="min-w-0 truncate tabular-nums text-ink">
         {fieldText(name, value)}
         {value.derived && (
-          <span className="ml-2 text-[11.5px] text-ink-muted">summed from HSN rows</span>
+          <span className="ml-2 text-[11.5px] text-ink-muted">
+            {MONEY_FIELDS.has(name)
+              ? 'summed from HSN rows'
+              : name === 'placeOfSupply'
+                ? 'derived from the state of supply'
+                : 'derived'}
+          </span>
+        )}
+        {showKey && normDiffers(value) && (
+          <span className="ml-2 text-[11.5px] text-ink-muted">matched as {String(value.norm)}</span>
         )}
       </span>
       <span className="flex items-center gap-3">
@@ -406,6 +424,10 @@ export function ReviewPage() {
                     value={v}
                     hover={hover}
                     onEdit={() => setEditing({ scope: 'header', name })}
+                    showKey={
+                      name === 'invoiceNumber' &&
+                      d.exceptions.some((e) => e.code === 'DUPLICATE_INVOICE')
+                    }
                   />
                 ) : null;
               })}

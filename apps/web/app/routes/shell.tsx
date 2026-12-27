@@ -1,4 +1,5 @@
 import { AppShell } from '../components/shell/AppShell';
+import { RouteError } from '../components/shell/RouteError';
 import { ToastProvider } from '../components/ui/Toast';
 import { useCurrentBatchId, useInvoiceList } from '../data/hooks';
 import { SessionProvider } from '../lib/session';
@@ -28,4 +29,8 @@ export default function Shell() {
       </SessionProvider>
     </ToastProvider>
   );
+}
+
+export function ErrorBoundary({ error }: { error: unknown }) {
+  return <RouteError error={error} standalone />;
 }

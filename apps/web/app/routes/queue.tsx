@@ -1,3 +1,4 @@
+import { RouteError } from '../components/shell/RouteError';
 import { QueuePage } from '../features/queue/QueuePage';
 
 /** The shell reads this to draw the page header (title and subtitle) next to the utility pills. */
@@ -5,4 +6,8 @@ export const handle = { title: 'Invoice queue', subtitle: 'Everything in the cur
 
 export default function Queue() {
   return <QueuePage />;
+}
+
+export function ErrorBoundary({ error }: { error: unknown }) {
+  return <RouteError error={error} />;
 }

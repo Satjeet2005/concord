@@ -1,12 +1,6 @@
-import {
-  isRouteErrorResponse,
-  Links,
-  Meta,
-  Outlet,
-  Scripts,
-  ScrollRestoration,
-} from 'react-router';
+import { Links, Meta, Outlet, Scripts, ScrollRestoration } from 'react-router';
 import type { Route } from './+types/root';
+import { RouteError } from './components/shell/RouteError';
 import './styles/app.css';
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -34,12 +28,9 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  const message = isRouteErrorResponse(error)
-    ? `${error.status} ${error.statusText}`
-    : 'Something went wrong.';
   return (
-    <main className="p-8">
-      <p className="text-ink">{message}</p>
+    <main className="min-h-screen bg-canvas">
+      <RouteError error={error} standalone />
     </main>
   );
 }

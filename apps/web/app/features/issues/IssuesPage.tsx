@@ -8,9 +8,10 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { Eyebrow } from '../../components/ui/Eyebrow';
 import { Keycap } from '../../components/ui/Keycap';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { StatusPill } from '../../components/ui/StatusPill';
 import { useCurrentBatchId, useInvoiceDetail, useInvoiceList } from '../../data/hooks';
 import { cn } from '../../lib/cn';
-import { codeLabel } from '../../lib/codes';
+import { codeLabel, STATUS_LABEL } from '../../lib/codes';
 import { useHotkeys } from '../../lib/keyboard';
 import { formatDate, formatInr } from '../../lib/money';
 import type { InvoiceListItem } from '../../lib/types';
@@ -50,6 +51,7 @@ function Rail({
                     {i.vendorName ?? 'Unknown vendor'}
                   </span>
                   <span className="block truncate text-[12px] text-ink-muted">
+                    {i.status === 'on_hold' && 'On hold · '}
                     {codeLabel(i.exceptionCodes[0] ?? '')}
                     {i.exceptionCodes.length > 1 && ` +${i.exceptionCodes.length - 1}`}
                   </span>
@@ -194,6 +196,11 @@ export function IssuesPage() {
                 {current.totalPaise !== null && ` · ${formatInr(current.totalPaise)}`}
               </p>
             </div>
+            {current.status === 'on_hold' && (
+              <StatusPill tone="neutral" icon={null}>
+                {STATUS_LABEL.on_hold}
+              </StatusPill>
+            )}
             <Link
               to={`/queue/${current.id}`}
               className="inline-flex items-center gap-1 text-[13.5px] font-medium text-action-ink"
