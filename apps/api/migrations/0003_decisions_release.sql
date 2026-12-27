@@ -1,4 +1,4 @@
-PRAGMA foreign_keys=OFF;--> statement-breakpoint
+PRAGMA defer_foreign_keys = true;--> statement-breakpoint
 CREATE TABLE `__new_decisions` (
 	`id` text PRIMARY KEY NOT NULL,
 	`invoice_id` text,
@@ -13,4 +13,3 @@ CREATE TABLE `__new_decisions` (
 INSERT INTO `__new_decisions`("id", "invoice_id", "actor_id", "action", "reason", "review_ms", "created_at") SELECT "id", "invoice_id", "actor_id", "action", "reason", "review_ms", "created_at" FROM `decisions`;--> statement-breakpoint
 DROP TABLE `decisions`;--> statement-breakpoint
 ALTER TABLE `__new_decisions` RENAME TO `decisions`;--> statement-breakpoint
-PRAGMA foreign_keys=ON;
