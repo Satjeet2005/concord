@@ -152,5 +152,7 @@ export const LimitsConfig = z.object({
   }),
   /** A hard cap on provider requests one batch may make across all its Workflow instances (a cache hit is refunded). */
   batch: z.object({ geminiRequests: PosInt }).default({ geminiRequests: 80 }),
+  /** Calls to POST /v1/ask per IP per UTC minute. */
+  ask: z.object({ perIpPerMinute: PosInt }).default({ perIpPerMinute: 6 }),
 });
 export type LimitsConfig = z.infer<typeof LimitsConfig>;

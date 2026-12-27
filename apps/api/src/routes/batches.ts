@@ -13,7 +13,7 @@ import { Hono } from 'hono';
 import { requireUser, type UserVars } from '../auth';
 import { inChunks, makeDb } from '../db/client';
 import { detId } from '../db/ids';
-import { batches, blobs, documents, exceptions, invoices, vendors } from '../db/schema';
+import { batches, blobs, decisions, documents, exceptions, invoices, vendors } from '../db/schema';
 import { sampleIpLimit, takeDailySample } from '../limits';
 import { sweepHolds } from '../pipeline/steps';
 import { problem } from '../problem';
@@ -351,6 +351,25 @@ export const batchRoutes = new Hono<UserVars>()
               .where(and(inArray(exceptions.invoiceId, slice), eq(exceptions.status, 'open'))),
         )
       : [];
+    const auto = page.length
+      ? new Set(
+          (
+            await inChunks(
+              page.map((r) => r.inv.id),
+              (slice) =>
+                db
+                  .select({ id: decisions.invoiceId })
+                  .from(decisions)
+                  .where(
+                    and(
+                      inArray(decisions.invoiceId, slice),
+                      eq(decisions.actorId, 'system:policy'),
+                    ),
+                  ),
+            )
+          ).map((d) => d.id),
+        )
+      : new Set<string | null>();
     const items = page.map((r) => ({
       id: r.inv.id,
       docId: r.inv.docId ?? '',
@@ -365,6 +384,7 @@ export const batchRoutes = new Hono<UserVars>()
         ...new Set(open.filter((e) => e.id === r.inv.id).map((e) => e.code ?? '')),
       ].sort(),
       requiredRole: (r.inv.requiredRole as InvoiceListItem['requiredRole']) ?? null,
+      autoApproved: r.inv.status === 'approved' && auto.has(r.inv.id),
       updatedAt: r.inv.updatedAt,
     }));
     const last = page.at(-1);

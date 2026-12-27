@@ -2,11 +2,14 @@ import { Hono } from 'hono';
 import type { Env } from './env';
 import { ImportTooLargeError } from './masters/import';
 import { problem } from './problem';
+import { askRoutes } from './routes/ask';
 import { batchRoutes } from './routes/batches';
 import { documentRoutes } from './routes/documents';
+import { evalRunRoutes } from './routes/eval-runs';
 import { grnRoutes } from './routes/grns';
 import { invoiceRoutes } from './routes/invoices';
 import { masters } from './routes/masters';
+import { metricsRoutes } from './routes/metrics';
 import { policy } from './routes/policy';
 import { samples } from './routes/samples';
 import { BlobTooLargeError } from './storage';
@@ -22,6 +25,9 @@ export const app = base
   .route('/v1/invoices', invoiceRoutes)
   .route('/v1/documents', documentRoutes)
   .route('/v1/grns', grnRoutes)
+  .route('/v1/metrics', metricsRoutes)
+  .route('/v1/eval-runs', evalRunRoutes)
+  .route('/v1/ask', askRoutes)
   .route('/v1/samples', samples)
   .route('/v1/policy', policy);
 export type AppType = typeof app;

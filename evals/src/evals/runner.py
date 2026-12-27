@@ -10,7 +10,7 @@ from typing import Any
 
 import httpx
 
-from .metrics import CaseLabel, InvoiceOutcome, load_labels, score
+from .metrics import CaseLabel, InvoiceOutcome, case_results, load_labels, score
 
 MAX_FILES_PER_BATCH = 50  # PRD upload limit
 REQUESTS_PER_CASE = 3  # classify, extract, agent: the planning estimate for the request budget
@@ -34,6 +34,8 @@ def _outcome(detail: dict[str, Any]) -> InvoiceOutcome:
         line_matches=lines,
         grounded=sum(1 for v in cited if v["grounded"]),
         cited=len(cited),
+        invoice_id=detail.get("id"),
+        prompt_version=detail.get("promptVersion"),
     )
 
 
@@ -100,12 +102,15 @@ def run(
                 if lab:
                     results[lab.key] = _outcome(detail)
     metrics = score(labels, results)
+    versions = [r.prompt_version for r in results.values() if r.prompt_version]
     gates = [v for v in metrics["gates"].values() if v is not None]
     return {
         "split": split_dir.name,
         "sha": _git_sha(),
         "at": datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ"),
         "cases": len(labels),
+        "prompt_version": max(set(versions), key=versions.count) if versions else None,
+        "case_results": case_results(labels, results),
         "metrics": metrics,
         "gates_passed": all(gates) and len(gates) == len(metrics["gates"]),
     }
@@ -133,3 +138,42 @@ def markdown(report: dict[str, Any]) -> str:
     head = f"# Eval {report['split']} @ {report['sha']}: {m['invoices']} invoices, "
     head += f"{m['problem_invoices']} with a problem\n\n"
     return head + "\n".join(rows) + "\n"
+
+
+# Report metric names the API shows; anything else in `metrics` is ignored by `to_api_body`.
+_API_METRICS = (
+    "false_approval_rate",
+    "exception_recall",
+    "min_recall_by_code",
+    "exception_precision",
+    "field_accuracy",
+    "grounded_rate",
+    "line_match_f1",
+    "route_accuracy",
+)
+
+
+def to_api_body(report: dict[str, Any]) -> dict[str, Any]:
+    """The body of `POST /v1/eval-runs` from a runner report."""
+    m = report["metrics"]
+    return {
+        "gitSha": report["sha"],
+        "split": report["split"],
+        "promptVersion": report.get("prompt_version"),
+        "metrics": {k: m.get(k) for k in _API_METRICS},
+        "recallByCode": m.get("recall_by_code", {}),
+        "precisionByCode": m.get("precision_by_code", {}),
+        "cases": report.get("case_results", []),
+    }
+
+
+def post_report(report: dict[str, Any], base_url: str, ci_token: str) -> str:
+    """Posts the report to the API and returns the run id."""
+    r = httpx.post(
+        f"{base_url.rstrip('/')}/v1/eval-runs",
+        json=to_api_body(report),
+        headers={"authorization": f"Bearer {ci_token}"},
+        timeout=60,
+    )
+    r.raise_for_status()
+    return r.json()["id"]

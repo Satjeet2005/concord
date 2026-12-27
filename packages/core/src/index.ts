@@ -7,6 +7,8 @@ export type {
   VerifyContext,
 } from './agent';
 export { allowedActions, explainTemplate, sourceClause, verifyAgent } from './agent';
+export type { AskAnswerT, AskCitation, AskResult } from './ask';
+export { verifyAsk } from './ask';
 export type { DecideInput, DecideResult, DecisionAction } from './decide';
 export { decide } from './decide';
 export type {
@@ -63,6 +65,7 @@ export type {
 export { MATCH_FLOOR_PPM, matchLines, pairScore } from './matching/match';
 export type { Converted, PoUnit, UnitQty } from './matching/units';
 export { convertToPoUnits } from './matching/units';
+export { percentile } from './metrics';
 export { divRoundHalfUp, mulDivRoundHalfUp } from './money';
 export type { Normalised, Quantity, Reason } from './normalise';
 export {
