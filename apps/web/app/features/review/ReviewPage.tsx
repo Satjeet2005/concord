@@ -15,6 +15,7 @@ import { useInvoiceDetail, useViewerSource } from '../../data/hooks';
 import { itemOf } from '../../lib/adapters';
 import { cn } from '../../lib/cn';
 import { codeLabel, STATUS_LABEL } from '../../lib/codes';
+import { useHotkeys } from '../../lib/keyboard';
 import { formatDate, formatInr, formatQty, formatRateBp } from '../../lib/money';
 import { scrollBehavior } from '../../lib/motion';
 import type { CitedValue, DecisionAction, InvoiceDetail } from '../../lib/types';
@@ -22,6 +23,7 @@ import { DecisionBar } from '../issues/DecisionBar';
 import { ExceptionCard } from '../issues/ExceptionCard';
 import { ACTION_LABEL } from '../issues/facts';
 import { DocumentViewer, type ViewerField } from '../viewer/DocumentViewer';
+import { type EditTarget, FieldEditor } from './FieldEditor';
 
 const HEADER_LABEL: Record<string, string> = {
   invoiceNumber: 'Invoice number',
@@ -53,7 +55,17 @@ function fieldText(name: string, v: CitedValue): string {
 
 type Hover = { active: string | null; set: (k: string | null) => void };
 
-function FieldRow({ name, value, hover }: { name: string; value: CitedValue; hover: Hover }) {
+function FieldRow({
+  name,
+  value,
+  hover,
+  onEdit,
+}: {
+  name: string;
+  value: CitedValue;
+  hover: Hover;
+  onEdit: () => void;
+}) {
   const label = HEADER_LABEL[name] ?? name;
   return (
     <li
@@ -73,6 +85,17 @@ function FieldRow({ name, value, hover }: { name: string; value: CitedValue; hov
         )}
       </span>
       <span className="flex items-center gap-3">
+        {value.correctedBy && (
+          <StatusPill tone="proven">Corrected by {value.correctedBy}</StatusPill>
+        )}
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label={`Edit ${label}`}
+          className="rounded-full border border-card-border px-2.5 py-0.5 text-[12px] text-ink-secondary hover:text-ink"
+        >
+          Edit
+        </button>
         {value.norm !== null && !value.grounded && (
           <StatusPill tone="variance">Not found on the page</StatusPill>
         )}
@@ -154,31 +177,16 @@ function LinesTable({ lines, hover }: { lines: Line[]; hover: Hover }) {
 }
 
 /**
- * Checks from what the API says: a rule that raised an open exception is a failure; a rule that raised
- * none is shown as passed. Rules that need a PO are left out when the invoice has none (matching was
- * skipped, so "passed" would be untrue).
+ * The API reports only the rules that fired (per-check pass results are not in the contract), so the
+ * list is the invoice's exceptions: an open one needs a decision, a waived or resolved one is shown
+ * as settled. A rule that raised nothing is not listed, and nothing here claims it passed.
  */
-const RULE_CHECKS: { code: string; passed: string; needsPo?: boolean }[] = [
-  { code: 'GSTIN_INVALID', passed: 'Supplier GSTIN is valid' },
-  { code: 'TAX_TYPE_MISMATCH', passed: 'Tax type fits the place of supply' },
-  { code: 'GST_RATE_INVALID', passed: 'GST rates are valid' },
-  { code: 'TAX_MATH_ERROR', passed: 'Tax and totals add up' },
-  { code: 'DUPLICATE_INVOICE', passed: 'Not a duplicate' },
-  { code: 'BANK_CHANGED', passed: 'Bank account unchanged' },
-  { code: 'VENDOR_MISMATCH', passed: 'Vendor matches the master', needsPo: false },
-  { code: 'UNMATCHED_LINE', passed: 'Every line matched a PO line', needsPo: true },
-  { code: 'PRICE_VARIANCE', passed: 'Prices within tolerance', needsPo: true },
-  { code: 'QTY_OVER_ORDERED', passed: 'Quantities within the order', needsPo: true },
-  { code: 'QTY_OVER_RECEIVED', passed: 'Quantities within what was received', needsPo: true },
-  { code: 'NO_RECEIPT', passed: 'Goods receipt on file', needsPo: true },
-];
-
 function checksFor(d: InvoiceDetail): CheckItem[] {
-  const open = (c: string) => d.exceptions.some((e) => e.code === c && e.status === 'open');
-  return RULE_CHECKS.filter((c) => !c.needsPo || d.po !== null).map((c) => ({
-    key: c.code,
-    ok: !open(c.code),
-    label: open(c.code) ? codeLabel(c.code) : c.passed,
+  return d.exceptions.map((e) => ({
+    key: e.id,
+    ok: e.status !== 'open',
+    label: codeLabel(e.code),
+    ...(e.status !== 'open' ? { detail: e.status } : {}),
   }));
 }
 
@@ -212,6 +220,24 @@ export function ReviewPage() {
   const source = useViewerSource(invoiceId, detail.data);
   const [active, setActive] = useState<string | null>(null);
   const hover: Hover = { active, set: setActive };
+  const [editing, setEditing] = useState<EditTarget | null>(null);
+  // E corrects the field under the pointer (or the one a box click selected).
+  const editKeys = useMemo(
+    () => [
+      {
+        key: 'e',
+        handler: (e: KeyboardEvent) => {
+          if (!active) return;
+          const [scope, a] = active.split('.');
+          e.preventDefault();
+          if (scope === 'header' && a) setEditing({ scope: 'header', name: a });
+          else if (scope === 'line' && a) setEditing({ scope: 'line', lineNo: Number(a) });
+        },
+      },
+    ],
+    [active],
+  );
+  useHotkeys(editKeys);
   const viewerFields: ViewerField[] = useMemo(
     () => (source.data?.fields ?? []).map((f) => ({ ...f, label: keyLabel(f.key) })),
     [source.data],
@@ -351,7 +377,11 @@ export function ReviewPage() {
             <h3 id="rv-checks" className="mb-2 text-[15px] font-medium text-ink">
               Checks
             </h3>
-            <ChecksList items={checksFor(d)} />
+            {d.exceptions.length === 0 ? (
+              <p className="text-[13px] text-ink-secondary">No rule raised an exception.</p>
+            ) : (
+              <ChecksList items={checksFor(d)} />
+            )}
             {d.po === null && (
               <p className="mt-2 text-[12.5px] text-ink-muted">
                 No purchase order, so line, price, quantity and receipt checks did not run.
@@ -369,7 +399,15 @@ export function ReviewPage() {
             <ul className="list-none divide-y divide-row-border p-0">
               {HEADER_FIELDS.map((name) => {
                 const v = d.header[name];
-                return v ? <FieldRow key={name} name={name} value={v} hover={hover} /> : null;
+                return v ? (
+                  <FieldRow
+                    key={name}
+                    name={name}
+                    value={v}
+                    hover={hover}
+                    onEdit={() => setEditing({ scope: 'header', name })}
+                  />
+                ) : null;
               })}
             </ul>
           </Card>
@@ -421,6 +459,12 @@ export function ReviewPage() {
           extra={<Button onClick={() => navigate('/queue')}>Back to queue</Button>}
         />
       )}
+      <FieldEditor
+        detail={d}
+        target={editing}
+        onClose={() => setEditing(null)}
+        onSaved={detail.replace}
+      />
     </div>
   );
 }

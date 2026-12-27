@@ -27,6 +27,7 @@ export const SHORTCUT_GROUPS: { title: string; rows: { keys: string[]; does: str
       { keys: ['H'], does: 'Hold the selected invoices (Queue)' },
       { keys: ['R'], does: 'Reject the open invoice (Issues, Review)' },
       { keys: ['S'], does: 'Skip to the next issue (Issues)' },
+      { keys: ['E'], does: 'Correct the field under the pointer (Review)' },
     ],
   },
 ];

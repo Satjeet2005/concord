@@ -164,4 +164,54 @@ describe('Review (fixtures)', () => {
     await screen.findByRole('heading', { name: 'Checks' });
     expect(await axeViolations()).toEqual([]);
   });
+
+  it('E corrects the field under the pointer with a PATCH and no lineNo for a header field', async () => {
+    const it = withPo();
+    const calls: { url: string; method: string; body: string }[] = [];
+    vi.stubGlobal('fetch', async (u: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') {
+        calls.push({ url: new URL(u).pathname, method: 'PATCH', body: String(init.body) });
+        return new Response('{}', {
+          status: 400,
+          headers: { 'content-type': 'application/problem+json' },
+        });
+      }
+      return new Response(new Uint8Array([37]), { status: 200 });
+    });
+    renderReview(it.id);
+    await screen.findByRole('heading', { name: 'Checks' });
+    // With no field under the pointer E does nothing.
+    fireEvent.keyDown(document, { key: 'e' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.mouseEnter(document.getElementById('fld-header.invoiceNumber') as HTMLElement);
+    fireEvent.keyDown(document, { key: 'e' });
+    const dialog = await screen.findByRole('dialog');
+    const input = within(dialog).getByRole('textbox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'INV-FIXED-1' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save correction' }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]?.url).toBe(`/v1/invoices/${encodeURIComponent(it.id)}/fields/invoiceNumber`);
+    expect(JSON.parse(calls[0]?.body ?? '{}')).toEqual({ value: 'INV-FIXED-1' });
+  });
+
+  it('E on a line asks which field and sends lineNo', async () => {
+    const it = withPo();
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', async (_u: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') {
+        calls.push(String(init.body));
+        return new Response('{}', { status: 400 });
+      }
+      return new Response(new Uint8Array([37]), { status: 200 });
+    });
+    renderReview(it.id);
+    await screen.findByRole('heading', { name: 'Checks' });
+    fireEvent.mouseEnter(document.getElementById('fld-line.1') as HTMLElement);
+    fireEvent.keyDown(document, { key: 'e' });
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: '2500' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save correction' }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(JSON.parse(calls[0] ?? '{}')).toEqual({ lineNo: 1, value: '2500' });
+  });
 });
