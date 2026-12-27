@@ -8,6 +8,7 @@
     "build": "react-router build",
     "typecheck": "tsc -b ../api && react-router typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:build": "vitest run --config vitest.build.config.ts",
     "check": "biome check . && pnpm typecheck && vitest run",
     "screenshots": "node --import tsx scripts/screenshots.ts"
   },

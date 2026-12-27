@@ -1,4 +1,5 @@
-// .tsx on purpose: keeps the root `vitest run` (which globs *.test.ts) from running a second build.
+// Run with `pnpm --filter @concord/web test:build` (vitest.build.config.ts); not part of `pnpm check`.
+// Before merging anything into `ui`, and in CI as its own step. .tsx also keeps the root `vitest run` off it.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';

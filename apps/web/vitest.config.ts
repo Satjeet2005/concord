@@ -4,6 +4,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['test/**/*.test.{ts,tsx}'],
+    // The production-build proof runs on its own (`pnpm test:build`): see vitest.build.config.ts.
+    exclude: ['test/prod-build.test.tsx', 'node_modules/**'],
     environment: 'jsdom',
     setupFiles: ['test/setup.ts'],
     css: false,
