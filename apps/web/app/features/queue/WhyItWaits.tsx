@@ -58,7 +58,7 @@ export function WhyItWaits({ item }: { item: InvoiceListItem }) {
     case 'approved':
       return (
         <StatusPill tone="proven" icon={Check}>
-          Approved
+          {item.autoApproved ? 'Approved by rules' : 'Approved by a person'}
         </StatusPill>
       );
     case 'rejected':

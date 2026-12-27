@@ -76,7 +76,7 @@ async function main() {
     await page.getByRole('heading', { name: /^Issues/ }).waitFor({ timeout: 60_000 });
     await page.evaluate(() => document.fonts.ready);
     await shot(page, 'web', 'queue');
-    await page.getByRole('checkbox', { name: /Select all eligible/ }).check();
+    await page.getByRole('checkbox', { name: /Select all ready/ }).check();
     await shot(page, 'web', 'queue-selected');
     await page.goto(`${base}/issues`);
     await page
@@ -138,9 +138,109 @@ async function main() {
     await page.keyboard.press('Control+k');
     await shot(page, 'web', 'palette');
     await page.keyboard.press('Escape');
+    // The API screens have no fixture form: the shots below answer their requests from this script
+    // (numbers are illustrative, not from a run), so the layout can be compared with the prototype.
+    const json = (body: unknown) => ({
+      contentType: 'application/json',
+      body: JSON.stringify(body),
+    });
+    await page.route('**/v1/metrics/summary*', (r) =>
+      r.fulfill(
+        json({
+          window: { batchId: null, from: null, to: null, invoices: 40 },
+          touchless: { count: 22, rate: 0.55 },
+          exceptionsByCode: [
+            { code: 'PRICE_VARIANCE', count: 7 },
+            { code: 'DUPLICATE_INVOICE', count: 4 },
+            { code: 'NO_RECEIPT', count: 3 },
+          ],
+          amountAtRiskCaughtPaise: 12345600,
+          cost: {
+            llmCalls: 120,
+            inputTokens: 100000,
+            outputTokens: 20000,
+            billedMicroUsd: 0,
+            paidEquivMicroUsd: 1500000,
+            billedPerInvoiceUsd: 0,
+            paidEquivPerInvoiceUsd: 0.0375,
+          },
+          latencyMs: { p50: 4200, p95: 9000, samples: 22 },
+        }),
+      ),
+    );
+    const run = {
+      id: 'run_1',
+      gitSha: 'abcdef0123',
+      split: 'dev',
+      promptVersion: 'extract.invoice@v3',
+      models: ['gemini-flash-lite'],
+      createdAt: 1_700_000_000_000,
+      gatesPassed: false,
+      cases: 10,
+      passedCases: 9,
+      metrics: [
+        {
+          name: 'false_approval_rate',
+          label: 'False approval rate',
+          value: 0,
+          gate: { op: '<=', bound: 0 },
+          passed: true,
+        },
+        {
+          name: 'exception_recall',
+          label: 'Exception recall',
+          value: 0.9,
+          gate: { op: '>=', bound: 0.95 },
+          passed: false,
+        },
+        { name: 'route_accuracy', label: 'Route accuracy', value: 0.97, gate: null, passed: null },
+      ],
+      byCode: [{ code: 'PRICE_VARIANCE', recall: 1, precision: 0.8 }],
+      caseResults: [],
+    };
+    await page.route('**/v1/eval-runs**', (r) =>
+      r.fulfill(json(r.request().url().endsWith('run_1') ? run : { items: [run] })),
+    );
+    await page.route('**/v1/ask', (r) =>
+      r.fulfill({
+        contentType: 'text/event-stream',
+        body: [
+          {
+            type: 'text-delta',
+            id: '1',
+            delta: 'Acme has 2 open exceptions, both price variances.',
+          },
+          {
+            type: 'data-citations',
+            data: {
+              verified: true,
+              links: [{ resultId: 'r1', kind: 'invoice', id: 'inv_c_0001', href: null }],
+            },
+          },
+        ]
+          .map((p) => `data: ${JSON.stringify(p)}\n\n`)
+          .join(''),
+      }),
+    );
     await page.getByRole('button', { name: 'Ask Concord' }).click();
+    await page.getByLabel('Your question').fill('Which vendor has open exceptions?');
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    await page.getByText(/Verified against the ledger/).waitFor();
     await shot(page, 'web', 'ask-drawer');
     await page.keyboard.press('Escape');
+    for (const [route, ready] of [
+      ['drop', 'Load sample batch'],
+      ['live', 'Pipeline trace'],
+      ['impact', '55.0% touchless'],
+      ['evals', '9 of 10 cases pass'],
+    ] as const) {
+      await page.goto(`${base}/${route}`);
+      await page.getByText(ready).first().waitFor({ timeout: 60_000 });
+      await page.evaluate(() => document.fonts.ready);
+      await shot(page, 'web', route);
+    }
+    await page.goto(`${base}/queue`);
+    await page.getByRole('heading', { name: /^Issues/ }).waitFor({ timeout: 60_000 });
     await page.getByRole('button', { name: 'Help' }).click();
     await shot(page, 'web', 'help');
     await page.keyboard.press('Escape');

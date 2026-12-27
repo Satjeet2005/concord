@@ -1,9 +1,8 @@
-import { Activity } from 'lucide-react';
-import { Placeholder } from '../features/placeholder/Placeholder';
+import { LivePage } from '../features/live/LivePage';
 
 /** The shell reads this to draw the page header (title and subtitle) next to the utility pills. */
-export const handle = { title: 'Live run', subtitle: 'Watch a batch reconcile' };
+export const handle = { title: 'Live reconciliation', subtitle: 'Step-by-step trace of the batch' };
 
 export default function Live() {
-  return <Placeholder title="Live run" icon={Activity} ticket="U-05" />;
+  return <LivePage />;
 }

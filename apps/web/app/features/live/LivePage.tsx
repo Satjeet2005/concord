@@ -1,0 +1,219 @@
+import { Activity, ArrowRight, Inbox } from 'lucide-react';
+import { useEffect, useMemo, useRef } from 'react';
+import { Link } from 'react-router';
+import { GanttRow } from '../../components/data/GanttRow';
+import { KpiStrip } from '../../components/data/Metric';
+import { SegmentedProgress } from '../../components/data/SegmentedProgress';
+import { ConnectionBanner, QuotaBanner } from '../../components/shell/Banners';
+import { Card } from '../../components/ui/Card';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Eyebrow } from '../../components/ui/Eyebrow';
+import { StatusPill } from '../../components/ui/StatusPill';
+import { useCurrentBatchId, useInvoiceList } from '../../data/hooks';
+import { STATUS_LABEL } from '../../lib/codes';
+import { formatInr } from '../../lib/money';
+import { useSession } from '../../lib/session';
+import { useBatch } from '../../lib/useBatch';
+import { feedFrom, latestStatus, stagesFor } from './model';
+
+const KIND: Record<string, string> = {
+  po: 'Purchase order',
+  grn: 'Goods receipt',
+  invoice: 'Invoice',
+  unknown: 'Unknown',
+};
+
+export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket } = {}) {
+  const { wsBaseUrl, tokenFor, role } = useSession();
+  const { batchId } = useCurrentBatchId();
+  const list = useInvoiceList(batchId);
+  const reload = useRef(list.reload);
+  reload.current = list.reload;
+  const live = useBatch({
+    batchId,
+    wsBaseUrl,
+    getToken: () => tokenFor(role),
+    onResync: () => reload.current(),
+    ...(WebSocketImpl ? { WebSocketImpl } : {}),
+  });
+
+  // Any invoice.status event (the pipeline, or another reviewer's decision over REST) refreshes the list.
+  const statusEvents = live.events.filter((e) => e.type === 'invoice.status').length;
+  useEffect(() => {
+    if (statusEvents === 0) return;
+    const t = setTimeout(() => reload.current(), 400);
+    return () => clearTimeout(t);
+  }, [statusEvents]);
+
+  const items = list.data?.items ?? [];
+  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const newest = useMemo(() => latestStatus(live.events), [live.events]);
+  const feed = useMemo(() => feedFrom(live.events), [live.events]);
+
+  if (!batchId) {
+    return (
+      <Card>
+        <EmptyState
+          icon={Inbox}
+          title="No batch is running"
+          action={
+            <Link to="/drop" className="text-[13.5px] font-medium text-action-ink underline">
+              Go to Drop
+            </Link>
+          }
+        >
+          Upload PDFs or load the sample batch to watch them reconcile.
+        </EmptyState>
+      </Card>
+    );
+  }
+
+  const st = live.state;
+  const docs = st ? Object.entries(st.docs) : [];
+  const doneDocs = docs.filter(([, d]) => d.status === 'done' || d.status === 'failed').length;
+  const c = st?.counts;
+  const quota = docs.some(([, d]) => d.error?.includes('QUOTA'));
+  const state = st?.status ?? 'idle';
+  const stateLabel = {
+    idle: 'Waiting',
+    processing: 'Processing',
+    done: 'Batch complete',
+    failed: 'Batch failed',
+  }[state];
+
+  return (
+    <div className="space-y-4">
+      <ConnectionBanner status={live.status} />
+      {quota && <QuotaBanner />}
+      <Card className="space-y-5 p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <Eyebrow>Batch · {batchId.slice(-8)}</Eyebrow>
+            <div className="mt-1 flex flex-wrap items-center gap-3">
+              <h2 className="text-[28px] font-medium tracking-[-0.025em] text-ink">
+                {st ? `${doneDocs} of ${docs.length} documents read` : 'Connecting…'}
+              </h2>
+              <StatusPill
+                tone={state === 'done' ? 'proven' : state === 'failed' ? 'blocked' : 'action'}
+                {...(state === 'processing' ? { icon: Activity } : {})}
+              >
+                {stateLabel}
+              </StatusPill>
+            </div>
+          </div>
+          <Link
+            to="/queue"
+            className="inline-flex h-11 items-center gap-2 rounded-full bg-action-cta px-5 text-[13.5px] font-medium text-ink-inverse shadow-cta"
+          >
+            Open invoice queue <ArrowRight aria-hidden="true" className="size-4" />
+          </Link>
+        </div>
+        {st && (
+          <SegmentedProgress
+            label="Documents"
+            segments={[
+              { key: 'done', value: doneDocs, tone: 'proven', name: 'read' },
+              {
+                key: 'left',
+                value: Math.max(0, docs.length - doneDocs),
+                tone: 'pending',
+                name: 'waiting',
+              },
+            ]}
+          />
+        )}
+        {c && (
+          <KpiStrip
+            items={[
+              { label: 'Documents', value: c.docs },
+              { label: 'Invoices', value: c.invoices },
+              { label: 'Ready', value: c.ready },
+              { label: 'Exceptions', value: c.exception },
+              { label: 'On hold', value: c.on_hold },
+              { label: 'Approved', value: c.approved },
+            ]}
+          />
+        )}
+      </Card>
+
+      <Card className="overflow-hidden p-0">
+        <div className="flex items-center justify-between border-b border-row-border px-6 py-4">
+          <h3 className="font-mono text-[10.5px] font-medium uppercase tracking-[0.065em] text-ink-muted">
+            Pipeline trace · parse, extract, ground, validate, match, explain
+          </h3>
+          <span className="text-[12px] text-ink-muted">{docs.length} documents</span>
+        </div>
+        {docs.length === 0 ? (
+          <p className="px-6 py-10 text-center text-[13.5px] text-ink-secondary">
+            {st ? 'No documents in this batch yet.' : 'Waiting for the first update…'}
+          </p>
+        ) : (
+          <ul className="list-none divide-y divide-row-border p-0">
+            {docs.map(([docId, d]) => {
+              const inv = d.invoiceId ? byId.get(d.invoiceId) : undefined;
+              const status = d.invoiceId ? (newest.get(d.invoiceId) ?? inv?.status) : undefined;
+              return (
+                <GanttRow
+                  key={docId}
+                  title={
+                    inv?.vendorName ?? inv?.filename ?? KIND[d.kind ?? 'unknown'] ?? 'Document'
+                  }
+                  sub={
+                    <>
+                      {KIND[d.kind ?? 'unknown']}
+                      {inv?.invoiceNumber && ` · ${inv.invoiceNumber}`}
+                      {status && ` · ${STATUS_LABEL[status]}`}
+                      {d.status === 'failed' && d.error && ` · ${d.error}`}
+                    </>
+                  }
+                  stages={stagesFor(docId, d, live.events)}
+                  action={
+                    d.invoiceId ? (
+                      <Link
+                        to={`/queue/${d.invoiceId}`}
+                        className="rounded-full border border-card-border px-3 py-1.5 text-[12.5px] font-medium text-ink"
+                      >
+                        Inspect
+                      </Link>
+                    ) : null
+                  }
+                />
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+
+      {feed.length > 0 && (
+        <Card className="p-6">
+          <h3 className="mb-3 text-[15px] font-medium text-ink">Status changes</h3>
+          <ul className="list-none space-y-2 p-0" aria-live="polite">
+            {feed.map((f) => {
+              const inv = byId.get(f.invoiceId);
+              return (
+                <li key={f.key} className="flex items-center gap-2 text-[13px] text-ink">
+                  <span className="font-medium">
+                    {inv?.vendorName ?? inv?.invoiceNumber ?? f.invoiceId}
+                  </span>
+                  <span className="text-ink-secondary">
+                    is now {STATUS_LABEL[f.status].toLowerCase()}
+                  </span>
+                  {f.amountAtRiskPaise > 0 && (
+                    <span className="text-ink-muted tabular-nums">
+                      · {formatInr(f.amountAtRiskPaise)} at risk
+                    </span>
+                  )}
+                  {f.afterRun && (
+                    <StatusPill tone="neutral" icon={null}>
+                      after the run
+                    </StatusPill>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
+    </div>
+  );
+}

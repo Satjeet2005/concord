@@ -35,12 +35,14 @@ export const covers = (active: string | null, k: string) =>
  */
 export function DocumentViewer({
   url,
+  headers,
   fields,
   activeKey,
   onHover,
   onPick,
 }: {
   url: string;
+  headers?: Record<string, string> | undefined;
   fields: ViewerField[];
   activeKey: string | null;
   onHover: (key: string | null) => void;
@@ -62,7 +64,7 @@ export function DocumentViewer({
     setError(null);
     setPage(1);
     (async () => {
-      const res = await fetch(url);
+      const res = await fetch(url, headers ? { headers } : undefined);
       if (!res.ok) throw new Error(`Could not load the document (${res.status})`);
       const bytes = new Uint8Array(await res.arrayBuffer());
       const { getDocumentProxy } = await import('unpdf');
@@ -74,7 +76,7 @@ export function DocumentViewer({
       dead = true;
       void loaded?.destroy();
     };
-  }, [url]);
+  }, [url, headers]);
 
   // Width available for "fit".
   useEffect(() => {

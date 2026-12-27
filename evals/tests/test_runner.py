@@ -64,3 +64,36 @@ def test_stub_run_works_on_a_split_generated_without_pdfs(tmp_path):
     with serve_stub() as url:
         report = run(split, base_url=url, poll_seconds=0.01, placeholder_pdfs=True)
     assert report["metrics"]["invoices"] == 2
+
+
+def test_report_carries_case_results_and_builds_the_api_body(tmp_path):
+    from evals.runner import to_api_body
+
+    split = make_split(tmp_path, n_problem=1, n_clean=1)
+    with serve_stub() as url:
+        report = run(split, base_url=url, ci_token="t", poll_seconds=0.01, timeout_seconds=10)
+    assert len(report["case_results"]) == 2
+    body = to_api_body(report)
+    assert body["split"] == "dev" and body["gitSha"] == report["sha"]
+    assert set(body["metrics"]) >= {"false_approval_rate", "exception_recall", "line_match_f1"}
+    assert [c["caseId"] for c in body["cases"]] == [c["caseId"] for c in report["case_results"]]
+    assert body["recallByCode"] == report["metrics"]["recall_by_code"]
+
+
+def test_post_report_sends_the_ci_token_and_returns_the_id(monkeypatch):
+    import httpx
+
+    from evals import runner
+
+    seen = {}
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        seen.update(url=url, json=json, headers=headers)
+        return httpx.Response(201, json={"id": "ev_1"}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(runner.httpx, "post", fake_post)
+    report = {"sha": "abc", "split": "dev", "metrics": {"recall_by_code": {}}, "case_results": []}
+    assert runner.post_report(report, "http://x/", "tok") == "ev_1"
+    assert seen["url"] == "http://x/v1/eval-runs"
+    assert seen["headers"] == {"authorization": "Bearer tok"}
+    assert seen["json"]["gitSha"] == "abc"

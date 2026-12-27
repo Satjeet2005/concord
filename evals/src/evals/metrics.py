@@ -47,6 +47,8 @@ class InvoiceOutcome:
     line_matches: frozenset[tuple[int, int]] = frozenset()
     grounded: int = 0
     cited: int = 0
+    invoice_id: str | None = None
+    prompt_version: str | None = None
 
 
 def load_labels(split_dir: Path) -> list[CaseLabel]:
@@ -95,6 +97,14 @@ def score(labels: Sequence[CaseLabel], results: Mapping[str, InvoiceOutcome]) ->
             tally[1] += 1
             tally[0] += code in got[lab.key].codes
     recall_by_code = {c: t[0] / t[1] for c, t in sorted(by_code.items())}
+    # Precision per code: detections of the code that a label confirms, over all detections of it.
+    detected_by_code: dict[str, list[int]] = {}
+    for lab in labels:
+        for code in got[lab.key].codes:
+            tally = detected_by_code.setdefault(code, [0, 0])
+            tally[1] += 1
+            tally[0] += code in lab.codes
+    precision_by_code = {c: t[0] / t[1] for c, t in sorted(detected_by_code.items())}
 
     field_total = sum(len(lab.fields) for lab in labels)
     field_ok = sum(
@@ -120,6 +130,7 @@ def score(labels: Sequence[CaseLabel], results: Mapping[str, InvoiceOutcome]) ->
         "exception_recall": _ratio(hit, labelled),
         "exception_precision": _ratio(hit, detected) if detected else (0.0 if labelled else None),
         "recall_by_code": recall_by_code,
+        "precision_by_code": precision_by_code,
         "min_recall_by_code": min(recall_by_code.values()) if recall_by_code else None,
         "route_accuracy": _ratio(
             sum(got[lab.key].status == lab.route for lab in labels), len(labels)
@@ -138,3 +149,24 @@ def _passes(value: float | None, op: str, bound: float) -> bool | None:
     if value is None:
         return None
     return value <= bound if op == "<=" else value >= bound
+
+
+def case_results(
+    labels: Sequence[CaseLabel], results: Mapping[str, InvoiceOutcome]
+) -> list[dict[str, Any]]:
+    """One row per labelled invoice: the label, what the API did, and whether they agree."""
+    out: list[dict[str, Any]] = []
+    for lab in labels:
+        got = results.get(lab.key)
+        actual_status = got.status if got else "missing"
+        actual_codes = sorted(got.codes) if got else []
+        out.append(
+            {
+                "caseId": lab.key,
+                "invoiceId": got.invoice_id if got else None,
+                "expected": {"status": lab.route, "codes": sorted(lab.codes)},
+                "actual": {"status": actual_status, "codes": actual_codes},
+                "passed": actual_status == lab.route and actual_codes == sorted(lab.codes),
+            }
+        )
+    return out

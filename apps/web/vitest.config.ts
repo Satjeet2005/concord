@@ -11,6 +11,8 @@ export default defineConfig({
     css: false,
     // jsdom renders the 45-row queue and the gallery slowly when the whole workspace's tests run at once.
     testTimeout: 20_000,
+    // Leave room for the backend session's tests on the same machine.
+    maxWorkers: 2,
     reporters: ['default', './test/slow-reporter.ts'],
   },
 });

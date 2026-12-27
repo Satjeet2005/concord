@@ -1,9 +1,9 @@
 import { Search, Sparkles, Upload } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useMatches } from 'react-router';
+import { AskPanel } from '../../features/ask/AskPanel';
 import { useHotkeys } from '../../lib/keyboard';
 import { Button } from '../ui/Button';
-import { EmptyState } from '../ui/EmptyState';
 import { Keycap } from '../ui/Keycap';
 import { Drawer } from '../ui/Overlay';
 import { CommandPalette, type PaletteInvoice } from './CommandPalette';
@@ -14,7 +14,7 @@ import { ShortcutsSheet } from './ShortcutsSheet';
 
 /**
  * Rail, utility pills, ⌘K, Ask drawer, and the outlet. The Ask drawer is the ledger-query surface
- * (G10); its content arrives with U-09, so it shows an honest empty state until then.
+ * (G10): `AskPanel` streams verified answers from `POST /v1/ask`.
  * There is no notifications bell (G9) and no Upload pill on Issues (the Drop route is in the rail).
  */
 type PageHandle = { title: string; subtitle?: string };
@@ -125,9 +125,7 @@ export function AppShell({
         title="Ask Concord"
         description="Read-only questions about the ledger"
       >
-        <EmptyState icon={Sparkles} title="Ask is coming">
-          Ledger questions with citations arrive in the Ask ticket (U-09).
-        </EmptyState>
+        <AskPanel onNavigate={() => setAsk(false)} />
       </Drawer>
     </div>
   );

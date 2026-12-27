@@ -124,37 +124,116 @@ export function useDecision(): {
   return { decide, isFixture: USE_FIXTURES };
 }
 
-/**
- * `GET /v1/invoices/:id`. isFixture while it reads the dev-split fixtures. `InvoiceDetail` is not a
- * contract schema yet, so outside fixtures this reports `unavailable` instead of guessing a shape.
- */
-export function useInvoiceDetail(invoiceId: string | null): Loadable<InvoiceDetail> {
-  const fx = useFixtureStore();
-  if (!USE_FIXTURES || !invoiceId)
-    return { status: 'unavailable', data: null, error: null, isFixture: false };
-  if (!fx) return { status: 'loading', data: null, error: null, isFixture: true };
-  const d = fx.fixtureDetail(invoiceId);
-  if (!d)
-    return { status: 'error', data: null, error: new Error('Invoice not found'), isFixture: true };
-  return { status: 'ready', data: d, error: null, isFixture: true };
-}
-
-export type ViewerSource = {
-  url: string;
-  fields: { key: string; boxes: { page: number; x: number; y: number; w: number; h: number }[] }[];
+export type InvoiceDetailResult = Loadable<InvoiceDetail> & {
+  /** Fetch again (after a decision or another reviewer's change). */
+  reload: () => void;
+  /** Use a detail the server just returned (a field fix returns the re-evaluated invoice). */
+  replace: (d: InvoiceDetail) => void;
 };
 
-/**
- * The document and the page/box of every cited field. isFixture while it reads the generator PDFs
- * and the citations the oracle path produced. Live, it will come from `pdfUrl` plus the `page` and
- * `bbox` on `InvoiceDetail`'s CitedValues; until T-24 it reports `unavailable`.
- */
-export function useViewerSource(invoiceId: string | null): Loadable<ViewerSource> {
+/** `GET /v1/invoices/:id`. isFixture while it reads the dev-split fixtures. */
+export function useInvoiceDetail(invoiceId: string | null): InvoiceDetailResult {
+  const { endpoints } = useSession();
   const fx = useFixtureStore();
-  if (!USE_FIXTURES || !invoiceId)
-    return { status: 'unavailable', data: null, error: null, isFixture: false };
-  if (!fx) return { status: 'loading', data: null, error: null, isFixture: true };
-  const v = fx.viewerSource(invoiceId);
-  if (!v) return { status: 'unavailable', data: null, error: null, isFixture: true };
-  return { status: 'ready', data: v, error: null, isFixture: true };
+  const [live, setLive] = useState<Loadable<InvoiceDetail>>({
+    status: 'loading',
+    data: null,
+    error: null,
+    isFixture: false,
+  });
+  const [tick, setTick] = useState(0);
+  const reload = useCallback(() => setTick((t) => t + 1), []);
+  const replace = useCallback(
+    (d: InvoiceDetail) => setLive({ status: 'ready', data: d, error: null, isFixture: false }),
+    [],
+  );
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `tick` is the reload trigger
+  useEffect(() => {
+    if (USE_FIXTURES) return;
+    if (!invoiceId) {
+      setLive({ status: 'unavailable', data: null, error: null, isFixture: false });
+      return;
+    }
+    let on = true;
+    setLive((l) =>
+      l.status === 'ready' && l.data.id === invoiceId
+        ? l
+        : { status: 'loading', data: null, error: null, isFixture: false },
+    );
+    endpoints
+      .getInvoice(invoiceId)
+      .then((d) => on && setLive({ status: 'ready', data: d, error: null, isFixture: false }))
+      .catch(
+        (e: Error) => on && setLive({ status: 'error', data: null, error: e, isFixture: false }),
+      );
+    return () => {
+      on = false;
+    };
+  }, [endpoints, invoiceId, tick]);
+
+  if (USE_FIXTURES) {
+    if (!invoiceId)
+      return { status: 'unavailable', data: null, error: null, isFixture: false, reload, replace };
+    if (!fx)
+      return { status: 'loading', data: null, error: null, isFixture: true, reload, replace };
+    const d = fx.fixtureDetail(invoiceId);
+    if (!d)
+      return {
+        status: 'error',
+        data: null,
+        error: new Error('Invoice not found'),
+        isFixture: true,
+        reload,
+        replace,
+      };
+    return { status: 'ready', data: d, error: null, isFixture: true, reload, replace };
+  }
+  return { ...live, reload, replace };
+}
+
+type ViewerBox = { page: number; x: number; y: number; w: number; h: number };
+export type ViewerSource = {
+  url: string;
+  /** Sent with the PDF request (the API wants the bearer token). */
+  headers?: Record<string, string>;
+  fields: { key: string; boxes: ViewerBox[] }[];
+};
+
+const box = (c: InvoiceDetail['header'][string] | undefined): ViewerBox[] =>
+  c?.page && c.bbox
+    ? [{ page: c.page, x: c.bbox[0], y: c.bbox[1], w: c.bbox[2], h: c.bbox[3] }]
+    : [];
+
+/**
+ * The document and the page/box of every cited field. Live: `pdfUrl` plus the `page` and `bbox`
+ * (`[x, y, w, h]`, PDF points, top-left origin) on each CitedValue of the invoice detail.
+ * isFixture while it reads the generator PDFs and the citations the oracle path produced.
+ */
+export function useViewerSource(
+  invoiceId: string | null,
+  detail: InvoiceDetail | null,
+): Loadable<ViewerSource> {
+  const { endpoints } = useSession();
+  const fx = useFixtureStore();
+  const live = useMemo<ViewerSource | null>(() => {
+    if (USE_FIXTURES || !detail) return null;
+    const fields = [
+      ...Object.entries(detail.header).map(([k, v]) => ({ key: `header.${k}`, boxes: box(v) })),
+      ...detail.lines.flatMap((l) =>
+        Object.entries(l.fields).map(([k, v]) => ({ key: `line.${l.lineNo}.${k}`, boxes: box(v) })),
+      ),
+    ].filter((f) => f.boxes.length > 0);
+    return { url: endpoints.pdfUrl(detail.docId), headers: endpoints.authHeaders(), fields };
+  }, [detail, endpoints]);
+
+  if (USE_FIXTURES) {
+    if (!invoiceId) return { status: 'unavailable', data: null, error: null, isFixture: false };
+    if (!fx) return { status: 'loading', data: null, error: null, isFixture: true };
+    const v = fx.viewerSource(invoiceId);
+    if (!v) return { status: 'unavailable', data: null, error: null, isFixture: true };
+    return { status: 'ready', data: v, error: null, isFixture: true };
+  }
+  if (!live) return { status: 'unavailable', data: null, error: null, isFixture: false };
+  return { status: 'ready', data: live, error: null, isFixture: false };
 }

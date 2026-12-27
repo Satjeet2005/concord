@@ -56,6 +56,7 @@ export function DecisionBar({
   waives = false,
   extra,
   onDecided,
+  onStale,
   disabled,
 }: {
   target: DecisionTarget;
@@ -64,6 +65,8 @@ export function DecisionBar({
   waives?: boolean;
   extra?: ReactNode;
   onDecided: (action: DecisionAction) => void;
+  /** The server said the invoice moved on (409) or something else failed: refetch what is shown. */
+  onStale?: () => void;
   disabled?: boolean;
 }) {
   const { role, reportError } = useSession();
@@ -94,7 +97,8 @@ export function DecisionBar({
       toast(`${target.label} ${DONE[action]}`, 'success');
       onDecided(action);
     } catch (e) {
-      toast(reportError(e), 'error');
+      reportError(e);
+      onStale?.();
     } finally {
       setBusy(false);
       setConfirm(null);
