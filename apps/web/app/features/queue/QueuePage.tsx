@@ -178,14 +178,19 @@ export function QueuePage() {
     });
   };
 
-  async function run(action: 'approve' | 'hold') {
+  async function run(action: 'approve' | 'hold', why?: string) {
     setBusy(true);
     const reviewMs = startedAt.current ? Date.now() - startedAt.current : 0;
     let done = 0;
     const failures: unknown[] = [];
     for (const i of selectedItems) {
       try {
-        await decide(i.id, { action, reviewMs, expectedStatus: i.status });
+        await decide(i.id, {
+          action,
+          ...(why ? { reason: why } : {}),
+          reviewMs,
+          expectedStatus: i.status,
+        });
         done++;
       } catch (e) {
         failures.push(e);
@@ -193,6 +198,8 @@ export function QueuePage() {
     }
     setBusy(false);
     setConfirm(false);
+    setHoldOpen(false);
+    setHoldReason('');
     setSelected(new Set());
     if (done > 0)
       toast(
@@ -208,13 +215,15 @@ export function QueuePage() {
     list.reload();
   }
 
+  const [holdOpen, setHoldOpen] = useState(false);
+  const [holdReason, setHoldReason] = useState('');
   const runRef = useRef(run);
   runRef.current = run;
   const hasSelection = selected.size > 0;
   const keys = useMemo(
     () => [
       { key: 'a', handler: () => hasSelection && setConfirm(true) },
-      { key: 'h', handler: () => hasSelection && void runRef.current('hold') },
+      { key: 'h', handler: () => hasSelection && setHoldOpen(true) },
     ],
     [hasSelection],
   );
@@ -509,7 +518,7 @@ export function QueuePage() {
             <Button
               size="lg"
               disabled={busy}
-              onClick={() => void run('hold')}
+              onClick={() => setHoldOpen(true)}
               aria-keyshortcuts="H"
               icon={<Pause aria-hidden="true" className="size-4" />}
               keyHint={<Keycap tone="wash">H</Keycap>}
@@ -529,6 +538,36 @@ export function QueuePage() {
           </div>
         </section>
       )}
+
+      <Modal
+        open={holdOpen}
+        onClose={() => setHoldOpen(false)}
+        title={`Hold ${selected.size} invoice${selected.size === 1 ? '' : 's'}?`}
+        description="Held invoices wait until someone releases them. Say why."
+      >
+        <div className="space-y-4 p-6">
+          <label className="block text-[13px] text-ink-secondary">
+            Reason
+            <textarea
+              value={holdReason}
+              onChange={(e) => setHoldReason(e.target.value)}
+              rows={3}
+              maxLength={500}
+              className="mt-1 w-full rounded-[12px] border border-row-border bg-surface p-3 text-[14px] text-ink"
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <Button onClick={() => setHoldOpen(false)}>Cancel</Button>
+            <Button
+              variant="cta"
+              disabled={busy || holdReason.trim() === ''}
+              onClick={() => void run('hold', holdReason.trim())}
+            >
+              Hold
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal
         open={confirm}

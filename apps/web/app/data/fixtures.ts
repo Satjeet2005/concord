@@ -3,7 +3,8 @@
  * never reaches a production bundle. The marker string below is what the production-build test
  * searches for.
  */
-import { ROLE_ORDER } from '@concord/contracts';
+import { decide } from '@concord/core';
+import policy from '../../../api/config/policy/ap_policy.json';
 import raw from '../../test/fixtures/dev.json';
 import viewer from '../../test/fixtures/viewer.json';
 import { ApiError } from '../lib/http';
@@ -45,9 +46,14 @@ export function resetFixtures() {
   emit();
 }
 
-const rank = (r: Role) => ROLE_ORDER.indexOf(r);
+const TIERS = (policy as { approvalMatrix: { tiers: { role: Role; maxPaise: number | null }[] } })
+  .approvalMatrix.tiers;
 
-/** Mirrors the PRD's decision rules so the UI's 403 and 409 paths are exercised in dev. */
+/**
+ * `POST /v1/invoices/:id/decision` against the store. The rules are the API's own: this calls
+ * `decide()` from @concord/core with the real approval tiers, so the 400, 403 and 409 paths here are
+ * the ones the server takes. A waived block exception is marked `waived`, as the route does.
+ */
 export function decideFixture(
   id: string,
   body: DecisionBody,
@@ -56,60 +62,50 @@ export function decideFixture(
   const row = rows.find((r) => r.item.id === id);
   if (!row) throw new ApiError(404, 'NOT_FOUND', 'No such invoice.');
   const it = row.item;
-  if (it.status !== body.expectedStatus)
-    throw new ApiError(409, 'INVALID_STATE', `Invoice is ${it.status}.`);
-  if (it.requiredRole && rank(actor) < rank(it.requiredRole))
-    throw new ApiError(403, 'FORBIDDEN_ROLE', `Needs ${it.requiredRole}.`);
-  const openBlock = row.detail.exceptions.some(
-    (e) => e.status === 'open' && e.severity === 'block',
-  );
-  const from = it.status;
-  let next: InvoiceStatus;
-  switch (body.action) {
-    case 'approve':
-      if (
-        !(
-          from === 'ready' ||
-          (from === 'exception' && (!openBlock || rank(actor) >= rank('manager')))
-        )
-      )
-        throw new ApiError(409, 'INVALID_STATE', 'Cannot approve from here.');
-      next = 'approved';
-      break;
-    case 'reject':
-      if (!['ready', 'exception', 'on_hold'].includes(from))
-        throw new ApiError(409, 'INVALID_STATE', 'Cannot reject from here.');
-      next = 'rejected';
-      break;
-    case 'hold':
-      if (!['ready', 'exception'].includes(from))
-        throw new ApiError(409, 'INVALID_STATE', 'Cannot hold from here.');
-      next = 'on_hold';
-      break;
-    default:
-      if (!['ready', 'exception'].includes(from))
-        throw new ApiError(409, 'INVALID_STATE', 'Cannot request a credit note from here.');
-      next = 'on_hold';
+  const r = decide({
+    action: body.action,
+    reason: body.reason ?? null,
+    expectedStatus: body.expectedStatus,
+    invoice: { status: it.status, requiredRole: it.requiredRole, totalPaise: it.totalPaise ?? 0 },
+    exceptions: row.detail.exceptions.map((e) => ({
+      id: e.id,
+      code: e.code,
+      severity: e.severity,
+      status: e.status,
+    })),
+    actor: {
+      role: actor,
+      approvalLimitPaise: TIERS.find((t) => t.role === actor)?.maxPaise ?? null,
+    },
+  });
+  if (!r.ok) {
+    const status = { INVALID_STATE: 409, FORBIDDEN_ROLE: 403, VALIDATION_FAILED: 400 }[r.code];
+    throw new ApiError(status, r.code, r.message);
   }
-  rows = rows.map((r) =>
-    r.item.id === id
+  const next: InvoiceStatus = r.nextStatus;
+  rows = rows.map((x) =>
+    x.item.id === id
       ? {
-          item: { ...r.item, status: next, updatedAt: r.item.updatedAt + 1 },
+          item: { ...x.item, status: next, updatedAt: x.item.updatedAt + 1 },
           detail: {
-            ...r.detail,
+            ...x.detail,
             status: next,
+            holdReason: next === 'on_hold' ? (r.holdReason ?? null) : null,
+            exceptions: x.detail.exceptions.map((e) =>
+              r.waive.includes(e.id) ? { ...e, status: 'waived' as const } : e,
+            ),
             decisions: [
-              ...r.detail.decisions,
+              ...x.detail.decisions,
               {
                 actorName: `Demo ${actor}`,
                 action: body.action,
-                reason: body.reason ?? null,
+                reason: body.reason?.trim() || null,
                 createdAt: Date.now(),
               },
             ],
           },
         }
-      : r,
+      : x,
   );
   emit();
   return { status: next };

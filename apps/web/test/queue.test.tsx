@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ToastProvider } from '../app/components/ui/Toast';
-import { decideFixture, fixtureItems, resetFixtures } from '../app/data/fixtures';
+import { decideFixture, fixtureDetail, fixtureItems, resetFixtures } from '../app/data/fixtures';
 import { QueuePage } from '../app/features/queue/QueuePage';
 import { queueCsv } from '../app/lib/csv';
 import { SessionProvider } from '../app/lib/session';
@@ -148,6 +148,14 @@ describe('Queue (fixtures)', () => {
       }),
     );
     fireEvent.keyDown(document.body, { key: 'h' });
+    const hold = await screen.findByRole('dialog', { name: /^Hold 1 invoice\?/ });
+    expect((within(hold).getByRole('button', { name: 'Hold' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    fireEvent.change(within(hold).getByLabelText('Reason'), {
+      target: { value: 'Waiting for the PO owner' },
+    });
+    fireEvent.click(within(hold).getByRole('button', { name: 'Hold' }));
     await waitFor(() =>
       expect(fixtureItems().find((i) => i.id === first?.id)?.status).toBe('on_hold'),
     );
@@ -218,6 +226,63 @@ describe('fixture decisions follow the PRD rules', () => {
     const blocked = item((i) => i.status === 'exception' && i.requiredRole === 'clerk');
     // requiredRole is already at least manager for block exceptions (core routing), so this is the 403 path
     expect(blocked).toBeTruthy();
+  });
+});
+
+describe('fixture decisions are the API own rules (core decide)', () => {
+  const find = (p: (i: ReturnType<typeof fixtureItems>[number]) => boolean) => {
+    const i = fixtureItems().find(p);
+    if (!i) throw new Error('fixture missing');
+    return i;
+  };
+  it('a hold or reject without a reason is a 400', () => {
+    const i = find((x) => x.status === 'exception');
+    for (const action of ['hold', 'reject'] as const)
+      expect(() =>
+        decideFixture(i.id, { action, reviewMs: 1, expectedStatus: 'exception' }, 'cfo'),
+      ).toThrowError(expect.objectContaining({ status: 400, code: 'VALIDATION_FAILED' }));
+  });
+  it('a credit-note request puts the invoice on hold with that reason', () => {
+    const i = find(
+      (x) =>
+        x.status === 'exception' &&
+        x.exceptionCodes.some((c) =>
+          ['PRICE_VARIANCE', 'QTY_OVER_RECEIVED', 'QTY_OVER_ORDERED'].includes(c),
+        ),
+    );
+    decideFixture(
+      i.id,
+      {
+        action: 'request_credit_note',
+        reason: 'Price is above the PO',
+        reviewMs: 1,
+        expectedStatus: 'exception',
+      },
+      'cfo',
+    );
+    expect(fixtureItems().find((x) => x.id === i.id)?.status).toBe('on_hold');
+    expect(fixtureDetail(i.id)?.holdReason).toBe('CREDIT_NOTE_REQUESTED');
+  });
+  it('approving past a block needs a manager and a reason, and marks the exception waived', () => {
+    const i = find(
+      (x) =>
+        x.status === 'exception' &&
+        fixtureDetail(x.id)?.exceptions.some((e) => e.severity === 'block') === true &&
+        x.requiredRole !== 'cfo',
+    );
+    const body = { action: 'approve', reviewMs: 1, expectedStatus: 'exception' } as const;
+    expect(() => decideFixture(i.id, { ...body, reason: 'ok' }, 'clerk')).toThrowError(
+      expect.objectContaining({ status: 403 }),
+    );
+    expect(() => decideFixture(i.id, body, 'manager')).toThrowError(
+      expect.objectContaining({ status: 400 }),
+    );
+    decideFixture(i.id, { ...body, reason: 'Vendor confirmed by phone' }, 'manager');
+    expect(
+      fixtureDetail(i.id)
+        ?.exceptions.filter((e) => e.severity === 'block')
+        .every((e) => e.status === 'waived'),
+    ).toBe(true);
   });
 });
 

@@ -106,6 +106,11 @@ describe('Review (fixtures)', () => {
     renderReview(it.id, 'manager');
     await screen.findByRole('heading', { name: 'Checks' });
     fireEvent.click(screen.getByRole('button', { name: 'Hold' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Hold this invoice?' });
+    fireEvent.change(within(dlg).getByLabelText('Reason'), {
+      target: { value: 'Checking the PO' },
+    });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Hold' }));
     await waitFor(() => expect(fixtureItems().find((i) => i.id === it.id)?.status).toBe('on_hold'));
     expect(fixtureDetail(it.id)?.decisions.at(-1)?.action).toBe('hold');
     await screen.findByRole('heading', { name: 'queue page' });

@@ -231,6 +231,10 @@ export function IssuesPage() {
           label: current.vendorName ?? 'Invoice',
         }}
         wantsCredit={wantsCredit ?? false}
+        waives={
+          detail.data?.exceptions.some((e) => e.status === 'open' && e.severity === 'block') ??
+          false
+        }
         onDecided={() => {
           next(current);
           list.reload();

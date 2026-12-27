@@ -89,7 +89,7 @@ function FieldRow({ name, value, hover }: { name: string; value: CitedValue; hov
 type Line = InvoiceDetail['lines'][number];
 
 function LinesTable({ lines, hover }: { lines: Line[]; hover: Hover }) {
-  const num = (l: Line, k: keyof Line['fields']) => l.fields[k].norm;
+  const num = (l: Line, k: string) => l.fields[k]?.norm ?? null;
   return (
     <DataTable
       caption="Invoice lines and the PO line each one matched"
@@ -379,9 +379,10 @@ export function ReviewPage() {
               What was read from the document. The bar marks the 95% confidence gate.
             </p>
             <ul className="list-none divide-y divide-row-border p-0">
-              {HEADER_FIELDS.map((name) => (
-                <FieldRow key={name} name={name} value={d.header[name]} hover={hover} />
-              ))}
+              {HEADER_FIELDS.map((name) => {
+                const v = d.header[name];
+                return v ? <FieldRow key={name} name={name} value={v} hover={hover} /> : null;
+              })}
             </ul>
           </Card>
 
@@ -426,6 +427,7 @@ export function ReviewPage() {
             label: d.vendor?.name ?? 'Invoice',
           }}
           wantsCredit={wantsCredit}
+          waives={d.exceptions.some((e) => e.status === 'open' && e.severity === 'block')}
           onDecided={after}
           extra={<Button onClick={() => navigate('/queue')}>Back to queue</Button>}
         />

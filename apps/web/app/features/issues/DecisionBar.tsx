@@ -18,6 +18,25 @@ const DONE = {
   request_credit_note: 'sent back for a credit note',
 } as const;
 
+const ACTION_OF = {
+  approve: 'approve',
+  reject: 'reject',
+  hold: 'hold',
+  credit: 'request_credit_note',
+} as const;
+const REASON_TITLE = {
+  approve: 'Approve and waive the block?',
+  reject: 'Reject this invoice?',
+  hold: 'Hold this invoice?',
+  credit: 'Ask for a credit note?',
+} as const;
+const REASON_BUTTON = {
+  approve: 'Approve',
+  reject: 'Reject',
+  hold: 'Hold',
+  credit: 'Ask for credit note',
+} as const;
+
 export type DecisionTarget = {
   id: string;
   status: InvoiceStatus;
@@ -34,12 +53,15 @@ export type DecisionTarget = {
 export function DecisionBar({
   target,
   wantsCredit,
+  waives = false,
   extra,
   onDecided,
   disabled,
 }: {
   target: DecisionTarget;
   wantsCredit: boolean;
+  /** Approving would pass an open blocking exception: that is a waiver and needs a reason. */
+  waives?: boolean;
   extra?: ReactNode;
   onDecided: (action: DecisionAction) => void;
   disabled?: boolean;
@@ -47,7 +69,7 @@ export function DecisionBar({
   const { role, reportError } = useSession();
   const { toast } = useToast();
   const { decide } = useDecision();
-  const [confirm, setConfirm] = useState<'approve' | 'reject' | null>(null);
+  const [confirm, setConfirm] = useState<'approve' | 'reject' | 'hold' | 'credit' | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const openedAt = useRef(Date.now());
@@ -100,15 +122,15 @@ export function DecisionBar({
         </p>
         <div className="flex items-center gap-2">
           {extra}
-          <Button onClick={() => void act('hold')} disabled={busy || disabled}>
+          <Button onClick={() => setConfirm('hold')} disabled={busy || disabled || !allowed}>
             Hold
           </Button>
           {wantsCredit && (
-            <Button onClick={() => void act('request_credit_note')} disabled={busy || disabled}>
+            <Button onClick={() => setConfirm('credit')} disabled={busy || disabled || !allowed}>
               Ask for credit note
             </Button>
           )}
-          <Button onClick={() => setConfirm('reject')} disabled={busy || disabled}>
+          <Button onClick={() => setConfirm('reject')} disabled={busy || disabled || !allowed}>
             Reject <Keycap>R</Keycap>
           </Button>
           <Button
@@ -127,10 +149,14 @@ export function DecisionBar({
       </section>
 
       <Modal
-        open={confirm === 'reject'}
+        open={confirm !== null && (confirm !== 'approve' || waives)}
         onClose={() => setConfirm(null)}
-        title="Reject this invoice?"
-        description="The vendor's invoice is marked rejected. Say why so the next person knows."
+        title={REASON_TITLE[confirm ?? 'reject']}
+        description={
+          confirm === 'approve'
+            ? 'An open blocking exception is waived by this approval. Say why.'
+            : 'Say why, so the next person knows.'
+        }
       >
         <div className="space-y-4 p-6">
           <label className="block text-[13px] text-ink-secondary">
@@ -139,6 +165,7 @@ export function DecisionBar({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               rows={3}
+              maxLength={500}
               className="mt-1 w-full rounded-[12px] border border-row-border bg-surface p-3 text-[14px] text-ink"
             />
           </label>
@@ -147,16 +174,16 @@ export function DecisionBar({
             <Button
               variant="cta"
               disabled={busy || reason.trim() === ''}
-              onClick={() => void act('reject', reason.trim())}
+              onClick={() => confirm && void act(ACTION_OF[confirm], reason.trim())}
             >
-              Reject
+              {REASON_BUTTON[confirm ?? 'reject']}
             </Button>
           </div>
         </div>
       </Modal>
 
       <Modal
-        open={confirm === 'approve'}
+        open={confirm === 'approve' && !waives}
         onClose={() => setConfirm(null)}
         title="Approve as billed?"
         description={`${formatInr(target.amountAtRiskPaise)} is at risk across the open exceptions. Approving pays the invoice as printed.`}
