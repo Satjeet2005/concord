@@ -115,7 +115,7 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 - `pnpm install`: install workspace dependencies
 - `pnpm check`: Biome, `tsc -b`, Vitest
 - `pnpm test`: Vitest only
-- `pnpm tsx scripts/push-config.ts --target local|staging [--only limits,models,policy,prices] [--dry-run]`: validate the config files with their zod schemas and write them to KV (decision 0040; the Worker reads `config:limits` and `config:models` today)
+- `pnpm tsx scripts/push-config.ts --target local|staging [--only limits,models] [--dry-run]`: validate limits and models with their zod schemas and write them to KV (decision 0040)
 - `pnpm format`: Biome with `--write`
 - `uv sync`: install Python workspace dependencies
 - `uv run pytest`: Python tests (datagen and evals)

@@ -500,7 +500,7 @@ For each invoice, score every (invoice line, PO line) pair on its PO, solve the 
 
 Routing is a deterministic function of exceptions, amounts and the approval matrix; retrieval only supplies the citations that explain a decision. The rules engine never waits on a vector search to decide anything.
 
-**Two forms of the same policy.** The generator writes `ap_policy.md` for people and retrieval, and `ap_policy.json` for code. Every JSON rule carries the clause id it comes from, so a rule-based exception cites its clause exactly without a search. `scripts/push-config.ts` validates the JSON with zod and stores it in KV (decision 0040).
+**Two forms of the same policy.** The generator writes `ap_policy.md` for people and retrieval, and `ap_policy.json` for code. Every JSON rule carries the clause id it comes from, so a rule-based exception cites its clause exactly without a search. The policy JSON is bundled with the Worker and validated with zod at load; a change goes through a PR and a deploy (decision 0040).
 
 ```json
 {
@@ -793,7 +793,7 @@ The security model assumes every invoice is hostile: no text inside a document c
 | Cost per invoice | Sum of `llm_calls` cost ÷ invoices processed |
 | Latency p50 / p95 | Final-status time − batch start time, per invoice |
 
-**Configuration (KV, zod-validated, versioned)**
+**Configuration (zod-validated).** Only `config:explain_limit`, `config:limits` and `config:models` are read from KV, and `scripts/push-config.ts` writes limits and models after validating them. Policy and prices are bundled files (`apps/api/config/`): a change goes through a PR and a deploy, so it is tested, pinned and auditable (decision 0040). The `config:policy`, `config:prices`, `config:prompts` and `prompt:*` rows below describe those bundled sources, not KV keys.
 
 | Key | Contents |
 | --- | --- |
