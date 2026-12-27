@@ -73,7 +73,7 @@ export function allowedActions(code: string, severity: Severity): SuggestedActio
 // ---- numbers ----------------------------------------------------------------------------------
 
 /** Canonical form: no commas, no trailing zeros ("1,000.50" and "1000.5" agree). */
-const canon = (s: string): string | null => {
+export const canon = (s: string): string | null => {
   const n = Number(s.replace(/[,₹%\s]/g, '').replace(/^rs\.?/i, ''));
   if (!Number.isFinite(n)) return null;
   return String(Math.round(n * 1e6) / 1e6);
@@ -81,7 +81,7 @@ const canon = (s: string): string | null => {
 
 /** Numbers in prose: not part of an identifier, a date, a clause id or a GSTIN. */
 const NUMBER = /(?<![\w.\-/#:])(?:₹|Rs\.?\s?)?\d[\d,]*(?:\.\d+)?%?(?![\w\-/#])(?!\.\d)/g;
-const numbersIn = (text: string): string[] =>
+export const numbersIn = (text: string): string[] =>
   [...text.matchAll(NUMBER)].flatMap((m) => {
     const c = canon(m[0].replace(/^Rs\.?\s?/i, ''));
     return c === null ? [] : [c];

@@ -650,6 +650,25 @@ describe('GET /v1/batches/:id/invoices', () => {
     }
   });
 
+  it('tells an auto-approval from a person approving', async () => {
+    await run("UPDATE invoices SET status = 'approved' WHERE id IN ('inv_1','inv_2')");
+    await run(
+      "INSERT INTO decisions (id, invoice_id, actor_id, action, created_at) VALUES ('d_a','inv_1','system:policy','approve',?1), ('d_b','inv_2','usr_clerk','approve',?1)",
+      NOW,
+    );
+    const body = await json(await call('GET', '/v1/batches/b1/invoices?status=approved', 'clerk'));
+    const flags = Object.fromEntries(
+      body.items.map((x: { id: string; autoApproved: boolean }) => [x.id, x.autoApproved]),
+    );
+    expect(flags).toEqual({ inv_1: true, inv_2: false });
+    const other = await json(
+      await call('GET', '/v1/batches/b1/invoices?status=exception', 'clerk'),
+    );
+    expect(other.items.every((x: { autoApproved: boolean }) => x.autoApproved === false)).toBe(
+      true,
+    );
+  });
+
   it('400 for a bad cursor, sort or limit, 404 for an unknown batch, 401 without a token', async () => {
     expect((await call('GET', '/v1/batches/b1/invoices?cursor=%%%', 'clerk')).status).toBe(400);
     expect((await call('GET', '/v1/batches/b1/invoices?sort=colour', 'clerk')).status).toBe(400);

@@ -29,6 +29,8 @@ export const InvoiceListItem = z.object({
   amountAtRiskPaise: z.number().int().nonnegative(),
   exceptionCodes: z.array(z.string()),
   requiredRole: Role.nullable(),
+  /** Approved by the policy's auto-approve rule (decision actor `system:policy`), not by a person. */
+  autoApproved: z.boolean(),
   updatedAt: z.number().int(),
 });
 export type InvoiceListItem = z.infer<typeof InvoiceListItem>;

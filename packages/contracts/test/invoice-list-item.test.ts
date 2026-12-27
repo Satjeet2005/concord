@@ -13,6 +13,7 @@ const row = {
   amountAtRiskPaise: 0,
   exceptionCodes: [],
   requiredRole: null,
+  autoApproved: false,
   updatedAt: 1,
 };
 
@@ -26,6 +27,13 @@ describe('InvoiceListItem', () => {
   });
   it('rejects a missing field rather than defaulting it', () => {
     const { filename: _omit, ...rest } = row;
+    expect(InvoiceListItem.safeParse(rest).success).toBe(false);
+  });
+});
+
+describe('InvoiceListItem.autoApproved', () => {
+  it('is required: a client must be able to tell an auto-approval from a person', () => {
+    const { autoApproved: _omit, ...rest } = row;
     expect(InvoiceListItem.safeParse(rest).success).toBe(false);
   });
 });
