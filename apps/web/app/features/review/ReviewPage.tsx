@@ -302,9 +302,6 @@ export function ReviewPage() {
 
   const d = detail.data;
   const decidable = ['ready', 'exception', 'on_hold'].includes(d.status);
-  const wantsCredit = d.exceptions.some(
-    (e) => e.status === 'open' && e.suggestedAction === 'request_credit_note',
-  );
   const after = (_a: DecisionAction) => {
     navigate('/queue');
   };
@@ -472,10 +469,10 @@ export function ReviewPage() {
             status: d.status,
             requiredRole: d.requiredRole,
             amountAtRiskPaise: d.amountAtRiskPaise,
+            totalPaise: d.totalPaise,
+            exceptions: d.exceptions,
             label: d.vendor?.name ?? 'Invoice',
           }}
-          wantsCredit={wantsCredit}
-          waives={d.exceptions.some((e) => e.status === 'open' && e.severity === 'block')}
           onDecided={after}
           onStale={detail.reload}
           extra={<Button onClick={() => navigate('/queue')}>Back to queue</Button>}

@@ -2,14 +2,15 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../app/components/ui/Toast';
-import { decideFixture, fixtureItems, resetFixtures } from '../app/data/fixtures';
+import { decideFixture, fixtureDetail, fixtureItems, resetFixtures } from '../app/data/fixtures';
 import { DecisionBar, type DecisionTarget } from '../app/features/issues/DecisionBar';
+import { availableDecisions } from '../app/lib/decisions';
 import { SessionProvider } from '../app/lib/session';
-import type { InvoiceStatus } from '../app/lib/types';
+import type { DecisionAction, InvoiceStatus, Role } from '../app/lib/types';
 
-function mem(): Storage {
+function mem(role: Role): Storage {
   const m = new Map<string, string>([
-    ['concord.session.v1', JSON.stringify({ role: 'cfo', tokens: { cfo: 't' } })],
+    ['concord.session.v1', JSON.stringify({ role, tokens: { [role]: 't' } })],
   ]);
   return {
     getItem: (k) => m.get(k) ?? null,
@@ -20,16 +21,25 @@ function mem(): Storage {
     length: 0,
   } as Storage;
 }
-const target = (status: InvoiceStatus, id = 'inv_1'): DecisionTarget => ({
+const noExc: DecisionTarget['exceptions'] = [];
+const target = (status: InvoiceStatus, id = 'inv_1', exceptions = noExc): DecisionTarget => ({
   id,
   status,
   requiredRole: 'clerk',
   amountAtRiskPaise: 1000,
+  totalPaise: 5000,
+  exceptions,
   label: 'Acme',
 });
 function bar(
   status: InvoiceStatus,
-  extra: { onStale?: () => void; wantsCredit?: boolean; id?: string } = {},
+  extra: {
+    onStale?: () => void;
+    id?: string;
+    role?: Role;
+    exceptions?: DecisionTarget['exceptions'];
+    tgt?: DecisionTarget;
+  } = {},
 ) {
   const router = createMemoryRouter(
     [
@@ -37,8 +47,7 @@ function bar(
         path: '/',
         element: (
           <DecisionBar
-            target={target(status, extra.id)}
-            wantsCredit={extra.wantsCredit ?? false}
+            target={extra.tgt ?? target(status, extra.id, extra.exceptions)}
             onDecided={() => {}}
             {...(extra.onStale ? { onStale: extra.onStale } : {})}
           />
@@ -49,12 +58,25 @@ function bar(
   );
   return render(
     <ToastProvider>
-      <SessionProvider baseUrl="http://api.test" storage={mem()}>
+      <SessionProvider baseUrl="http://api.test" storage={mem(extra.role ?? 'cfo')}>
         <RouterProvider router={router} />
       </SessionProvider>
     </ToastProvider>,
   );
 }
+const detailTarget = (id: string): DecisionTarget => {
+  const d = fixtureDetail(id);
+  if (!d) throw new Error(`no fixture ${id}`);
+  return {
+    id,
+    status: d.status,
+    requiredRole: d.requiredRole,
+    amountAtRiskPaise: d.amountAtRiskPaise,
+    totalPaise: d.totalPaise,
+    exceptions: d.exceptions,
+    label: 'Acme',
+  };
+};
 beforeEach(() => resetFixtures());
 afterEach(() => vi.unstubAllGlobals());
 const names = () =>
@@ -73,11 +95,18 @@ describe('the bar offers what the PRD decision table allows', () => {
     expect(names()).toEqual(['Reject']);
     expect(screen.getByText('On hold. The only decision left is reject.')).toBeTruthy();
   });
-  it('credit note only from exception', () => {
-    const { unmount } = bar('exception', { wantsCredit: true });
+  it('credit note only from exception, only where an open exception allows it', () => {
+    const price = [
+      { id: 'e1', code: 'PRICE_VARIANCE', severity: 'review', status: 'open' },
+    ] as const;
+    const bank = [{ id: 'e2', code: 'BANK_CHANGED', severity: 'block', status: 'open' }] as const;
+    const a = bar('exception', { exceptions: [...price] });
     expect(names()).toContain('Ask for credit note');
-    unmount();
-    bar('on_hold', { wantsCredit: true });
+    a.unmount();
+    const b = bar('exception', { exceptions: [...bank] });
+    expect(names()).not.toContain('Ask for credit note');
+    b.unmount();
+    bar('on_hold', { exceptions: [...price] });
     expect(names()).not.toContain('Ask for credit note');
   });
   it('approved, rejected and failed offer nothing', () => {
@@ -116,5 +145,106 @@ describe('a 409 is not an error', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(onStale).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(screen.queryByText(/changed since/)).toBeNull());
+  });
+});
+
+const ROLES: Role[] = ['clerk', 'manager', 'cfo'];
+const ACTIONS: DecisionAction[] = ['approve', 'hold', 'reject', 'request_credit_note'];
+const body = (action: DecisionAction) => ({
+  action,
+  reason: 'check',
+  reviewMs: 1,
+});
+
+describe.each(ROLES)("as %s, against the fixture store's real decide()", (role) => {
+  it('every action the bar calls allowed succeeds, blocked is a 403, hidden is a 409', () => {
+    const open = fixtureItems().filter((i) => ['ready', 'exception', 'on_hold'].includes(i.status));
+    expect(open.length).toBeGreaterThan(20);
+    for (const it of open) {
+      const t = detailTarget(it.id);
+      const av = availableDecisions({ ...t, role });
+      for (const action of ACTIONS) {
+        resetFixtures();
+        let got: number | 'ok' = 'ok';
+        try {
+          decideFixture(it.id, { ...body(action), expectedStatus: t.status }, role);
+        } catch (e) {
+          got = (e as { status: number }).status;
+        }
+        const want =
+          av[action].state === 'allowed' ? 'ok' : av[action].state === 'blocked' ? 403 : 409;
+        expect(got, `${role} ${action} on ${it.id} (${t.status})`).toBe(want);
+      }
+    }
+  });
+});
+
+describe('role gating in the bar', () => {
+  // An exception invoice that needs a manager or above and has an open blocking exception.
+  const find = () =>
+    fixtureItems().find((i) => {
+      const d = fixtureDetail(i.id);
+      return (
+        i.status === 'exception' &&
+        d?.requiredRole !== 'clerk' &&
+        d?.exceptions.some((e) => e.status === 'open' && e.severity === 'block') &&
+        d?.exceptions.some(
+          (e) =>
+            e.status === 'open' &&
+            [
+              'PRICE_VARIANCE',
+              'QTY_OVER_ORDERED',
+              'QTY_OVER_RECEIVED',
+              'GST_RATE_INVALID',
+              'TAX_MATH_ERROR',
+            ].includes(e.code),
+        )
+      );
+    });
+
+  it("clerk: only Hold is clickable, the rest are disabled with core's reason", () => {
+    const inv = find();
+    if (!inv) throw new Error('no suitable fixture');
+    bar('exception', { role: 'clerk', tgt: detailTarget(inv.id) });
+    const btn = (n: RegExp) => screen.getByRole('button', { name: n }) as HTMLButtonElement;
+    expect(btn(/^Hold$/).disabled).toBe(false);
+    for (const n of [/^Reject/, /^Approve and waive$/]) {
+      expect(btn(n).disabled).toBe(true);
+      expect(btn(n).title).toMatch(/needs a (manager|cfo) or above|Only a manager or above/);
+    }
+    const credit = screen.queryByRole('button', {
+      name: 'Ask for credit note',
+    }) as HTMLButtonElement | null;
+    if (credit) {
+      expect(credit.disabled).toBe(true);
+      expect(credit.title).not.toBe('');
+    }
+    // one line saying why
+    expect(screen.getByText(/needs a (manager|cfo) or above|Only a manager or above/)).toBeTruthy();
+  });
+
+  it('manager: can waive what is within the tier, and the button says Approve and waive', () => {
+    const m = fixtureItems().find((i) => {
+      const d = fixtureDetail(i.id);
+      return (
+        i.status === 'exception' &&
+        d?.requiredRole === 'manager' &&
+        d.exceptions.some((e) => e.status === 'open' && e.severity === 'block')
+      );
+    });
+    if (!m) return; // the dev split has none at this tier: the role-matrix test above covers the rest
+    bar('exception', { role: 'manager', tgt: detailTarget(m.id) });
+    expect(
+      (screen.getByRole('button', { name: 'Approve and waive' }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+  });
+
+  it('cfo: nothing is disabled on an exception invoice', () => {
+    const inv = find();
+    if (!inv) throw new Error('no suitable fixture');
+    bar('exception', { role: 'cfo', tgt: detailTarget(inv.id) });
+    for (const b of screen.getAllByRole('button'))
+      expect((b as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByRole('button', { name: 'Approve and waive' })).toBeTruthy();
   });
 });

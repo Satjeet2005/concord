@@ -1,4 +1,3 @@
-import { ROLE_ORDER } from '@concord/contracts';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Keycap } from '../../components/ui/Keycap';
@@ -6,13 +5,13 @@ import { Modal } from '../../components/ui/Overlay';
 import { useToast } from '../../components/ui/Toast';
 import { useDecision } from '../../data/hooks';
 import { STATUS_LABEL } from '../../lib/codes';
+import { availableDecisions } from '../../lib/decisions';
 import { ApiError } from '../../lib/http';
 import { useHotkeys } from '../../lib/keyboard';
 import { formatInr } from '../../lib/money';
 import { useSession } from '../../lib/session';
 import type { DecisionAction, InvoiceStatus, Role } from '../../lib/types';
 
-const ROLE_WORDS = { clerk: 'a clerk', manager: 'a manager', cfo: 'the CFO' } as const;
 const DONE = {
   approve: 'approved',
   hold: 'put on hold',
@@ -44,6 +43,14 @@ export type DecisionTarget = {
   status: InvoiceStatus;
   requiredRole: Role | null;
   amountAtRiskPaise: number;
+  totalPaise: number | null;
+  /** The invoice's exceptions: core decides waive and credit-note availability from them. */
+  exceptions: {
+    id: string;
+    code: string;
+    severity: 'block' | 'review';
+    status: 'open' | 'resolved' | 'waived';
+  }[];
   label: string;
 };
 
@@ -54,17 +61,12 @@ export type DecisionTarget = {
  */
 export function DecisionBar({
   target,
-  wantsCredit,
-  waives = false,
   extra,
   onDecided,
   onStale,
   disabled,
 }: {
   target: DecisionTarget;
-  wantsCredit: boolean;
-  /** Approving would pass an open blocking exception: that is a waiver and needs a reason. */
-  waives?: boolean;
   extra?: ReactNode;
   onDecided: (action: DecisionAction) => void;
   /** The server said the invoice moved on (409) or something else failed: refetch what is shown. */
@@ -85,18 +87,25 @@ export function DecisionBar({
     setStale(false);
   }, [target.id]);
 
-  // The PRD's decision rules, so the bar offers only what the API accepts from this status.
-  const offers = {
-    approve: target.status === 'ready' || target.status === 'exception',
-    hold: target.status === 'ready' || target.status === 'exception',
-    reject: ['ready', 'exception', 'on_hold'].includes(target.status),
-    credit: target.status === 'exception' && wantsCredit,
-  };
-  const nothingToDo = !offers.approve && !offers.hold && !offers.reject;
-
-  const allowed =
-    target.requiredRole !== null &&
-    ROLE_ORDER.indexOf(role) >= ROLE_ORDER.indexOf(target.requiredRole);
+  // What core's decide() allows this role to do from this status (see lib/decisions.ts).
+  const avail = availableDecisions({
+    status: target.status,
+    requiredRole: target.requiredRole,
+    totalPaise: target.totalPaise,
+    exceptions: target.exceptions,
+    role,
+  });
+  // Approving past an open blocking exception is a waiver (core says so when it allows it; for a role
+  // it blocks, the label should still say what the button would do).
+  const waives =
+    avail.approve.state === 'allowed'
+      ? avail.approve.waive
+      : avail.approve.state === 'blocked' &&
+        target.exceptions.some((e) => e.status === 'open' && e.severity === 'block');
+  const nothingToDo = ['approve', 'hold', 'reject'].every(
+    (a) => avail[a as 'approve'].state === 'hidden',
+  );
+  const blockedReason = Object.values(avail).find((a) => a.state === 'blocked')?.reason ?? null;
 
   async function act(action: DecisionAction, why?: string) {
     setBusy(true);
@@ -121,7 +130,23 @@ export function DecisionBar({
     }
   }
 
-  const canKey = !busy && !disabled && offers.reject;
+  /** One action button from core's verdict: absent, disabled with core's reason, or live. */
+  const btn = (action: DecisionAction, label: ReactNode, onClick: () => void, variant?: 'cta') => {
+    const a = avail[action];
+    if (a.state === 'hidden') return null;
+    return (
+      <Button
+        {...(variant ? { variant } : {})}
+        onClick={onClick}
+        disabled={busy || disabled || stale || a.state === 'blocked'}
+        {...(a.state === 'blocked' ? { title: a.reason } : {})}
+      >
+        {label}
+      </Button>
+    );
+  };
+
+  const canKey = !busy && !disabled && avail.reject.state === 'allowed';
   const keys = useMemo(
     () => [{ key: 'r', handler: () => canKey && setConfirm('reject') }],
     [canKey],
@@ -139,11 +164,10 @@ export function DecisionBar({
             ? 'This invoice changed since you opened it.'
             : nothingToDo
               ? `A ${STATUS_LABEL[target.status].toLowerCase()} invoice has no decision left.`
-              : target.status === 'on_hold'
-                ? 'On hold. The only decision left is reject.'
-                : allowed
-                  ? `${formatInr(target.amountAtRiskPaise)} at risk`
-                  : `Approving needs ${target.requiredRole ? ROLE_WORDS[target.requiredRole] : 'a higher role'}`}
+              : (blockedReason ??
+                (target.status === 'on_hold'
+                  ? 'On hold. The only decision left is reject.'
+                  : `${formatInr(target.amountAtRiskPaise)} at risk`))}
         </p>
         <div className="flex items-center gap-2">
           {stale && (
@@ -157,40 +181,20 @@ export function DecisionBar({
             </Button>
           )}
           {extra}
-          {offers.hold && (
-            <Button onClick={() => setConfirm('hold')} disabled={busy || disabled || stale}>
-              Hold
-            </Button>
-          )}
-          {offers.credit && (
-            <Button
-              onClick={() => setConfirm('credit')}
-              disabled={busy || disabled || stale || !allowed}
-            >
-              Ask for credit note
-            </Button>
-          )}
-          {offers.reject && (
-            <Button
-              onClick={() => setConfirm('reject')}
-              disabled={busy || disabled || stale || !allowed}
-            >
+          {btn('hold', 'Hold', () => setConfirm('hold'))}
+          {btn('request_credit_note', 'Ask for credit note', () => setConfirm('credit'))}
+          {btn(
+            'reject',
+            <>
               Reject <Keycap>R</Keycap>
-            </Button>
+            </>,
+            () => setConfirm('reject'),
           )}
-          {offers.approve && (
-            <Button
-              variant="cta"
-              disabled={busy || disabled || stale || !allowed}
-              onClick={() => setConfirm('approve')}
-              title={
-                allowed || !target.requiredRole
-                  ? undefined
-                  : `Needs ${ROLE_WORDS[target.requiredRole]}`
-              }
-            >
-              Approve as billed
-            </Button>
+          {btn(
+            'approve',
+            waives ? 'Approve and waive' : 'Approve as billed',
+            () => setConfirm('approve'),
+            'cta',
           )}
         </div>
       </section>
