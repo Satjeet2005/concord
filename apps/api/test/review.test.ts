@@ -513,6 +513,48 @@ describe('PATCH /v1/invoices/:id/fields/:name', () => {
   });
 });
 
+describe('POST /v1/invoices/:id/reprocess', () => {
+  const go = (id: string, body?: unknown, who: keyof typeof TOKENS | null = 'clerk') =>
+    call('POST', `/v1/invoices/${id}/reprocess`, who, body ?? {});
+
+  it('starts one instance per document and prompt version, with a deterministic id', async () => {
+    await seed({ id: 'inv_a', number: 'INV-1', date: '2026-12-01' });
+    await settle('inv_a');
+    const r = await go('inv_a', { promptVersion: 'extract.invoice@v3' });
+    expect(r.status).toBe(202);
+    expect(await json(r)).toMatchObject({ workflowId: 'reprocess-doc_inv_a-extract-invoice-v3' });
+    expect(f.workflowsCreated).toMatchObject([
+      {
+        id: 'reprocess-doc_inv_a-extract-invoice-v3',
+        params: {
+          stage: 'reprocess',
+          invoiceId: 'inv_a',
+          docId: 'doc_inv_a',
+          batchId: 'b1',
+          promptVersion: 'extract.invoice@v3',
+        },
+      },
+    ]);
+    // asking again finds the same instance and starts nothing new
+    const again = await go('inv_a', { promptVersion: 'extract.invoice@v3' });
+    expect(again.status).toBe(202);
+    expect(f.workflowsCreated).toHaveLength(1);
+  });
+
+  it('refuses the version the invoice already has, an unknown version, a decided invoice and a bad body', async () => {
+    await seed({ id: 'inv_a', number: 'INV-1', date: '2026-12-01' });
+    await settle('inv_a');
+    expect((await go('inv_a')).status).toBe(409); // default is v4, which the invoice already has
+    expect((await go('inv_a', { promptVersion: 'extract.invoice@v1' })).status).toBe(400);
+    expect((await go('inv_a', { promptVersion: 'nonsense' })).status).toBe(400);
+    expect((await go('nope', { promptVersion: 'extract.invoice@v3' })).status).toBe(404);
+    expect((await go('inv_a', { promptVersion: 'extract.invoice@v3' }, null)).status).toBe(401);
+    await decide('inv_a', 'clerk', { action: 'approve', expectedStatus: 'ready' });
+    expect((await go('inv_a', { promptVersion: 'extract.invoice@v3' })).status).toBe(409);
+    expect(f.workflowsCreated).toHaveLength(0);
+  });
+});
+
 describe('POST /v1/grns', () => {
   it('releases an invoice that was held for a missing receipt', async () => {
     await world({ received: null });

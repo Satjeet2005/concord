@@ -4,7 +4,13 @@ import type { BatchAgent } from '../agent/batch-agent';
 import type { Env } from '../env';
 import { pipelineDeps } from '../pipeline/env-deps';
 import { BUDGET, SubrequestMeter } from '../pipeline/meter';
-import { explainStage, ingestDoc, matchStage, type StageParams } from '../pipeline/stages';
+import {
+  explainStage,
+  ingestDoc,
+  matchStage,
+  reprocessStage,
+  type StageParams,
+} from '../pipeline/stages';
 import type { StepRunner } from '../pipeline/types';
 
 /**
@@ -67,6 +73,7 @@ export class ReconcileWorkflow extends AgentWorkflow<BatchAgent, StageParams, Co
     };
     if (p.stage === 'ingest') await ingestDoc(deps, runner, p.docId);
     else if (p.stage === 'match') await matchStage(deps, runner, p.key);
+    else if (p.stage === 'reprocess') await reprocessStage(deps, runner, p);
     else await explainStage(deps, runner, p);
     log('instance', { external: meter.external, service: meter.service }, true);
     await step.reportComplete({ stage: p.stage });

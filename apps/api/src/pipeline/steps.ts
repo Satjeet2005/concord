@@ -4,12 +4,21 @@ import { addDays, type ExceptionView, pacificDate, route, unverifiedFields } fro
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { inChunks } from '../db/client';
-import { decisions, documents, exceptions, grns, invoices, purchaseOrders } from '../db/schema';
-import { extractInvoice } from '../extract/extract-invoice';
+import {
+  decisions,
+  documents,
+  exceptions,
+  grns,
+  invoiceFailures,
+  invoices,
+  purchaseOrders,
+} from '../db/schema';
+import { type ExtractPrompt, extractInvoice } from '../extract/extract-invoice';
 import { BatchBudgetError, callLlm, QuotaExhaustedError } from '../llm';
 import { parseDocument, spansKey } from '../parse/parse-document';
 import { PROMPTS, promptVersion } from '../prompts';
 import { classifyHeuristic, GRN_NUMBER, PO_NUMBER } from './classify';
+import { reapplyManual } from './rerun';
 import { ensureInvoice, failInvoice, saveExtraction } from './store';
 import type { Failed, PipelineDeps } from './types';
 
@@ -165,6 +174,59 @@ export async function extractStep(
     unverified: unverifiedFields(ex.fields).length,
     repaired: ex.stats.repaired,
   };
+}
+
+/**
+ * `reprocess-extract`: extracts a document again with another prompt version and stores the result
+ * as new `field_extractions` rows under that version (US-11). The old version's rows are never
+ * touched, the invoice's normalised values follow the new extraction, and a person's corrections
+ * are applied on top again. Unlike `extractStep`, a refusal (budget, quota) leaves the invoice as it
+ * was: a replay must never fail an invoice that already has a result.
+ */
+export async function reprocessExtractStep(
+  deps: PipelineDeps,
+  docId: string,
+  prompt: ExtractPrompt,
+): Promise<{ invoiceId: string; fields: number } | Failed> {
+  const doc = await docRow(deps, docId);
+  const spans = await loadSpans(deps, docId);
+  if (!spans) throw new Error(`reprocess: no spans for ${docId}`);
+  const invId = await ensureInvoice(deps.db, { ...doc, docId, now: deps.now() });
+  let ex: Awaited<ReturnType<typeof extractInvoice>>;
+  try {
+    ex = await extractInvoice(deps.llm, spans, {
+      contentId: `sha256:${doc.sha256?.slice(0, 16) ?? docId}`,
+      stepKey: `reprocess:${docId}:${prompt}`,
+      policy: { ...deps.policy, vendorHasBank: true },
+      batchId: doc.batchId,
+      invoiceId: invId,
+      prompt,
+    });
+  } catch (e) {
+    if (e instanceof BatchBudgetError || e instanceof QuotaExhaustedError) {
+      return {
+        failed: 'PROVIDER_QUOTA',
+        detail: e instanceof BatchBudgetError ? 'BATCH_BUDGET' : e.message.slice(0, 200),
+      };
+    }
+    throw e;
+  }
+  const saved = await saveExtraction(deps.db, {
+    batchId: doc.batchId,
+    docId,
+    fields: ex.fields,
+    promptVersion: prompt,
+    pepper: deps.pepper,
+    now: deps.now(),
+  });
+  await reapplyManual(deps.db, saved.invoiceId, deps.pepper, deps.now());
+  // An invoice that failed earlier (for example PROVIDER_QUOTA) is recovered by a successful replay.
+  await deps.db.delete(invoiceFailures).where(eq(invoiceFailures.invoiceId, saved.invoiceId));
+  await deps.db
+    .update(invoices)
+    .set({ status: 'extracted', updatedAt: deps.now() })
+    .where(and(eq(invoices.id, saved.invoiceId), eq(invoices.status, 'failed')));
+  return { invoiceId: saved.invoiceId, fields: saved.fields };
 }
 
 /** Fails an invoice for an unexpected step failure that exhausted its retries. */

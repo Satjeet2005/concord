@@ -3,6 +3,7 @@ import {
   FieldFixBody,
   HEADER_FIELDS,
   LINE_FIELDS,
+  ReprocessBody,
   type Role,
 } from '@concord/contracts';
 import { decide, normaliseField, pacificDate, tierFor } from '@concord/core';
@@ -21,9 +22,15 @@ import {
   users,
 } from '../db/schema';
 import type { Env } from '../env';
+import {
+  type ExtractPrompt,
+  PROMPT_EXTRACT,
+  REPLAYABLE_EXTRACT_PROMPTS,
+} from '../extract/extract-invoice';
 import { effectiveFields, MANUAL } from '../pipeline/fields';
 import { routePolicy } from '../pipeline/policy';
 import { applyFieldToRow, groupKey, manualRowId, rerunInvoice } from '../pipeline/rerun';
+import { instanceId, type StageParams } from '../pipeline/stages';
 import { sweepHolds } from '../pipeline/steps';
 import { problem } from '../problem';
 import { buildDetail } from '../review/detail';
@@ -36,6 +43,26 @@ export const reviewDeps = (env: Env) => ({
   report: () => {},
   now: Date.now,
 });
+
+type ReprocessParams = Extract<StageParams, { stage: 'reprocess' }>;
+/** How a reprocess instance is started. Tests use this default; the Worker entry swaps in the BatchAgent. */
+export type ReprocessStarter = (
+  env: Env,
+  params: ReprocessParams,
+) => Promise<{ workflowId: string }>;
+let reprocessStarter: ReprocessStarter = async (env, params) => {
+  const id = instanceId(params);
+  try {
+    await env.RECONCILE.create({ id, params });
+  } catch (e) {
+    if (!/already.*exist|exist.*already|duplicate/i.test(e instanceof Error ? e.message : ''))
+      throw e;
+  }
+  return { workflowId: id };
+};
+export const setReprocessStarter = (fn: ReprocessStarter): void => {
+  reprocessStarter = fn;
+};
 
 /** The statuses a person may still change an invoice from. */
 const OPEN_STATUSES = ['ready', 'exception', 'on_hold'];
@@ -124,6 +151,50 @@ export const invoiceRoutes = new Hono<UserVars>()
       await rerunInvoice(deps, id, pacificDate(deps.now()));
     }
     return c.json({ status: result.nextStatus });
+  })
+
+  .post('/:id/reprocess', requireUser, async (c) => {
+    const parsed = ReprocessBody.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success)
+      return problem(c, 400, 'VALIDATION_FAILED', 'promptVersion looks like extract.invoice@v4.');
+    const version = (parsed.data.promptVersion ?? PROMPT_EXTRACT) as ExtractPrompt;
+    if (!REPLAYABLE_EXTRACT_PROMPTS.includes(version)) {
+      return problem(
+        c,
+        400,
+        'VALIDATION_FAILED',
+        `Unknown extraction prompt. Choose one of ${REPLAYABLE_EXTRACT_PROMPTS.join(', ')}.`,
+      );
+    }
+    const { db } = reviewDeps(c.env);
+    const id = c.req.param('id');
+    const [inv] = await db.select().from(invoices).where(eq(invoices.id, id));
+    if (!inv?.batchId || !inv.docId) return problem(c, 404, 'NOT_FOUND', 'No such invoice.');
+    if (inv.status === 'approved' || inv.status === 'rejected') {
+      return problem(c, 409, 'INVALID_STATE', `A ${inv.status} invoice cannot be reprocessed.`);
+    }
+    // A version that already has rows for this invoice would be overwritten: the old one stays untouched.
+    const [done] = await db
+      .select({ id: fieldExtractions.id })
+      .from(fieldExtractions)
+      .where(and(eq(fieldExtractions.invoiceId, id), eq(fieldExtractions.promptVersion, version)))
+      .limit(1);
+    if (done) {
+      return problem(
+        c,
+        409,
+        'INVALID_STATE',
+        `The invoice already has an extraction from ${version}.`,
+      );
+    }
+    const started = await reprocessStarter(c.env, {
+      stage: 'reprocess',
+      batchId: inv.batchId,
+      invoiceId: id,
+      docId: inv.docId,
+      promptVersion: version,
+    });
+    return c.json({ workflowId: started.workflowId, promptVersion: version }, 202);
   })
 
   .patch('/:id/fields/:name', requireUser, async (c) => {

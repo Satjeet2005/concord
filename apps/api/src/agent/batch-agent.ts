@@ -8,7 +8,7 @@ import {
   type OrchestratorRecord,
   type OrchestratorStore,
 } from '../pipeline/orchestrator';
-import { buildBatchState } from '../pipeline/stages';
+import { buildBatchState, instanceId, type StageParams } from '../pipeline/stages';
 
 const ORCH_KEY = 'orchestrator';
 
@@ -59,6 +59,21 @@ export class BatchAgent extends Agent<Env, BatchState> {
     await (await this.orchestrator()).start(batchId);
     await this.refresh('processing');
     return { workflowId: batchId };
+  }
+
+  /** Starts a reprocess instance (US-11). The id is deterministic, so asking twice finds the first run. */
+  async reprocess(
+    params: Extract<StageParams, { stage: 'reprocess' }>,
+  ): Promise<{ workflowId: string }> {
+    const id = instanceId(params);
+    if (!this.getWorkflow(id)) {
+      try {
+        await this.runWorkflow('RECONCILE', params, { id });
+      } catch (e) {
+        if (!this.getWorkflow(id)) throw e;
+      }
+    }
+    return { workflowId: id };
   }
 
   /** A step event from an instance: set the document's entry (never increment) and pass it on. */
