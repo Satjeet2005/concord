@@ -184,6 +184,8 @@ describe('Issues page (fixtures)', () => {
   it('S skips to the next invoice without deciding', async () => {
     renderIssues();
     const rail = await screen.findByRole('navigation', { name: 'Invoices with issues' });
+    // Wait for the first invoice's detail: S is only bound once the page has loaded it.
+    await screen.findByRole('region', { name: 'Decision' });
     const first = within(rail).getAllByRole('button')[0]?.textContent;
     fireEvent.keyDown(document.body, { key: 's' });
     await waitFor(() =>

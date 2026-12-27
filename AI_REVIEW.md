@@ -304,3 +304,10 @@ Copy this block to the top of the list below.
 - what the code did: with prompt v1 the real model gave citations with `kind` but no `clauseId`/`invoiceId`, cited a duplicate invoice id the verifier did not allow, and called tools for facts already in the prompt (12 agent calls cost about 56 requests). 3 of 11 invoices fell back (27%, gate under 10%).
 - how it was caught: the first real-model run on staging; the mock model had always followed the format.
 - fix: prompt v2 (explicit citation shapes), `duplicateOf` ids citable, then v3 with the context assembled by code and at most 3 steps. Real-model result for v3 still to be measured.
+
+## 2026-12-27 · T-24 · Ask and Impact sent the fixture batch id to the API
+
+- status: draft
+- What the code did: `AskPanel` and `ImpactPage` passed `useCurrentBatchId().batchId` to `POST /v1/ask` and `GET /v1/metrics/summary`. In dev on fixtures that id is `bat_fixture`, which means nothing to the API.
+- How it was caught: the Ask test asserted the exact request body and saw an extra `batchId: "bat_fixture"`.
+- Test added: `test/t24-screens.test.tsx` ("streams a verified answer…") asserts the body is `{ question }` when the batch is a fixture; both screens now drop the id when `isFixture`.

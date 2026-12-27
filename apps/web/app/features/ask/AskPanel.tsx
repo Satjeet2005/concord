@@ -78,7 +78,7 @@ export function AskPanel({ onNavigate }: { onNavigate?: () => void }) {
   };
 
   return (
-    <div className="flex h-full flex-col gap-4">
+    <div className="flex h-full flex-col gap-4 px-6 py-5">
       <ol
         className="m-0 flex min-h-0 flex-1 list-none flex-col gap-5 overflow-y-auto p-0"
         aria-live="polite"

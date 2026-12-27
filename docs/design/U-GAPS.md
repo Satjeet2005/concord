@@ -1,15 +1,15 @@
 # Fields the UI needs and the contracts lack
 
-Nothing here is built. Each item needs the backend (or an owner decision) first.
+Contracts are frozen at 1.0.0 (T-24). Closed items are struck through; declined items are final (backend decision 0040, not in the PRD) and the UI adapts.
 
-| Screen | Missing | Effect |
+| Screen | Gap | Status |
 | --- | --- | --- |
-| U-10 Impact | `MetricsSummary` has no field-level definition in the PRD or contracts | Screen not built; no data layer |
-| U-11 Evals | `EvalRun` has no field-level definition | Screen not built; no data layer |
-| All | ~~`InvoiceDetail`, `MatchStatus`, `ScoreParts` not exported~~ | Closed by T-22: imported from `@concord/contracts` |
-| Queue | No way to tell auto-approval from a human approval | Tab says "Approved" |
-| Queue | Per-document match result on the list item | No INV / PO / RCV dots |
-| Queue | ~~`sort` values undefined~~ | Defined by T-22 (`amountAtRisk`, `updatedAt`, `total`, `invoiceDate`, each with `-`); the queue still sorts client-side until T-24 |
-| Review, Issues | Policy approval tiers have no read endpoint (G15) | Role gating uses `requiredRole` only |
-| Issues | Paid dates and the original's bank, GRN and line count | Duplicate diff shows vendor, number, date, total |
-| Review | Per-check results | Checks are derived from open exceptions |
+| U-10 Impact | `MetricsSummary` | ~~Closed~~: built on `MetricsSummary` (T-23) |
+| U-11 Evals | `EvalRun` | ~~Closed~~: built on `EvalRun`, `EvalRunsPage`, `EVAL_METRICS` |
+| All | `InvoiceDetail`, `MatchStatus`, `ScoreParts` exports | ~~Closed by T-22~~ |
+| Queue | Auto-approval vs human approval | ~~Closed~~: `InvoiceListItem.autoApproved`; the pill reads "Approved by rules" or "Approved by a person" |
+| Queue | `sort` values | ~~Closed by T-22~~ |
+| Queue | Per-document match dots (INV / PO / RCV) | Declined. No dots in the list. |
+| Review, Issues | Approval-tier read endpoint (G15) | Declined. Role gating uses `requiredRole` only. |
+| Issues | Paid dates and the original's bank, GRN, line count in the duplicate diff | Declined. The diff shows vendor, number, date, total. |
+| Review | Per-check results | Declined. The Checks list shows only the exceptions that fired; it never claims a rule passed. |

@@ -102,3 +102,19 @@ No prototype twin. Each shot is the real generator PDF with the real citations f
 | pdf.js is the build bundled with `unpdf` 3.1.0 (the API's version), loaded on demand | Decision: no new dependency; lockfile adds `unpdf` to the web importer only |
 | Boxes are not in the tab order | Justified: the field list is the keyboard route; a box click or hover is a pointer extra |
 | PDFs are served by a dev-only Vite plugin from `CONCORD_DATAGEN_OUT` | Dev only: the production-build test proves no PDF, fixture or `/__dev/pdf` string reaches the bundle |
+
+## T-24 screens: `web/drop.png`, `web/live.png`, `web/impact.png`, `web/evals.png`, `web/ask-drawer.png`
+
+Drop, Live, Impact and Evals have no fixture form. The screenshot script answers their API requests itself (Impact, Evals and Ask with illustrative numbers, not from a run); Live shows its connecting state because no socket is open.
+
+| Difference | Verdict |
+| --- | --- |
+| Impact is four server numbers, exceptions by code and model use; the prototype's "December close" task timeline, sign-off list and before/after manual baseline are absent | Justified: `MetricsSummary` has no tasks, sign-off or manual baseline (PRD metric table only). Nothing is computed in the browser |
+| Impact has no "up from 0% manual" or "9.3x" comparisons | Justified: no baseline in the contract |
+| Evals is a gates table (value, gate, pass/fail), per-code recall and precision, and failed cases | Matches `EvalRun`; the run picker lists `EvalRunsPage` |
+| Live shows documents with the six-stage trace from `step` events, a KPI strip from `BatchState.counts`, and a status feed that flags changes after `batch.done` ("after the run") | Contract: other reviewers' REST decisions arrive as `invoice.status` events |
+| Drop shows a per-file `<progress>`, "Over the 1.9 MB limit; not uploaded." for a 413, and the server's sentence for a sample 429 | Contract: `PUT /v1/batches/:id/files`, `POST /v1/batches/sample` |
+| Ask shows a "Verified against the ledger" line and invoice chips; when the server sends `verified: false` it shows its fixed sentence, "Not verified", and no chips | Contract: `AskCitationsData`. Only invoice chips link (`/queue/:id`); other kinds have no page |
+| Queue's approved pill reads "Approved by rules" for `autoApproved` | Closed: earlier "no way to tell" row |
+| Review: E (or the Edit button) corrects a field with `PATCH`; the row shows "Corrected by <role>" | Closed: earlier "No field edit" row |
+| Review: Checks lists only the exceptions that fired | Decision 0040: per-check results declined |
