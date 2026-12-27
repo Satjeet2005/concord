@@ -4,12 +4,21 @@ import { addDays, type ExceptionView, pacificDate, route, unverifiedFields } fro
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { inChunks } from '../db/client';
-import { documents, exceptions, grns, invoices, purchaseOrders } from '../db/schema';
-import { extractInvoice } from '../extract/extract-invoice';
-import { callLlm } from '../llm';
+import {
+  decisions,
+  documents,
+  exceptions,
+  grns,
+  invoiceFailures,
+  invoices,
+  purchaseOrders,
+} from '../db/schema';
+import { type ExtractPrompt, extractInvoice } from '../extract/extract-invoice';
+import { BatchBudgetError, callLlm, QuotaExhaustedError } from '../llm';
 import { parseDocument, spansKey } from '../parse/parse-document';
 import { PROMPTS, promptVersion } from '../prompts';
 import { classifyHeuristic, GRN_NUMBER, PO_NUMBER } from './classify';
+import { reapplyManual } from './rerun';
 import { ensureInvoice, failInvoice, saveExtraction } from './store';
 import type { Failed, PipelineDeps } from './types';
 
@@ -125,15 +134,33 @@ export async function extractStep(
   const spans = await loadSpans(deps, docId);
   if (!spans) throw new Error(`extract: no spans for ${docId}`);
   const invId = await ensureInvoice(deps.db, { ...doc, docId, now: deps.now() });
-  const ex = await extractInvoice(deps.llm, spans, {
-    contentId: `sha256:${doc.sha256?.slice(0, 16) ?? docId}`,
-    stepKey: `extract:${docId}`,
-    // Every master vendor has a bank account, so the payee fields are critical (T-17b); a vendor
-    // that is not in the master is blocked by VENDOR_MISMATCH whatever they say.
-    policy: { ...deps.policy, vendorHasBank: true },
-    batchId: doc.batchId,
-    invoiceId: invId,
-  });
+  let ex: Awaited<ReturnType<typeof extractInvoice>>;
+  try {
+    ex = await extractInvoice(deps.llm, spans, {
+      contentId: `sha256:${doc.sha256?.slice(0, 16) ?? docId}`,
+      stepKey: `extract:${docId}`,
+      // Every master vendor has a bank account, so the payee fields are critical (T-17b); a vendor
+      // that is not in the master is blocked by VENDOR_MISMATCH whatever they say.
+      policy: { ...deps.policy, vendorHasBank: true },
+      batchId: doc.batchId,
+      invoiceId: invId,
+    });
+  } catch (e) {
+    // The batch's request budget or every model's daily quota is spent: retrying cannot help, so
+    // this document fails with a stored reason and the others go on.
+    if (e instanceof BatchBudgetError || e instanceof QuotaExhaustedError) {
+      await failInvoice(deps.db, {
+        batchId: doc.batchId,
+        docId,
+        reason: 'PROVIDER_QUOTA',
+        detail: e instanceof BatchBudgetError ? 'BATCH_BUDGET' : e.message.slice(0, 200),
+        step: 'extract',
+        now: deps.now(),
+      });
+      return { failed: 'PROVIDER_QUOTA', detail: e.message.slice(0, 200) };
+    }
+    throw e;
+  }
   const saved = await saveExtraction(deps.db, {
     batchId: doc.batchId,
     docId,
@@ -147,6 +174,59 @@ export async function extractStep(
     unverified: unverifiedFields(ex.fields).length,
     repaired: ex.stats.repaired,
   };
+}
+
+/**
+ * `reprocess-extract`: extracts a document again with another prompt version and stores the result
+ * as new `field_extractions` rows under that version (US-11). The old version's rows are never
+ * touched, the invoice's normalised values follow the new extraction, and a person's corrections
+ * are applied on top again. Unlike `extractStep`, a refusal (budget, quota) leaves the invoice as it
+ * was: a replay must never fail an invoice that already has a result.
+ */
+export async function reprocessExtractStep(
+  deps: PipelineDeps,
+  docId: string,
+  prompt: ExtractPrompt,
+): Promise<{ invoiceId: string; fields: number } | Failed> {
+  const doc = await docRow(deps, docId);
+  const spans = await loadSpans(deps, docId);
+  if (!spans) throw new Error(`reprocess: no spans for ${docId}`);
+  const invId = await ensureInvoice(deps.db, { ...doc, docId, now: deps.now() });
+  let ex: Awaited<ReturnType<typeof extractInvoice>>;
+  try {
+    ex = await extractInvoice(deps.llm, spans, {
+      contentId: `sha256:${doc.sha256?.slice(0, 16) ?? docId}`,
+      stepKey: `reprocess:${docId}:${prompt}`,
+      policy: { ...deps.policy, vendorHasBank: true },
+      batchId: doc.batchId,
+      invoiceId: invId,
+      prompt,
+    });
+  } catch (e) {
+    if (e instanceof BatchBudgetError || e instanceof QuotaExhaustedError) {
+      return {
+        failed: 'PROVIDER_QUOTA',
+        detail: e instanceof BatchBudgetError ? 'BATCH_BUDGET' : e.message.slice(0, 200),
+      };
+    }
+    throw e;
+  }
+  const saved = await saveExtraction(deps.db, {
+    batchId: doc.batchId,
+    docId,
+    fields: ex.fields,
+    promptVersion: prompt,
+    pepper: deps.pepper,
+    now: deps.now(),
+  });
+  await reapplyManual(deps.db, saved.invoiceId, deps.pepper, deps.now());
+  // An invoice that failed earlier (for example PROVIDER_QUOTA) is recovered by a successful replay.
+  await deps.db.delete(invoiceFailures).where(eq(invoiceFailures.invoiceId, saved.invoiceId));
+  await deps.db
+    .update(invoices)
+    .set({ status: 'extracted', updatedAt: deps.now() })
+    .where(and(eq(invoices.id, saved.invoiceId), eq(invoices.status, 'failed')));
+  return { invoiceId: saved.invoiceId, fields: saved.fields };
 }
 
 /** Fails an invoice for an unexpected step failure that exhausted its retries. */
@@ -177,18 +257,34 @@ export async function failStep(
 export async function sweepHolds(
   deps: Pick<PipelineDeps, 'db' | 'routePolicy' | 'report'>,
   asOf: string,
-  scope?: { batchId?: string },
+  scope?: { batchId?: string; invoiceId?: string },
 ): Promise<{ rerouted: string[] }> {
   const rows = await deps.db
     .select()
     .from(invoices)
     .where(
-      scope?.batchId
-        ? and(eq(invoices.status, 'on_hold'), eq(invoices.batchId, scope.batchId))
-        : eq(invoices.status, 'on_hold'),
+      and(
+        eq(invoices.status, 'on_hold'),
+        ...(scope?.batchId ? [eq(invoices.batchId, scope.batchId)] : []),
+        ...(scope?.invoiceId ? [eq(invoices.id, scope.invoiceId)] : []),
+      ),
     );
   const holdDays = deps.routePolicy.receiptHoldDays.value;
-  const expired = rows.filter((r) => asOf > addDays(pacificDate(r.createdAt), holdDays));
+  const pastDue = rows.filter((r) => asOf > addDays(pacificDate(r.createdAt), holdDays));
+  if (pastDue.length === 0) return { rerouted: [] };
+  // A hold a person placed (a plain hold or a credit-note request) is theirs to release: the sweep
+  // only moves holds that routing created while waiting for a receipt (decision 0037).
+  const userHeld = new Set(
+    (
+      await inChunks(
+        pastDue.map((r) => r.id),
+        (slice) => deps.db.select().from(decisions).where(inArray(decisions.invoiceId, slice)),
+      )
+    )
+      .filter((d) => d.action === 'hold' || d.action === 'request_credit_note')
+      .map((d) => d.invoiceId),
+  );
+  const expired = pastDue.filter((r) => !userHeld.has(r.id));
   if (expired.length === 0) return { rerouted: [] };
   const excs = await inChunks(
     expired.map((r) => r.id),
@@ -215,6 +311,24 @@ export async function sweepHolds(
       asOf,
     );
     if (r.status === 'on_hold') continue;
+    if (r.status === 'exception' && r.holdExpiredOn) {
+      // The explanation of an expired hold is the NO_RECEIPT template with the date, never a model call.
+      for (const e of excs.filter((x) => x.invoiceId === inv.id && x.code === 'NO_RECEIPT')) {
+        const facts = {
+          ...(JSON.parse(e.facts ?? '{}') as object),
+          holdExpiredOn: r.holdExpiredOn,
+        };
+        await deps.db
+          .update(exceptions)
+          .set({
+            facts: JSON.stringify(facts),
+            explanation: null,
+            suggestedAction: null,
+            citations: null,
+          })
+          .where(eq(exceptions.id, e.id));
+      }
+    }
     await deps.db
       .update(invoices)
       .set({ status: r.status, requiredRole: r.requiredRole, updatedAt: Date.now() })

@@ -10,6 +10,7 @@ import {
   formatSpanLines,
   groundExtraction,
   isCritical,
+  normaliseField,
   unverifiedFields,
 } from '../src/extraction';
 import { buildSpans, type ParsedDocument, type RawPage } from '../src/spans';
@@ -677,5 +678,24 @@ describe('finishExtraction: payee fields when the vendor master has a bank accou
     );
     expect(keys(bad)).toEqual(['header.bankAccount']);
     expect(get(bad, 'header.bankAccount').dropped).toBe(false);
+  });
+});
+
+describe('normaliseField (a value a person typed)', () => {
+  it('normalises like extraction does', () => {
+    expect(normaliseField('header', 'grandTotal', '₹1,180.50')).toBe(118050);
+    expect(normaliseField('header', 'invoiceDate', '03/11/2026')).toBe('2026-11-03');
+    expect(normaliseField('header', 'invoiceNumber', 'inv-0042')).toBe('INV42');
+    expect(normaliseField('line', 'quantity', '2.5 kg')).toBe(2500);
+    expect(normaliseField('line', 'gstRate', '18%')).toBe(1800);
+    expect(normaliseField('line', 'uom', ' kg ')).toBe('KG');
+  });
+  it('is null for an invalid value, an unknown field or the wrong scope', () => {
+    expect(normaliseField('header', 'grandTotal', 'abc')).toBeNull();
+    expect(normaliseField('header', 'invoiceDate', '31/02/2026')).toBeNull();
+    expect(normaliseField('header', 'nothing', 'x')).toBeNull();
+    expect(normaliseField('line', 'grandTotal', '100')).toBeNull();
+    expect(normaliseField('header', 'quantity', '1')).toBeNull();
+    expect(normaliseField('header', 'poNumber', '   ')).toBeNull();
   });
 });

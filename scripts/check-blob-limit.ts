@@ -9,6 +9,7 @@
  *   wrangler d1 execute concord-staging-db --env staging --remote --command \
  *     "SELECT key, size, length(data) AS bytes, sha256 FROM blobs WHERE key = 'pdf/<docId>'"
  */
+import './net-setup';
 import { createHash } from 'node:crypto';
 
 const base = (process.env.CONCORD_BASE_URL ?? '').replace(/\/$/, '');

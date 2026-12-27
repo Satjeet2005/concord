@@ -1,3 +1,4 @@
+export * from './agent';
 export * from './batches';
 export * from './config';
 export * from './events';

@@ -3,6 +3,7 @@ import type { RoutePolicy } from '@concord/core';
 import type { Db } from '../db/client';
 import type { LlmDeps } from '../llm';
 import type { PdfTextExtractor } from '../parse/extractor';
+import type { Embedder, VectorStore } from '../rag';
 import type { BlobStore } from '../storage';
 
 /** Everything a pipeline step needs, built once per Workflow run from the Worker's bindings. */
@@ -16,6 +17,14 @@ export interface PipelineDeps {
   routePolicy: RoutePolicy;
   /** The peppered-hash secret for bank accounts (HASH_PEPPER). */
   pepper: string;
+  /**
+   * Caps how many invoices the agent explains in one batch (KV `config:explain_limit`, absent: no cap).
+   * Invoices are picked to cover as many exception codes as possible; the rest keep their rule-based
+   * status and get the deterministic template. A quota guard for real-model runs.
+   */
+  explainLimit?: number;
+  /** Policy and contract retrieval for the exception agent's search tools. Absent: the tools return nothing. */
+  rag?: { embedder: Embedder; store: VectorStore };
   now: () => number;
   /** A progress event for clients. Best-effort: it may repeat when a Workflow replays. */
   report: (e: ConcordEvent) => Promise<void> | void;

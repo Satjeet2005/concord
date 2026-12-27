@@ -1,0 +1,192 @@
+[
+ {
+  "id": "q01",
+  "question": "How much can the unit price differ from the PO before it is flagged?",
+  "clauseId": "AP-4.2",
+  "docType": "policy"
+ },
+ {
+  "id": "q02",
+  "question": "What happens if we are billed for more units than we received?",
+  "clauseId": "AP-4.3",
+  "docType": "policy"
+ },
+ {
+  "id": "q03",
+  "question": "Can an invoice be paid when goods were ordered in a smaller number than billed?",
+  "clauseId": "AP-4.4",
+  "docType": "policy"
+ },
+ {
+  "id": "q04",
+  "question": "How are two invoice numbers judged to be the same?",
+  "clauseId": "AP-2.2",
+  "docType": "policy"
+ },
+ {
+  "id": "q05",
+  "question": "What do we do when the total on an invoice cannot be read from the PDF?",
+  "clauseId": "AP-2.3",
+  "docType": "policy"
+ },
+ {
+  "id": "q06",
+  "question": "Who has to sign off an invoice of 5 lakh rupees?",
+  "clauseId": "AP-7.1",
+  "docType": "policy"
+ },
+ {
+  "id": "q07",
+  "question": "Which exceptions can a clerk approve with a written reason?",
+  "clauseId": "AP-7.2",
+  "docType": "policy"
+ },
+ {
+  "id": "q08",
+  "question": "How long can an invoice wait for a missing goods receipt?",
+  "clauseId": "AP-7.3",
+  "docType": "policy"
+ },
+ {
+  "id": "q09",
+  "question": "Are any invoices paid without a human approving them?",
+  "clauseId": "AP-7.4",
+  "docType": "policy"
+ },
+ {
+  "id": "q10",
+  "question": "The bank account on the invoice differs from the one on file. What is the process?",
+  "clauseId": "AP-8.2",
+  "docType": "policy"
+ },
+ {
+  "id": "q11",
+  "question": "Which bank account does the payment go to?",
+  "clauseId": "AP-8.1",
+  "docType": "policy"
+ },
+ {
+  "id": "q12",
+  "question": "When is an invoice considered a duplicate of an earlier one?",
+  "clauseId": "AP-6.1",
+  "docType": "policy"
+ },
+ {
+  "id": "q13",
+  "question": "How much rounding difference is allowed in invoice arithmetic?",
+  "clauseId": "AP-5.1",
+  "docType": "policy"
+ },
+ {
+  "id": "q14",
+  "question": "When should an invoice charge IGST rather than CGST and SGST?",
+  "clauseId": "AP-5.2",
+  "docType": "policy"
+ },
+ {
+  "id": "q15",
+  "question": "Which GST rates were valid after 22 September 2025?",
+  "clauseId": "AP-5.3",
+  "docType": "policy"
+ },
+ {
+  "id": "q16",
+  "question": "What makes a GSTIN valid?",
+  "clauseId": "AP-3.2",
+  "docType": "policy"
+ },
+ {
+  "id": "q17",
+  "question": "What if the supplier on the invoice is not the vendor on the PO?",
+  "clauseId": "AP-3.1",
+  "docType": "policy"
+ },
+ {
+  "id": "q18",
+  "question": "What is done with an invoice that quotes no purchase order number?",
+  "clauseId": "AP-3.3",
+  "docType": "policy"
+ },
+ {
+  "id": "q19",
+  "question": "How do we convert boxes into pieces when matching an invoice line to a PO line?",
+  "clauseId": "AP-4.1",
+  "docType": "policy"
+ },
+ {
+  "id": "q20",
+  "question": "Which three documents are needed before a payment is made?",
+  "clauseId": "AP-2.1",
+  "docType": "policy"
+ },
+ {
+  "id": "q21",
+  "question": "What are the payment terms for this supplier?",
+  "clauseId": "CT-5.1",
+  "docType": "contract",
+  "vendorId": "ven_0X6EZJ2G925ZBYZ5QS2RQ4F4K5"
+ },
+ {
+  "id": "q22",
+  "question": "Can the supplier bill at a price that is not on the purchase order?",
+  "clauseId": "CT-2.2",
+  "docType": "contract",
+  "vendorId": "ven_0ZR9B4SVSJFZ1NX0K2ANV91NGX"
+ },
+ {
+  "id": "q23",
+  "question": "What is the agreed price of an A4 paper ream?",
+  "clauseId": "CT-3.2",
+  "docType": "contract",
+  "vendorId": "ven_0X6EZJ2G925ZBYZ5QS2RQ4F4K5"
+ },
+ {
+  "id": "q24",
+  "question": "What does the supplier charge for a Cat6 cable roll?",
+  "clauseId": "CT-3.1",
+  "docType": "contract",
+  "vendorId": "ven_12D9YGFQHK7DNYK8YP32XM5XW5"
+ },
+ {
+  "id": "q25",
+  "question": "What is the rate for an ergonomic chair?",
+  "clauseId": "CT-3.4",
+  "docType": "contract",
+  "vendorId": "ven_0ZR9B4SVSJFZ1NX0K2ANV91NGX"
+ },
+ {
+  "id": "q26",
+  "question": "Is GST included in the contract prices?",
+  "clauseId": "CT-2.1",
+  "docType": "contract",
+  "vendorId": "ven_12D9YGFQHK7DNYK8YP32XM5XW5"
+ },
+ {
+  "id": "q27",
+  "question": "What is the contract price of an LED tube 18W?",
+  "clauseId": "CT-3.3",
+  "docType": "contract",
+  "vendorId": "ven_0X6EZJ2G925ZBYZ5QS2RQ4F4K5"
+ },
+ {
+  "id": "q28",
+  "question": "How long does this supplier agreement run?",
+  "clauseId": "CT-1.2",
+  "docType": "contract",
+  "vendorId": "ven_0ZR9B4SVSJFZ1NX0K2ANV91NGX"
+ },
+ {
+  "id": "q29",
+  "question": "What must an invoice quote, and what happens when the supplier changes bank?",
+  "clauseId": "CT-4.2",
+  "docType": "contract",
+  "vendorId": "ven_12D9YGFQHK7DNYK8YP32XM5XW5"
+ },
+ {
+  "id": "q30",
+  "question": "Are rejected goods payable under this agreement?",
+  "clauseId": "CT-4.1",
+  "docType": "contract",
+  "vendorId": "ven_0X6EZJ2G925ZBYZ5QS2RQ4F4K5"
+ }
+]

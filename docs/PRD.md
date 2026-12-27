@@ -441,6 +441,7 @@ export function gstinCheckChar(first14: string): string {
 
 - `GSTIN_INVALID` suppresses `VENDOR_MISMATCH` for the same GSTIN.
 - `FIELD_UNVERIFIED` on a line’s quantity or price suppresses that line’s `PRICE_VARIANCE`, `QTY_OVER_RECEIVED` and `QTY_OVER_ORDERED`.
+- `FIELD_UNVERIFIED` on a header total (`grandTotal`, `taxableTotal`, `cgstTotal`, `sgstTotal`, `igstTotal`) suppresses the `TAX_MATH_ERROR` checks that read that total (`taxable_sum`, header `cgst_sgst`, `total`); line-level checks still run (decision 0032).
 - `QTY_OVER_RECEIVED` suppresses `QTY_OVER_ORDERED` on the same line.
 - `DUPLICATE_INVOICE` suppresses the quantity and receipt codes (`QTY_OVER_RECEIVED`, `QTY_OVER_ORDERED`, `NO_RECEIPT`) on the duplicate, because its lines were already billed; the duplicate's quantity still counts toward later invoices' billed-to-date (decision 0020).
 - `NO_PO` skips matching for that invoice: no `PRICE_VARIANCE`, `UNMATCHED_LINE`, `NO_RECEIPT`, `QTY_OVER_RECEIVED` or `QTY_OVER_ORDERED`, no PO-rate comparison for `GST_RATE_INVALID` (and no invoice-level tax check against PO rates; the invoice-level check against the slabs alone still runs), and not the “differs from the PO’s vendor” half of `VENDOR_MISMATCH`. The slab check, the arithmetic checks (`TAX_MATH_ERROR`), `GSTIN_INVALID`, `BANK_CHANGED`, `TAX_TYPE_MISMATCH` and the vendor-master half of `VENDOR_MISMATCH` still run.
@@ -617,7 +618,7 @@ const result = streamText({
 
 ## Orchestration and invoice lifecycle
 
-One BatchAgent (an Agents SDK Durable Object) per batch owns live state and WebSocket clients; one ReconcileWorkflow per batch does the work and reports back. This uses the SDK’s `AgentWorkflow` class, which gives the Workflow a typed stub to its Agent plus progress reporting ([Agents SDK: Run Workflows](https://developers.cloudflare.com/agents/runtime/execution/run-workflows/)).
+One BatchAgent (an Agents SDK Durable Object) per batch owns live state and WebSocket clients and orders the work; ReconcileWorkflow instances do it and report back. **Fan-out (decision 0035, replaces one instance per batch).** The Workers Free plan allows 50 external and 1,000 Cloudflare-service subrequests per Workflow instance (finding F15), so a batch runs as stages of small instances with deterministic ids: `ingest-{docId}` per document (parse, classify, extract, ground), `match-{batchId}-{poKey}` per PO group once every ingest instance has finished or failed, then `explain-{invoiceId}` per exception invoice. A failed instance never blocks the others; the batch is done when every instance has ended. `BatchState.counts` are rebuilt from D1 after each instance, never incremented. This uses the SDK’s `AgentWorkflow` class, which gives the Workflow a typed stub to its Agent plus progress reporting ([Agents SDK: Run Workflows](https://developers.cloudflare.com/agents/runtime/execution/run-workflows/)).
 
 *Diagram: Rules route every invoice; a person makes the final call (Invoice lifecycle · 10 states)*
 
@@ -633,7 +634,11 @@ type BatchState = {
             on_hold: number; approved: number; failed: number };   // recomputed, never incremented
 };
 
-export class ReconcileWorkflow extends AgentWorkflow<BatchAgent, { batchId: string; mode: 'full' | 'reprocess'; invoiceIds?: string[] }> { /* ... */ }
+export class ReconcileWorkflow extends AgentWorkflow<BatchAgent, StageParams> { /* one stage of one document, PO group or invoice */ }
+type StageParams =
+  | { stage: 'ingest'; batchId: string; docId: string }
+  | { stage: 'match'; batchId: string; key: string }
+  | { stage: 'explain'; batchId: string; invoiceId: string; docId: string; templateOnly?: boolean };
 ```
 
 Keep `BatchState` small: it syncs to every client on each change, so spans and fields stay in D1.
@@ -684,10 +689,10 @@ This is the boundary the UI phase builds against: versioned under `/v1`, defined
 | GET | `/v1/invoices/:id` | Everything needed to review one invoice | `InvoiceDetail` |
 | PATCH | `/v1/invoices/:id/fields/:name` | Fix a field (`{ lineNo?, value }`); re-runs validate, match, route | `InvoiceDetail` |
 | POST | `/v1/invoices/:id/decision` | `{ action, reason?, reviewMs, expectedStatus }` | 200 `{ status }`, 403, 409 |
-| POST | `/v1/invoices/:id/reprocess` | Re-extract with `{ promptVersion? }` | 202 |
+| POST | `/v1/invoices/:id/reprocess` | Re-extract with `{ promptVersion? }`; one instance per document and version | 202 `{ workflowId, promptVersion }`, 409, 400 |
 | POST | `/v1/masters/import` | Load vendors, POs, GRNs (the ERP seed). Needs the CI token. Any subset of the three lists; parents before children; at most 40 database statements per request, so `scripts/import-masters.ts` sends POs in small groups (decision 0015) | Counts of rows written |
 | GET | `/v1/masters/counts` | Rows now in the master tables. Needs the CI token | Counts |
-| POST | `/v1/grns` | Add a GRN; re-matches `on_hold` invoices on that PO | 201 |
+| POST | `/v1/grns` | `{ grnNumber, poNumber, receivedDate, lines: [{ poLineNo, qtyReceivedMilli, qtyRejectedMilli }] }`; re-evaluates the PO's invoices and the hold sweep | 201 `{ grnId, rematched, changed: invoiceId[] }`, 404, 409 duplicate number |
 | PUT | `/v1/config/policy` and `/v1/config/models` | Replace policy or model config (validated) | 200 |
 | POST | `/v1/policy/reindex` | Re-embed policy and contracts into Vectorize | 202 |
 | POST | `/v1/ask` | `{ question, batchId? }`; streamed answer with citations | AI SDK UI message stream (SSE) |
@@ -699,7 +704,9 @@ This is the boundary the UI phase builds against: versioned under `/v1`, defined
 type CitedValue = { raw: string | null; norm: string | number | null; page: number | null;
                     bbox: [number, number, number, number] | null; confidence: number; grounded: boolean;
                     /** true when core summed it from other cited fields (an invoice-level tax total from HSN rows) */
-                    derived: boolean };
+                    derived: boolean;
+                    /** role of the person who corrected it (T-22), else null */
+                    correctedBy: Role | null };
 
 type InvoiceListItem = {
   id: string; docId: string; filename: string; invoiceNumber: string | null;
@@ -709,7 +716,10 @@ type InvoiceListItem = {
 };
 
 type InvoiceDetail = {
-  id: string; batchId: string; docId: string; status: InvoiceStatus;
+  id: string; batchId: string; docId: string; filename: string | null; status: InvoiceStatus;
+  totalPaise: number | null; promptVersion: string | null;
+  holdReason: 'AWAITING_RECEIPT' | 'MANUAL' | 'CREDIT_NOTE_REQUESTED' | null; holdExpiresOn: string | null;
+  failure: { reason: string; detail: string | null } | null;
   requiredRole: Role | null; amountAtRiskPaise: number;
   vendor: { id: string; name: string; gstin: string } | null;
   po: { id: string; poNumber: string } | null;
@@ -729,7 +739,12 @@ type InvoiceDetail = {
 **Decision rules (enforced server-side)**
 
 - `approve` from `ready`, or from `exception` when no `block` exception is open; a manager or above may waive a `block` exception with a reason.
-- `reject` from `ready`, `exception` or `on_hold`; `hold` from `ready` or `exception`.
+- `reject` from `ready`, `exception` or `on_hold`; `hold` from `ready` or `exception`. Everything but a plain `approve` needs a `reason` (400 `VALIDATION_FAILED`).
+- `request_credit_note` (decided 2026-12-27, decision 0037) only from `exception`, and only while an open exception allows it (`allowedActions`: price, quantity and tax codes; not `BANK_CHANGED` or `DUPLICATE_INVOICE`), with the actor's role meeting `required_role`. Effect: the invoice moves to `on_hold` with hold reason `CREDIT_NOTE_REQUESTED`. It is never an approval. From `on_hold` the only decision left is `reject`.
+- A hold a person placed (`hold` or `request_credit_note`) is theirs to release: the hold-expiry sweep and re-evaluation of the PO group never move it. `InvoiceDetail.holdReason` is `AWAITING_RECEIPT` (routing waited for a receipt), `MANUAL` or `CREDIT_NOTE_REQUESTED`, derived from the latest decision, so no column was added.
+- `reject`, and an `approve` that waives a block exception, evaluate the invoice's PO group again; a rejected invoice adds nothing to the running totals (so rejecting a duplicate clears the `QTY_OVER_RECEIVED` it caused on a later invoice).
+- Field fixes (`PATCH /v1/invoices/:id/fields/:name`, any signed-in role, only from `ready`, `exception` or `on_hold`): the value is normalised like an extracted one (400 if it is not valid), a `corrections` row records old and new value and the actor, and a `field_extractions` row with `prompt_version = 'manual'` (grounded, confidence 1) replaces the extracted value for that field; the old row stays. The normalised invoice or line value is updated, then validate, match and route run again for the invoice's group. A corrected field never raises `FIELD_UNVERIFIED`; `CitedValue.correctedBy` carries the actor's role.
+- `POST /v1/invoices/:id/reprocess` (any signed-in role) starts one Workflow instance per document and prompt version, id `reprocess-<docId>-<version with . and @ as ->`. Only flat-schema prompts (`extract.invoice@v2` to `@v4`) can be replayed; a version the invoice already has rows for, or an approved or rejected invoice, is 409. The new rows are stored under the new version and the invoice follows them; corrections are applied again on top; the old version's rows are never touched. Replays count against the batch's provider-request budget, and a refused request leaves the invoice as it was.
 - The actor’s role must meet `required_role` and the actor’s approval limit must cover the invoice total, else 403 `FORBIDDEN_ROLE`.
 - `expectedStatus` must match the current status, else 409 `INVALID_STATE` (two reviewers on one invoice).
 
@@ -781,7 +796,8 @@ The security model assumes every invoice is hostile: no text inside a document c
 
 | Key | Contents |
 | --- | --- |
-| `config:limits` | Caps on the public sample route: calls per IP per minute and sample batches per Pacific day. Seed file `apps/api/config/limits.default.json`; schema in `packages/contracts` (decision 0023) |
+| `config:explain_limit` | Optional integer: the most invoices the exception agent explains in one batch; the rest get the deterministic template. Absent means no cap. It bounds Gemini requests on a demo run (decision 0035, 0036) |
+| `config:limits` | Caps on the public sample route: calls per IP per minute and sample batches per Pacific day. Also `batch.geminiRequests`, a hard per-batch cap on provider requests (default 80, decision 0036). Seed file `apps/api/config/limits.default.json`; schema in `packages/contracts` (decision 0023) |
 | `config:models` | Model entries with their free-tier limits (RPM, TPM, RPD, throttle %), a fallback chain per purpose (`classify`, `extract`, `agent`, `ask`), the embedding model and the daily-usage table (`model_usage`). Defaults: Flash-Lite for classify, extract, agent; Flash for ask; Workers AI `gpt-oss-20b` last. Seed file `apps/api/config/models.default.json`; schema in `packages/contracts` (decisions 0001, 0006) |
 | `config:policy` | The policy JSON from the Routing section |
 | `config:prices` | Billed price per model (0 on free tiers), dated paid-equivalent reference prices in micro-USD (pick by call date), and the INR exchange rate (decision 0011) |
@@ -898,7 +914,7 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
   Sub-task (from T-09): tag each failed case with the first stage that diverged from its label (extraction, grounding), and add `--repeat` to the runner.
 - [ ] T-18 BatchAgent, ReconcileWorkflow and events
 
-  Done when US-03 passes, running the sample batch twice gives AI Gateway cache hits on the second run and adds no `model_usage` requests (the real protection for the Gemini daily quota; the report states the gateway's cache TTL and whether it covers a second run, decision 0023), and a step forced to throw on its first attempt resumes with no duplicate rows (asserted by row counts). The hold-expiry sweep (re-route every `on_hold` invoice past `holdExpiresOn`) runs at batch start and at GRN import, and running it twice changes nothing.
+  Done when US-03 passes on the fan-out (decision 0035): the sample batch runs to `done` on the Free plan with no instance over 40 external or 800 Cloudflare-service subrequests and no step over 40 (the per-step counts are in the Worker logs), a failed document does not block the others, and running the sample batch twice gives AI Gateway cache hits on the second run and adds no `model_usage` requests (the real protection for the Gemini daily quota; the report states the gateway's cache TTL and whether it covers a second run, decision 0023), and a step forced to throw on its first attempt resumes with no duplicate rows (asserted by row counts). The hold-expiry sweep (re-route every `on_hold` invoice past `holdExpiresOn`) runs at batch start and at GRN import, and running it twice changes nothing.
 
   The parse step is its own Workflow step. A step failure caused by the CPU limit is mapped to the invoice failure reason `PARSE_CPU_LIMIT` only after the step's retries are exhausted (a retry usually lands on a warm isolate); a test forces a CPU-limit failure on every attempt and on the first attempt only (decisions 0024, 0028).
 
@@ -961,6 +977,7 @@ The biggest risk is scores that look great on synthetic data and mean little; th
 | Model output variance | A flaky eval gate | Temperature 0, Gateway cache, `--repeat 2` on prompt changes, 2-point regression tolerance |
 | Eval cost | Runs get skipped | Path-filtered eval job, cached reruns, a cheaper-model comparison run |
 | AI-written money code is subtly wrong | Silent rounding or matching bugs | Pure `packages/core`, property and golden tests, `AI_REVIEW.md` entries |
+| One Workflow instance cannot hold a batch on the Free plan (finding F15) | The first sample batch (40 documents) ran out of subrequests mid-run: later D1 calls failed with “Too many API requests by single Worker invocation”, and the batch never finished | Fan out: one instance per document, per PO group and per exception invoice, ordered by the BatchAgent (decision 0035). Budget per instance: under 40 external and 800 Cloudflare-service subrequests, under 40 per step; every step logs its counts |
 | UI work starts early | Pipeline ships half-verified | UI starts only after T-27 |
 
 | Open question | Default until decided |

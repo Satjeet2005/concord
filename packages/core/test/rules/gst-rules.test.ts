@@ -323,3 +323,34 @@ describe('TAX_MATH_ERROR', () => {
     expect(taxMathError(inv, 100)).toEqual([]);
   });
 });
+
+describe('TAX_MATH_ERROR with unverified totals (suppression)', () => {
+  const skip = (
+    ...t: Array<'taxableTotal' | 'cgstTotal' | 'sgstTotal' | 'igstTotal' | 'grandTotal'>
+  ) => new Set(t);
+  it('fires on a wrong total when the total is verified', () => {
+    expect(taxMathError(invoice({ totalPaise: 0 }), 100, skip())).toHaveLength(1);
+  });
+  it('does not fire the total check when the grand total is unverified', () => {
+    expect(taxMathError(invoice({ totalPaise: 0 }), 100, skip('grandTotal'))).toEqual([]);
+  });
+  it('an unverified taxable total skips taxable_sum and total, not the line checks', () => {
+    const bad = invoice({ taxablePaise: 5 });
+    expect(taxMathError(bad, 100, skip('taxableTotal'))).toEqual([]);
+    const lineBad = invoice({ taxablePaise: 5, lines: [line({ taxablePaise: 7 })] });
+    expect(taxMathError(lineBad, 100, skip('taxableTotal'))[0]?.facts.failedChecks).toContain(
+      'line_taxable:1',
+    );
+  });
+  it('an unverified cgst or sgst total skips the header cgst_sgst and total checks', () => {
+    expect(taxMathError(invoice({ cgstPaise: 1 }), 100, skip('cgstTotal'))).toEqual([]);
+    expect(taxMathError(invoice({ sgstPaise: 1 }), 100, skip('sgstTotal'))).toEqual([]);
+    expect(taxMathError(invoice({ cgstPaise: 1 }), 100, skip())).toHaveLength(1);
+  });
+  it('still reports other failed checks next to a skipped one', () => {
+    const inv = invoice({ totalPaise: 0, lines: [line({ taxablePaise: 7 })] });
+    expect(taxMathError(inv, 100, skip('grandTotal'))[0]?.facts.failedChecks).toContain(
+      'line_taxable:1',
+    );
+  });
+});

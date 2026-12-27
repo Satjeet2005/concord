@@ -7,8 +7,16 @@ import {
   priceOn,
 } from '@concord/contracts';
 import { pacificDate } from '@concord/core';
-import { APICallError, generateText, type LanguageModel, Output } from 'ai';
+import {
+  APICallError,
+  generateText,
+  type LanguageModel,
+  Output,
+  stepCountIs,
+  type ToolSet,
+} from 'ai';
 import type { ZodType } from 'zod';
+import { asBudgetError } from './budget';
 import { Throttle } from './throttle';
 
 /** One row of `llm_calls`. Ids are deterministic from the step key and attempt (PRD). */
@@ -83,6 +91,18 @@ export interface LlmRequest<T> {
   stepKey: string;
   batchId?: string;
   invoiceId?: string;
+  /** Read-only tools for a multi-step call (the exception agent). Each step is one provider request. */
+  tools?: ToolSet;
+  /** Step cap with tools. Default 6. */
+  maxSteps?: number;
+  /** Cap on output tokens per step. */
+  maxOutputTokens?: number;
+  /** Overrides `deps.outputMode` for this call. Tools and a response schema do not mix on Gemini, so the agent uses `json`. */
+  outputMode?: 'schema' | 'json';
+  /** Called after each step with the tool calls it made (best-effort progress, never awaited for the result). */
+  onStep?: (step: { toolCalls: Array<{ toolName: string; input: unknown }> }) => void;
+  /** Aborts the call (the agent's 45 s budget). */
+  abortSignal?: AbortSignal;
 }
 
 export interface LlmResult<T> {
@@ -197,7 +217,7 @@ export async function callLlm<T>(deps: LlmDeps, req: LlmRequest<T>): Promise<Llm
       deps.beforeRequest?.();
       const started = now();
       attempt++;
-      const plain = deps.outputMode === 'json';
+      const plain = (req.outputMode ?? deps.outputMode) === 'json';
       let res: Awaited<ReturnType<typeof generateText>>;
       try {
         res = await generateText({
@@ -208,8 +228,22 @@ export async function callLlm<T>(deps: LlmDeps, req: LlmRequest<T>): Promise<Llm
           ...(plain ? {} : { output: Output.object({ schema: req.schema }) }),
           system: req.system,
           prompt: req.prompt,
+          ...(req.tools ? { tools: req.tools, stopWhen: stepCountIs(req.maxSteps ?? 6) } : {}),
+          ...(req.maxOutputTokens ? { maxOutputTokens: req.maxOutputTokens } : {}),
+          ...(req.abortSignal ? { abortSignal: req.abortSignal } : {}),
+          ...(req.onStep
+            ? {
+                onStepFinish: (st: { toolCalls: Array<{ toolName: string; input: unknown }> }) =>
+                  req.onStep?.({
+                    toolCalls: st.toolCalls.map((c) => ({ toolName: c.toolName, input: c.input })),
+                  }),
+              }
+            : {}),
         });
       } catch (e) {
+        // The batch budget refused before anything was sent: not a provider request, not retried.
+        const budget = asBudgetError(e);
+        if (budget) throw budget;
         // A request that reached the provider counts against its quota whatever came back (4xx,
         // 5xx, 429, a body that did not parse) and keeps its RPM slot. Only a gateway cache hit is free.
         await deps.sink.recordRequest(key, now(), { input: 0, output: 0 });
@@ -258,7 +292,13 @@ export async function callLlm<T>(deps: LlmDeps, req: LlmRequest<T>): Promise<Llm
         cacheHit,
         createdAt: at,
       });
-      if (!cacheHit) await deps.sink.recordRequest(key, at, { input, output });
+      if (!cacheHit) {
+        await deps.sink.recordRequest(key, at, { input, output });
+        // A tool loop is one provider request per step: count the extra ones so the quota stays honest.
+        for (let extra = 1; extra < (res.steps?.length ?? 1); extra++) {
+          await deps.sink.recordRequest(key, at, { input: 0, output: 0 });
+        }
+      }
       return {
         output: (plain ? parseJsonText(res.text, req.schema) : res.output) as T,
         model: key,

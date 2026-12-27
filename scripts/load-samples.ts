@@ -8,6 +8,7 @@
  * Needs rendered PDFs (`uv run datagen --seed 42`, not `--no-pdf`). Reads CONCORD_BASE_URL and
  * CONCORD_CI_TOKEN; the token is only sent as the Authorization header. Safe to re-run (upsert).
  */
+import './net-setup';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 

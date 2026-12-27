@@ -1,5 +1,5 @@
-import { and, eq } from 'drizzle-orm';
-import type { Db } from '../db/client';
+import { and, eq, inArray } from 'drizzle-orm';
+import { type Db, inChunks } from '../db/client';
 import { embeddingCache } from '../db/schema';
 import { sha256Hex } from '../security';
 
@@ -44,5 +44,18 @@ export class EmbeddingCache {
         target: [embeddingCache.textHash, embeddingCache.model],
         set: { dims: vector.length, vector: bytes as never, createdAt: now },
       });
+  }
+
+  /** Many hashes in a few statements (D1 limits bound parameters and subrequests). */
+  async getMany(hashes: string[], model: string): Promise<Map<string, Float32Array>> {
+    const out = new Map<string, Float32Array>();
+    const rows = await inChunks(hashes, (part) =>
+      this.db
+        .select()
+        .from(embeddingCache)
+        .where(and(inArray(embeddingCache.textHash, part), eq(embeddingCache.model, model))),
+    );
+    for (const r of rows) out.set(r.textHash, toVector(r.vector as unknown as ArrayBuffer));
+    return out;
   }
 }

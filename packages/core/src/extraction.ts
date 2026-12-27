@@ -168,6 +168,25 @@ function normalise(
   return tidy(raw);
 }
 
+/**
+ * The canonical value of a field a person typed (T-22). Same rules as extraction, so a corrected
+ * value is stored the way an extracted one is. Null when the text is not a valid value of its kind
+ * (an unreadable amount, a date that does not exist).
+ */
+export function normaliseField(
+  scope: 'header' | 'line',
+  field: string,
+  raw: string,
+): string | number | null {
+  const kind = (FIELD_KINDS as Record<string, FieldKind>)[field];
+  if (kind === undefined) return null;
+  const known = scope === 'header' ? HEADER_FIELDS : LINE_FIELDS;
+  if (!(known as readonly string[]).includes(field)) return null;
+  const v = raw.trim();
+  if (v === '') return null;
+  return normalise(scope, field, kind, v);
+}
+
 function groundOne(
   doc: ParsedDocument,
   scope: Scope,

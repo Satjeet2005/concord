@@ -256,3 +256,51 @@ Copy this block to the top of the list below.
 - **What the code did:** `hooks.ts` loaded fixtures with `import('./fixtures')` behind `USE_FIXTURES`, a constant exported from another module. The bundler still emitted the fixtures chunk, with `CONCORD_FIXTURE_DATA` and vendor names, in `build/client`.
 - **How it was caught:** the new production-build test (`apps/web/test/prod-build.test.tsx`) greps the built output.
 - **Fix and test:** the import is now guarded by a literal `import.meta.env.DEV` at the call site; the same test passes.
+
+### 2026-12-26 · T-19 · awaiting a Drizzle query builder ran it, then `db.batch` failed
+
+- status: draft
+- ticket: T-19
+- what the code did: `Promise.all(rows.map(async (r) => db.insert(...)))` returned builders from async functions. Awaiting a builder executes it, so the rows were written once directly and `db.batch` then received already-run objects ("query._prepare is not a function").
+- how it was caught: the first pipeline test run.
+- fix and guard: ids are computed first and builders are built synchronously (comment in `match.ts`). Covered by `pipeline.test.ts` and `pipeline-dataset.test.ts`.
+
+### 2026-12-26 · T-18 · `inArray` with 160 ids exceeded D1's bound-parameter limit
+
+- status: draft
+- ticket: T-18
+- what the code did: `inArray(col, ids)` over a whole batch put 160+ parameters in one statement; D1 allows 100.
+- how it was caught: the dataset test (160 invoices); a 5-invoice test never reached the limit.
+- fix and test: `inChunks` in `db/client.ts`; `pipeline-dataset.test.ts` is the regression test.
+
+### 2026-12-26 · T-19 · the test throttle spun on the real clock
+
+- status: draft
+- ticket: T-19
+- what the code did: the dataset test used the default model config (RPM limits), so the throttle really waited between mock calls; the run took over 10 minutes.
+- how it was caught: the run time.
+- fix: `test/helpers/models.ts` `noPacing()`.
+
+### 2026-12-26 · T-19 · TAX_MATH_ERROR fired on an unverified total
+
+- status: draft
+- ticket: T-19
+- what the code did: a null or unverified grand total became 0 in the evaluator, so the `total` check failed and raised `TAX_MATH_ERROR` next to `FIELD_UNVERIFIED` (c_0039): two exceptions for one cause.
+- how it was caught: the downstream check on the real @v4 run; the oracle run never leaves a total unverified.
+- tests added: `gst-rules.test.ts` (firing and non-firing with unverified totals). Rule recorded in decision 0032 and the PRD suppression list.
+
+### 2026-12-27 · T-18/T-21 · no per-batch request cap; staging crossed the 150-request limit
+
+- status: draft
+- ticket: T-18, T-21
+- what the code did: every tool-loop step counted as a provider request, and only the daily cap in `model_usage` existed. Two sample batches cost about 73 to 74 requests each, so staging reached 180 against the user's hard cap of 150.
+- how it was caught: the `model_usage` report after the run, not by the code. The second run was stopped by hand.
+- fix: `LimitsConfig.batch.geminiRequests` (default 80), a D1 gate (`llm/budget.ts`) reserved before every provider request and refunded on a gateway cache hit. At the cap, extraction fails the document with `PROVIDER_QUOTA` and explain steps store templates with reason BUDGET. Tests: `budget.test.ts`, `explain.test.ts`.
+
+### 2026-12-27 · T-21 · agent citations and tool use on the real model (prompt v1)
+
+- status: draft
+- ticket: T-21
+- what the code did: with prompt v1 the real model gave citations with `kind` but no `clauseId`/`invoiceId`, cited a duplicate invoice id the verifier did not allow, and called tools for facts already in the prompt (12 agent calls cost about 56 requests). 3 of 11 invoices fell back (27%, gate under 10%).
+- how it was caught: the first real-model run on staging; the mock model had always followed the format.
+- fix: prompt v2 (explicit citation shapes), `duplicateOf` ids citable, then v3 with the context assembled by code and at most 3 steps. Real-model result for v3 still to be measured.

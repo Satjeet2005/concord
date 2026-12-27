@@ -31,6 +31,17 @@ describe('clean invoice', () => {
     expect(r.matches.map((m) => [m.invoiceLineNo, m.poLineNo, m.split])).toEqual([[1, 1, false]]);
     expect(r.billedDelta).toEqual({ 1: 10_000 });
   });
+  it('reports, per matched line, what was billed before and accepted so far', () => {
+    const e = env();
+    const r = evaluateInvoice(e, invoice('A', [ln(1)]), { billed: { 1: 3_000 }, earlier: [] });
+    expect(r.toDate).toEqual({
+      1: { billedMilli: 3_000, acceptedMilli: e.po?.acceptedByLine[1] ?? 0 },
+    });
+  });
+  it('has no entry for an unmatched line', () => {
+    const r = evaluateInvoice(env({ po: null }), invoice('A', [ln(1)]), fresh);
+    expect(r.toDate).toEqual({});
+  });
 });
 
 describe('VENDOR_MISMATCH', () => {

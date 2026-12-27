@@ -17,7 +17,14 @@ import { callLlm, type LlmDeps, type LlmResult } from '../llm';
 import { PROMPTS, promptVersion } from '../prompts';
 
 /** Prompt versions in use (decision 0027: v1's nested schema is rejected by Gemini). */
-const PROMPT_EXTRACT = 'extract.invoice@v4' as const;
+export const PROMPT_EXTRACT = 'extract.invoice@v4' as const;
+/** Extraction prompts a reprocess may replay: v1's nested schema is refused by Gemini, so only the flat ones. */
+export type ExtractPrompt = 'extract.invoice@v2' | 'extract.invoice@v3' | 'extract.invoice@v4';
+export const REPLAYABLE_EXTRACT_PROMPTS: readonly ExtractPrompt[] = [
+  'extract.invoice@v2',
+  'extract.invoice@v3',
+  'extract.invoice@v4',
+];
 const PROMPT_REPAIR = 'extract.repair@v2' as const;
 
 /** Document text goes in a delimited block; the prompt says everything inside is data. */
@@ -67,6 +74,8 @@ export interface ExtractOptions {
   stepKey: string;
   batchId?: string;
   invoiceId?: string;
+  /** The extraction prompt; default is the current one. Only a reprocess sets it. */
+  prompt?: ExtractPrompt;
 }
 
 /** Spans cited by the failed fields, plus every id the model used, so the repair prompt is short. */
@@ -188,8 +197,8 @@ export async function extractInvoice(
 
   const first = await callLlm(deps, {
     ...base,
-    promptVersion: promptVersion(PROMPT_EXTRACT),
-    system: PROMPTS[PROMPT_EXTRACT],
+    promptVersion: promptVersion(opts.prompt ?? PROMPT_EXTRACT),
+    system: PROMPTS[opts.prompt ?? PROMPT_EXTRACT],
     prompt: documentBlock(opts.contentId, text),
     schema: FlatAnswer,
     stepKey: `${opts.stepKey}:extract`,

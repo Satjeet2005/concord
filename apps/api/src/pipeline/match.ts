@@ -28,6 +28,7 @@ import {
   purchaseOrders,
   vendors,
 } from '../db/schema';
+import { effectiveFields } from './fields';
 import { evalPolicy } from './policy';
 import type { PipelineDeps } from './types';
 
@@ -63,19 +64,22 @@ export async function planMatch(
   const byPo = new Map(pos.map((p) => [compact(p.poNumber), p]));
   const vs = await db.select().from(vendors);
   const byGstin = new Map(vs.map((v) => [v.gstin ?? '', v]));
-  const poFields = await inChunks(
-    rows.map((r) => r.id),
-    (slice) =>
-      db
-        .select()
-        .from(fieldExtractions)
-        .where(
-          and(
-            inArray(fieldExtractions.invoiceId, slice),
-            eq(fieldExtractions.field, 'poNumber'),
-            eq(fieldExtractions.lineNo, 0),
+  const poFields = effectiveFields(
+    rows,
+    await inChunks(
+      rows.map((r) => r.id),
+      (slice) =>
+        db
+          .select()
+          .from(fieldExtractions)
+          .where(
+            and(
+              inArray(fieldExtractions.invoiceId, slice),
+              eq(fieldExtractions.field, 'poNumber'),
+              eq(fieldExtractions.lineNo, 0),
+            ),
           ),
-        ),
+    ),
   );
   const poText = new Map(poFields.map((f) => [f.invoiceId ?? '', f.valueRaw ?? f.valueNorm]));
   const keys = new Set<string>();
@@ -161,6 +165,16 @@ export function toEvalInvoice(inv: InvRow, lines: LineRow[], fields: FieldRow[])
       lineNo: f.lineNo ?? 0,
       field: f.field === 'quantity' ? ('qty' as const) : ('price' as const),
     }));
+  const totalFields = [
+    'taxableTotal',
+    'cgstTotal',
+    'sgstTotal',
+    'igstTotal',
+    'grandTotal',
+  ] as const;
+  const unverifiedTotals = totalFields.filter((n) =>
+    fields.some((f) => f.field === n && f.lineNo === 0 && f.grounded === 0),
+  );
   const evalLines: EvalLine[] = [...lines]
     .sort((a, b) => (a.lineNo ?? 0) - (b.lineNo ?? 0))
     .map((l) => {
@@ -194,6 +208,7 @@ export function toEvalInvoice(inv: InvRow, lines: LineRow[], fields: FieldRow[])
     ratesPrinted,
     rejected: inv.status === 'rejected',
     unverified,
+    unverifiedTotals,
     invoice: {
       invoiceDate: inv.invoiceDate ?? '',
       supplierGstin: inv.supplierGstin ?? '',
@@ -272,9 +287,21 @@ export async function matchGroup(
   const lineRows = await inChunks(ids, (slice) =>
     db.select().from(invoiceLines).where(inArray(invoiceLines.invoiceId, slice)),
   );
-  const fieldRows = await inChunks(ids, (slice) =>
-    db.select().from(fieldExtractions).where(inArray(fieldExtractions.invoiceId, slice)),
+  const fieldRows = effectiveFields(
+    rows,
+    await inChunks(ids, (slice) =>
+      db.select().from(fieldExtractions).where(inArray(fieldExtractions.invoiceId, slice)),
+    ),
   );
+  // An invoice a person put on hold stays on hold until a person acts (decision 0037).
+  const lastDecision = new Map<string, string>();
+  for (const d of (
+    await inChunks(ids, (slice) =>
+      db.select().from(decisions).where(inArray(decisions.invoiceId, slice)),
+    )
+  ).sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0))) {
+    lastDecision.set(d.invoiceId ?? '', d.action ?? '');
+  }
   const vs = await db.select().from(vendors);
   const vendorsByGstin = Object.fromEntries(
     vs.map((v) => [v.gstin ?? '', { bankHash: v.bankAccountHash ?? '' }]),
@@ -322,6 +349,17 @@ export async function matchGroup(
       asOf,
     );
     const risk = amountAtRisk(r.totalPaise ?? 0, views);
+    const heldByUser =
+      r.status === 'on_hold' &&
+      ['hold', 'request_credit_note'].includes(lastDecision.get(r.id) ?? '');
+    const nextStatus = heldByUser ? 'on_hold' : routed.status;
+    // A NO_RECEIPT whose receipt hold ran out carries the date, so its template says so.
+    const expiredOn =
+      routed.status === 'exception' && routed.holdExpired ? routed.holdExpiredOn : undefined;
+    const factsOf = (e: RuleException) =>
+      JSON.stringify(
+        e.code === 'NO_RECEIPT' && expiredOn ? { ...e.facts, holdExpiredOn: expiredOn } : e.facts,
+      );
     const lineIdByNo = new Map(
       lineRows.filter((l) => l.invoiceId === r.id).map((l) => [l.lineNo ?? 0, l.id]),
     );
@@ -337,6 +375,9 @@ export async function matchGroup(
           poLineId: m.poLineNo === null ? null : (loaded?.ids.get(m.poLineNo) ?? null),
           score: m.scorePpm / 1_000_000,
           parts: JSON.stringify(m.parts),
+          // `received_to_date_milli` holds the accepted quantity (received minus rejected).
+          billed: res.toDate[m.invoiceLineNo]?.billedMilli ?? 0,
+          accepted: res.toDate[m.invoiceLineNo]?.acceptedMilli ?? 0,
           status: m.status === 'unmatched' ? 'unmatched' : variance ? 'variance' : 'matched',
         },
       ];
@@ -355,7 +396,7 @@ export async function matchGroup(
             code: e.code,
             severity: e.severity,
             amountAtRiskPaise: e.amountAtRiskPaise,
-            facts: JSON.stringify(e.facts),
+            facts: factsOf(e),
             status: 'open',
             subject: e.subject,
             createdAt: deps.now(),
@@ -365,7 +406,11 @@ export async function matchGroup(
             set: {
               severity: e.severity,
               amountAtRiskPaise: e.amountAtRiskPaise,
-              facts: JSON.stringify(e.facts),
+              facts: factsOf(e),
+              // New facts make the stored sentence stale: it is dropped and the template reads in its place.
+              explanation: sql`CASE WHEN ${exceptions.facts} = ${factsOf(e)} THEN ${exceptions.explanation} ELSE NULL END`,
+              suggestedAction: sql`CASE WHEN ${exceptions.facts} = ${factsOf(e)} THEN ${exceptions.suggestedAction} ELSE NULL END`,
+              citations: sql`CASE WHEN ${exceptions.facts} = ${factsOf(e)} THEN ${exceptions.citations} ELSE NULL END`,
             },
           }),
       ),
@@ -379,6 +424,8 @@ export async function matchGroup(
             score: m.score,
             scoreParts: m.parts,
             status: m.status,
+            billedToDateMilli: m.billed,
+            receivedToDateMilli: m.accepted,
           })
           .onConflictDoUpdate({
             target: lineMatches.id,
@@ -387,19 +434,21 @@ export async function matchGroup(
               score: sql`excluded.score`,
               scoreParts: sql`excluded.score_parts`,
               status: sql`excluded.status`,
+              billedToDateMilli: sql`excluded.billed_to_date_milli`,
+              receivedToDateMilli: sql`excluded.received_to_date_milli`,
             },
           }),
       ),
       db
         .update(invoices)
         .set({
-          status: routed.status,
+          status: nextStatus,
           requiredRole: routed.requiredRole,
           amountAtRiskPaise: risk,
           updatedAt: deps.now(),
         })
         .where(eq(invoices.id, r.id)),
-      ...(routed.status === 'approved'
+      ...(routed.status === 'approved' && !heldByUser
         ? [
             db
               .insert(decisions)
@@ -423,7 +472,7 @@ export async function matchGroup(
       v: 1,
       type: 'invoice.status',
       invoiceId: r.id,
-      status: routed.status,
+      status: nextStatus,
       amountAtRiskPaise: risk,
       exceptionCodes: [...new Set(excs.map((e) => e.code))],
     });
