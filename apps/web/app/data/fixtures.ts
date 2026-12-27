@@ -3,7 +3,7 @@
  * never reaches a production bundle. The marker string below is what the production-build test
  * searches for.
  */
-import { decide } from '@concord/core';
+import { decide, releasedStatus } from '@concord/core';
 import policy from '../../../api/config/policy/ap_policy.json';
 import raw from '../../test/fixtures/dev.json';
 import viewer from '../../test/fixtures/viewer.json';
@@ -66,7 +66,12 @@ export function decideFixture(
     action: body.action,
     reason: body.reason ?? null,
     expectedStatus: body.expectedStatus,
-    invoice: { status: it.status, requiredRole: it.requiredRole, totalPaise: it.totalPaise ?? 0 },
+    invoice: {
+      status: it.status,
+      requiredRole: it.requiredRole,
+      totalPaise: it.totalPaise ?? 0,
+      holdReason: row.detail.holdReason,
+    },
     exceptions: row.detail.exceptions.map((e) => ({
       id: e.id,
       code: e.code,
@@ -82,7 +87,17 @@ export function decideFixture(
     const status = { INVALID_STATE: 409, FORBIDDEN_ROLE: 403, VALIDATION_FAILED: 400 }[r.code];
     throw new ApiError(status, r.code, r.message);
   }
-  const next: InvoiceStatus = r.nextStatus;
+  // A release routes the invoice again; the fixture has no router, so it goes where open exceptions say.
+  const next: InvoiceStatus =
+    r.nextStatus === 'reroute'
+      ? releasedStatus(
+          {
+            status: row.detail.exceptions.some((e) => e.status === 'open') ? 'exception' : 'ready',
+            requiredRole: it.requiredRole,
+          },
+          it.requiredRole ?? 'clerk',
+        ).status
+      : r.nextStatus;
   rows = rows.map((x) =>
     x.item.id === id
       ? {

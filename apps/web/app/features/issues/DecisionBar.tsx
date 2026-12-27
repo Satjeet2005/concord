@@ -1,3 +1,4 @@
+import type { HoldReason } from '@concord/core';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Keycap } from '../../components/ui/Keycap';
@@ -17,6 +18,7 @@ const DONE = {
   hold: 'put on hold',
   reject: 'rejected',
   request_credit_note: 'sent back for a credit note',
+  release: 'released',
 } as const;
 
 const ACTION_OF = {
@@ -24,18 +26,21 @@ const ACTION_OF = {
   reject: 'reject',
   hold: 'hold',
   credit: 'request_credit_note',
+  release: 'release',
 } as const;
 const REASON_TITLE = {
   approve: 'Approve and waive the block?',
   reject: 'Reject this invoice?',
   hold: 'Hold this invoice?',
   credit: 'Ask for a credit note?',
+  release: 'Release this hold?',
 } as const;
 const REASON_BUTTON = {
   approve: 'Approve',
   reject: 'Reject',
   hold: 'Hold',
   credit: 'Ask for credit note',
+  release: 'Release',
 } as const;
 
 export type DecisionTarget = {
@@ -44,6 +49,8 @@ export type DecisionTarget = {
   requiredRole: Role | null;
   amountAtRiskPaise: number;
   totalPaise: number | null;
+  /** Why an on-hold invoice is held: core lets a person release their own hold, not a receipt hold. */
+  holdReason?: HoldReason | null;
   /** The invoice's exceptions: core decides waive and credit-note availability from them. */
   exceptions: {
     id: string;
@@ -76,7 +83,9 @@ export function DecisionBar({
   const { role, reportError } = useSession();
   const { toast } = useToast();
   const { decide } = useDecision();
-  const [confirm, setConfirm] = useState<'approve' | 'reject' | 'hold' | 'credit' | null>(null);
+  const [confirm, setConfirm] = useState<
+    'approve' | 'reject' | 'hold' | 'credit' | 'release' | null
+  >(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [stale, setStale] = useState(false);
@@ -92,6 +101,7 @@ export function DecisionBar({
     status: target.status,
     requiredRole: target.requiredRole,
     totalPaise: target.totalPaise,
+    holdReason: target.holdReason,
     exceptions: target.exceptions,
     role,
   });
@@ -181,6 +191,7 @@ export function DecisionBar({
             </Button>
           )}
           {extra}
+          {btn('release', 'Release hold', () => setConfirm('release'))}
           {btn('hold', 'Hold', () => setConfirm('hold'))}
           {btn('request_credit_note', 'Ask for credit note', () => setConfirm('credit'))}
           {btn(

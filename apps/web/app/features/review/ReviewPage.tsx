@@ -21,7 +21,7 @@ import { scrollBehavior } from '../../lib/motion';
 import type { CitedValue, DecisionAction, InvoiceDetail } from '../../lib/types';
 import { DecisionBar } from '../issues/DecisionBar';
 import { ExceptionCard } from '../issues/ExceptionCard';
-import { ACTION_LABEL } from '../issues/facts';
+import { DECISION_LABEL, sortExceptions } from '../issues/facts';
 import { DocumentViewer, type ViewerField } from '../viewer/DocumentViewer';
 import { type EditTarget, FieldEditor } from './FieldEditor';
 
@@ -382,7 +382,7 @@ export function ReviewPage() {
         <div className="space-y-4">
           {d.exceptions.length > 0 && (
             <section aria-label="Exceptions" className="space-y-4">
-              {d.exceptions.map((ex) => (
+              {sortExceptions(d.exceptions).map((ex) => (
                 <ExceptionCard key={ex.id} exception={ex} item={item} original={original} />
               ))}
             </section>
@@ -448,8 +448,7 @@ export function ReviewPage() {
               <ol className="list-none space-y-2 p-0">
                 {d.decisions.map((x) => (
                   <li key={`${x.createdAt}-${x.actorName}`} className="text-[13px] text-ink">
-                    <span className="font-medium">{x.actorName}</span>{' '}
-                    {ACTION_LABEL[x.action].toLowerCase()}
+                    <span className="font-medium">{x.actorName}</span> {DECISION_LABEL[x.action]}
                     {x.reason && <span className="text-ink-secondary"> — {x.reason}</span>}
                     <span className="ml-2 text-[12px] text-ink-muted">
                       {new Date(x.createdAt).toLocaleString('en-IN')}
@@ -470,6 +469,7 @@ export function ReviewPage() {
             requiredRole: d.requiredRole,
             amountAtRiskPaise: d.amountAtRiskPaise,
             totalPaise: d.totalPaise,
+            holdReason: d.holdReason,
             exceptions: d.exceptions,
             label: d.vendor?.name ?? 'Invoice',
           }}

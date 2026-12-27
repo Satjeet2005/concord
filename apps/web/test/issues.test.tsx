@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ToastProvider } from '../app/components/ui/Toast';
-import { fixtureItems, resetFixtures } from '../app/data/fixtures';
+import { fixtureDetail, fixtureItems, resetFixtures } from '../app/data/fixtures';
 import { ExceptionCard } from '../app/features/issues/ExceptionCard';
 import { factValue } from '../app/features/issues/facts';
 import { IssuesPage } from '../app/features/issues/IssuesPage';
@@ -255,5 +255,49 @@ describe('Issues page (fixtures)', () => {
     renderIssues();
     await screen.findAllByRole('article');
     expect(await axeViolations()).toEqual([]);
+  });
+});
+
+describe('every exception on an invoice is shown, blocking first', () => {
+  it('sortExceptions: open before settled, block before review, stable otherwise', async () => {
+    const { sortExceptions } = await import('../app/features/issues/facts');
+    const xs = [
+      { id: 'a', status: 'waived', severity: 'block' },
+      { id: 'b', status: 'open', severity: 'review' },
+      { id: 'c', status: 'open', severity: 'block' },
+      { id: 'd', status: 'open', severity: 'review' },
+    ];
+    expect(sortExceptions(xs).map((x) => x.id)).toEqual(['c', 'b', 'd', 'a']);
+  });
+
+  it('an invoice with two or more open exceptions renders one card per exception, blocking first', async () => {
+    const multi = fixtureItems().find((i) => {
+      const d = fixtureDetail(i.id);
+      const open = d?.exceptions.filter((e) => e.status === 'open') ?? [];
+      return (
+        i.status === 'exception' &&
+        open.length >= 2 &&
+        open.some((e) => e.severity === 'block') &&
+        open.some((e) => e.severity === 'review')
+      );
+    });
+    if (!multi)
+      throw new Error('the dev split has no invoice with a blocking and a review exception');
+    const d = fixtureDetail(multi.id);
+    const open = d?.exceptions.filter((e) => e.status === 'open') ?? [];
+    renderIssues('cfo', `/issues?invoice=${encodeURIComponent(multi.id)}`);
+    await screen.findByRole('region', { name: 'Decision' });
+    const cards = await screen.findAllByRole('article');
+    expect(cards).toHaveLength(d?.exceptions.length ?? 0);
+    expect(screen.getByText(new RegExp(`${open.length} open exceptions`))).toBeTruthy();
+    // blocking cards come first
+    const blockIdx = cards.map((c) => /Blocks approval/.test(c.textContent ?? ''));
+    expect(blockIdx.indexOf(false)).toBeGreaterThanOrEqual(blockIdx.lastIndexOf(true));
+    for (const e of open)
+      expect(
+        screen.getByRole('article', {
+          name: new RegExp(e.subject.slice(0, 20).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+        }),
+      ).toBeTruthy();
   });
 });

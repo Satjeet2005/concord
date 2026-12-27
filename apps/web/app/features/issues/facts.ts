@@ -1,5 +1,5 @@
 import { formatDate, formatInr, formatQty, formatRateBp } from '../../lib/money';
-import type { Citation, SuggestedAction } from '../../lib/types';
+import type { Citation, DecisionAction, SuggestedAction } from '../../lib/types';
 
 const FACT_LABEL: Record<string, string> = {
   invoicePricePaise: 'Invoice price',
@@ -88,3 +88,26 @@ export const ACTION_LABEL: Record<SuggestedAction, string> = {
   request_credit_note: 'Ask for a credit note',
   fix_field: 'Fix the field',
 };
+
+/** The past tense of a recorded decision, for the decisions list (a release is a decision too). */
+export const DECISION_LABEL: Record<DecisionAction, string> = {
+  approve: 'approved',
+  hold: 'put on hold',
+  reject: 'rejected',
+  request_credit_note: 'asked for a credit note',
+  release: 'released the hold',
+};
+
+/**
+ * Open exceptions first, blocking before review within each group; the API's order breaks ties. Every
+ * exception is shown: a person decides on the whole invoice, so none may hide behind another.
+ */
+export function sortExceptions<T extends { status: string; severity: string }>(
+  xs: readonly T[],
+): T[] {
+  const rank = (e: T) => (e.status === 'open' ? 0 : 2) + (e.severity === 'block' ? 0 : 1);
+  return xs
+    .map((e, i) => ({ e, i }))
+    .sort((a, b) => rank(a.e) - rank(b.e) || a.i - b.i)
+    .map((x) => x.e);
+}

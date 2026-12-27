@@ -73,6 +73,7 @@ const detailTarget = (id: string): DecisionTarget => {
     requiredRole: d.requiredRole,
     amountAtRiskPaise: d.amountAtRiskPaise,
     totalPaise: d.totalPaise,
+    holdReason: d.holdReason,
     exceptions: d.exceptions,
     label: 'Acme',
   };
@@ -149,7 +150,7 @@ describe('a 409 is not an error', () => {
 });
 
 const ROLES: Role[] = ['clerk', 'manager', 'cfo'];
-const ACTIONS: DecisionAction[] = ['approve', 'hold', 'reject', 'request_credit_note'];
+const ACTIONS: DecisionAction[] = ['approve', 'hold', 'reject', 'request_credit_note', 'release'];
 const body = (action: DecisionAction) => ({
   action,
   reason: 'check',
@@ -246,5 +247,54 @@ describe('role gating in the bar', () => {
     for (const b of screen.getAllByRole('button'))
       expect((b as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getByRole('button', { name: 'Approve and waive' })).toBeTruthy();
+  });
+});
+
+describe('release (contracts 1.1.0)', () => {
+  const held = (reason: 'MANUAL' | 'AWAITING_RECEIPT' | 'CREDIT_NOTE_REQUESTED') => ({
+    ...target('on_hold'),
+    holdReason: reason,
+  });
+
+  it('a person-placed hold can be released by anyone; a receipt hold cannot', () => {
+    const a = bar('on_hold', { role: 'clerk', tgt: held('MANUAL') });
+    expect(names()).toEqual(['Release hold', 'Reject']);
+    a.unmount();
+    bar('on_hold', { role: 'clerk', tgt: held('AWAITING_RECEIPT') });
+    expect(names()).toEqual(['Reject']);
+  });
+
+  it("a credit-note hold is a manager's to release: disabled for a clerk with core's reason", () => {
+    const a = bar('on_hold', { role: 'clerk', tgt: held('CREDIT_NOTE_REQUESTED') });
+    const btn = screen.getByRole('button', { name: 'Release hold' }) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    expect(btn.title).toBe('Only a manager or above may release a credit-note hold.');
+    a.unmount();
+    bar('on_hold', { role: 'manager', tgt: held('CREDIT_NOTE_REQUESTED') });
+    expect(
+      (screen.getByRole('button', { name: 'Release hold' }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+  });
+
+  it('holding then releasing returns the invoice to ready or exception, never on_hold or approved', async () => {
+    const inv = fixtureItems().find((i) => i.status === 'exception');
+    if (!inv) throw new Error('no exception fixture');
+    decideFixture(
+      inv.id,
+      { action: 'hold', reason: 'wait', reviewMs: 1, expectedStatus: 'exception' },
+      'clerk',
+    );
+    expect(fixtureDetail(inv.id)?.holdReason).toBe('MANUAL');
+    const t = detailTarget(inv.id);
+    bar('on_hold', { role: 'clerk', tgt: t });
+    fireEvent.click(screen.getByRole('button', { name: 'Release hold' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Release this hold?' });
+    fireEvent.change(within(dlg).getByLabelText('Reason'), { target: { value: 'PO arrived' } });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Release' }));
+    await waitFor(() =>
+      expect(['ready', 'exception']).toContain(fixtureItems().find((i) => i.id === inv.id)?.status),
+    );
+    expect(fixtureDetail(inv.id)?.holdReason).toBeNull();
+    expect(fixtureDetail(inv.id)?.decisions.at(-1)?.action).toBe('release');
   });
 });
