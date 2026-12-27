@@ -5,7 +5,9 @@
 import { allowedActions } from './agent';
 import { ROLE_ORDER, type Role } from './route';
 
-export type DecisionAction = 'approve' | 'hold' | 'reject' | 'request_credit_note';
+export type DecisionAction = 'approve' | 'hold' | 'reject' | 'request_credit_note' | 'release';
+
+export type HoldReason = 'AWAITING_RECEIPT' | 'MANUAL' | 'CREDIT_NOTE_REQUESTED';
 
 export interface DecideInput {
   readonly action: DecisionAction;
@@ -15,6 +17,8 @@ export interface DecideInput {
     readonly status: string;
     readonly requiredRole: Role | null;
     readonly totalPaise: number;
+    /** Why an `on_hold` invoice is held; null otherwise. Only `release` reads it. */
+    readonly holdReason?: HoldReason | null;
   };
   readonly exceptions: ReadonlyArray<{
     readonly id: string;
@@ -29,7 +33,8 @@ export interface DecideInput {
 export type DecideResult =
   | {
       readonly ok: true;
-      readonly nextStatus: 'approved' | 'on_hold' | 'rejected';
+      /** `reroute` (release): the caller routes the invoice again on current data; see `releasedStatus`. */
+      readonly nextStatus: 'approved' | 'on_hold' | 'rejected' | 'reroute';
       /** Open block exceptions a manager waived with this decision. */
       readonly waive: string[];
       readonly holdReason?: 'MANUAL' | 'CREDIT_NOTE_REQUESTED';
@@ -66,6 +71,12 @@ export function decide(i: DecideInput): DecideResult {
     case 'hold':
       allowed = status === 'ready' || status === 'exception';
       break;
+    case 'release':
+      // A person's hold (manual or credit note) is theirs to release; a receipt hold is the system's.
+      allowed =
+        status === 'on_hold' &&
+        (i.invoice.holdReason === 'MANUAL' || i.invoice.holdReason === 'CREDIT_NOTE_REQUESTED');
+      break;
     case 'request_credit_note':
       // Only where an open exception's suggested actions include it (price, quantity, tax codes).
       allowed =
@@ -80,6 +91,14 @@ export function decide(i: DecideInput): DecideResult {
   }
 
   // Stopping a payment is never blocked: a hold is open to every role whatever the tier or amount.
+  if (i.action === 'release') {
+    // Back to review, never to approved: no tier or limit applies, but a credit-note hold is a
+    // manager's call, because a clerk could not have placed it past the invoice's own tier.
+    if (i.invoice.holdReason === 'CREDIT_NOTE_REQUESTED' && rank(i.actor.role) < rank('manager')) {
+      return no('FORBIDDEN_ROLE', 'Only a manager or above may release a credit-note hold.');
+    }
+    return { ok: true, nextStatus: 'reroute', waive: [] };
+  }
   const need = i.invoice.requiredRole;
   if (i.action === 'hold')
     return { ok: true, nextStatus: 'on_hold', waive: [], holdReason: 'MANUAL' };
@@ -101,4 +120,48 @@ export function decide(i: DecideInput): DecideResult {
   }
   if (i.action === 'reject') return { ok: true, nextStatus: 'rejected', waive: [] };
   return { ok: true, nextStatus: 'on_hold', waive: [], holdReason: 'CREDIT_NOTE_REQUESTED' };
+}
+
+/**
+ * Where a released invoice goes, from the route computed on current data. Never `approved` (a
+ * released invoice is never touchless: an auto-approval becomes `ready` for its tier) and never
+ * back to waiting for a receipt (the person overrode that: an `exception`). `tier` is the role the
+ * total needs, used when the route carries none.
+ */
+export function releasedStatus<S extends string>(
+  routed: { readonly status: S; readonly requiredRole: Role | null },
+  tier: Role,
+): {
+  status: Exclude<S, 'approved' | 'on_hold'> | 'ready' | 'exception';
+  requiredRole: Role | null;
+} {
+  if (routed.status === 'approved') return { status: 'ready', requiredRole: tier };
+  if (routed.status === 'on_hold') {
+    return { status: 'exception', requiredRole: routed.requiredRole ?? tier };
+  }
+  return {
+    status: routed.status as Exclude<S, 'approved' | 'on_hold'>,
+    requiredRole: routed.requiredRole,
+  };
+}
+
+const ACTIONS: readonly DecisionAction[] = [
+  'approve',
+  'hold',
+  'reject',
+  'request_credit_note',
+  'release',
+];
+
+/**
+ * The decisions this actor may take on this invoice right now: `decide()` asked for each action
+ * (with a placeholder reason, since which actions exist does not depend on what the reason says).
+ * The UI shows exactly these.
+ */
+export function allowedDecisions(
+  i: Omit<DecideInput, 'action' | 'reason' | 'expectedStatus'>,
+): DecisionAction[] {
+  return ACTIONS.filter(
+    (action) => decide({ ...i, action, reason: 'x', expectedStatus: i.invoice.status }).ok,
+  );
 }

@@ -274,15 +274,18 @@ export async function sweepHolds(
   if (pastDue.length === 0) return { rerouted: [] };
   // A hold a person placed (a plain hold or a credit-note request) is theirs to release: the sweep
   // only moves holds that routing created while waiting for a receipt (decision 0037).
-  const userHeld = new Set(
-    (
-      await inChunks(
-        pastDue.map((r) => r.id),
-        (slice) => deps.db.select().from(decisions).where(inArray(decisions.invoiceId, slice)),
-      )
+  const latest = new Map<string, string>();
+  for (const d of (
+    await inChunks(
+      pastDue.map((r) => r.id),
+      (slice) => deps.db.select().from(decisions).where(inArray(decisions.invoiceId, slice)),
     )
-      .filter((d) => d.action === 'hold' || d.action === 'request_credit_note')
-      .map((d) => d.invoiceId),
+  ).sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0))) {
+    latest.set(d.invoiceId ?? '', d.action ?? '');
+  }
+  // Only the latest decision counts: a released hold is the system's again.
+  const userHeld = new Set(
+    [...latest].filter(([, a]) => a === 'hold' || a === 'request_credit_note').map(([id]) => id),
   );
   const expired = pastDue.filter((r) => !userHeld.has(r.id));
   if (expired.length === 0) return { rerouted: [] };

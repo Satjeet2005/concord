@@ -58,7 +58,13 @@ export const EXCEPTION_CODES = [
 export const ExceptionCode = z.enum(EXCEPTION_CODES);
 export type ExceptionCode = z.infer<typeof ExceptionCode>;
 
-export const DecisionAction = z.enum(['approve', 'hold', 'reject', 'request_credit_note']);
+export const DecisionAction = z.enum([
+  'approve',
+  'hold',
+  'reject',
+  'request_credit_note',
+  'release',
+]);
 export type DecisionAction = z.infer<typeof DecisionAction>;
 export const SuggestedAction = z.enum([
   'approve',

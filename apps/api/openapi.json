@@ -1540,7 +1540,7 @@
                           },
                           "action": {
                             "type": "string",
-                            "enum": ["approve", "hold", "reject", "request_credit_note"]
+                            "enum": ["approve", "hold", "reject", "request_credit_note", "release"]
                           },
                           "reason": {
                             "type": ["string", "null"]
@@ -2147,7 +2147,7 @@
                           },
                           "action": {
                             "type": "string",
-                            "enum": ["approve", "hold", "reject", "request_credit_note"]
+                            "enum": ["approve", "hold", "reject", "request_credit_note", "release"]
                           },
                           "reason": {
                             "type": ["string", "null"]
@@ -2370,7 +2370,7 @@
                 "properties": {
                   "action": {
                     "type": "string",
-                    "enum": ["approve", "hold", "reject", "request_credit_note"]
+                    "enum": ["approve", "hold", "reject", "request_credit_note", "release"]
                   },
                   "reason": {
                     "type": "string",
@@ -2411,8 +2411,8 @@
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["approved", "on_hold", "rejected"],
-                      "description": "the invoice status after the decision"
+                      "enum": ["approved", "on_hold", "rejected", "ready", "exception"],
+                      "description": "the invoice status after the decision; a release returns it to ready or exception"
                     }
                   },
                   "required": ["status"]
