@@ -7,8 +7,8 @@ const dev =
     : [route('dev/components', 'routes/dev.components.tsx')];
 
 export default [
+  index('routes/landing.tsx'),
   layout('routes/shell.tsx', [
-    index('routes/home.tsx'),
     route('drop', 'routes/drop.tsx'),
     route('live', 'routes/live.tsx'),
     route('queue', 'routes/queue.tsx'),
