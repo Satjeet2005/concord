@@ -8,6 +8,7 @@ import { makeDb } from '../src/db/client';
 import type { InvoiceLabel } from '../src/extract/accuracy';
 import { oracleModel } from '../src/extract/oracle';
 import { memorySink } from '../src/llm';
+import { d1RequestGate } from '../src/llm/budget';
 import { parseBytes } from '../src/parse/parse-document';
 import { UnpdfExtractor } from '../src/parse/unpdf-extractor';
 import { classifyHeuristic } from '../src/pipeline/classify';
@@ -46,6 +47,7 @@ const clear = async () => {
     'field_extractions',
     'invoice_lines',
     'invoices',
+    'request_counters',
     'documents',
     'batches',
     'blobs',
@@ -287,6 +289,37 @@ describe('reconcileBatch', () => {
     expect(f.results).toHaveLength(1);
     expect(f.results[0]?.doc_id).toBe('doc_junk');
     expect(['PDF_UNREADABLE', 'NO_TEXT_LAYER']).toContain(f.results[0]?.reason);
+  });
+
+  it('fails the documents after the per-batch request cap with PROVIDER_QUOTA / BATCH_BUDGET and finishes the batch', async () => {
+    await seedBatch();
+    const { deps } = await makeDeps();
+    const gate = d1RequestGate(t.d1, 'bat_1', 2);
+    const inner = deps.llm.resolve('x')?.model as unknown as {
+      doGenerate: (o: never) => Promise<unknown>;
+    };
+    const gated = {
+      ...inner,
+      doGenerate: async (o: never) => {
+        await gate.reserve();
+        return inner.doGenerate(o);
+      },
+    };
+    deps.llm = { ...deps.llm, resolve: () => ({ model: gated as never }) };
+    const state = await reconcileBatch(deps, new FakeSteps(), 'bat_1');
+    expect(state.status).toBe('done');
+    const f = await t.d1
+      .prepare('SELECT reason, detail FROM invoice_failures')
+      .all<{ reason: string; detail: string }>();
+    expect(f.results.length).toBeGreaterThan(0);
+    for (const r of f.results)
+      expect(r).toEqual({ reason: 'PROVIDER_QUOTA', detail: 'BATCH_BUDGET' });
+    // The first two requests got through, so some documents were extracted and none past the cap.
+    expect(await count('field_extractions')).toBeGreaterThan(0);
+    const used = await t.d1
+      .prepare("SELECT count FROM request_counters WHERE scope = 'batch:gemini'")
+      .first<{ count: number }>();
+    expect(used?.count).toBe(2);
   });
 
   it('never puts document text in an event or a failure row', async () => {
