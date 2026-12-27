@@ -271,3 +271,29 @@ describe('explain limit', () => {
     expect((await row())?.explanation).toContain('₹105');
   });
 });
+
+describe('duplicate citations', () => {
+  it('accepts the invoice a DUPLICATE_INVOICE fact names, even when it is not among the recent ones', async () => {
+    await t.d1
+      .prepare(
+        "UPDATE exceptions SET code='DUPLICATE_INVOICE', severity='block', subject='invoice', facts=?1",
+      )
+      .bind(JSON.stringify({ duplicateOf: 'inv_zzz', rule: 'NUMBER' }))
+      .run();
+    const answer = {
+      perException: [
+        {
+          exceptionId: 'exc_1',
+          summary: 'This repeats an earlier invoice number from the same vendor.',
+          suggestedAction: 'reject',
+          citations: [
+            { kind: 'clause', clauseId: 'AP-6.1' },
+            { kind: 'invoice', invoiceId: 'inv_zzz' },
+          ],
+        },
+      ],
+    };
+    const { deps } = depsWith([() => text(answer)]);
+    expect((await explainInvoice(deps, 'inv_1')).verified).toBe(true);
+  });
+});

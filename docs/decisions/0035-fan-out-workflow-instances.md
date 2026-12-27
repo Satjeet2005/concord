@@ -17,4 +17,18 @@ The first real sample batch (40 documents, 14 invoices) on staging errored with 
 In the failed instance, steps that began after the budget was spent failed on their first query, 0 seconds after starting, so the budget is shared across steps (per instance), not reset per step. See the measurement section below.
 
 ## Measurement
-(filled in from the staging run)
+Staging sample batch (40 documents, 14 invoices, explain limit 12), every instance logged a `subreq` line:
+
+| Stage | Instances | Max external | Max service | Max per step (ext + svc) | Over budget |
+| --- | --- | --- | --- | --- | --- |
+| ingest | 33 logged of 40 | 6 | 34 | 13 | 0 |
+| match | 8 | 0 | 30 | 20 | 0 |
+| explain | 11 | 12 | 49 | 31 | 0 |
+
+Summed over the 52 logged instances: 65 external and 1,069 service subrequests. One instance holding the whole batch would have gone over both Free-plan limits (50 and 1,000), which is what happened to the first run. The failed run also showed the scope: steps that started after the budget was spent failed on their first query, so the budget is per instance, not per step. I did not reproduce it with a deliberate probe: the failed run and these sums are the evidence.
+
+## Gateway cache
+Without a TTL header the gateway keeps an entry about 5 minutes, so a repeat of the first batch a day later got no hits. `googleModel` now sends `cf-aig-cache-ttl: 3600` (`CACHE_TTL_SECONDS`).
+
+## Exception agent on the real model (first run, prompt v1)
+11 invoices explained by the model: 8 verified (5 needed the retry), 3 fell back to templates plus `AGENT_UNVERIFIED` (27%, gate is under 10%). Causes from the logged checks: citations with a `kind` but no key (clauseId or invoiceId missing), and a citation of the invoice a DUPLICATE_INVOICE fact names, which the check did not allow (fixed: facts' invoice ids are citable). The model also called tools freely: 12 agent calls cost about 56 provider requests. Prompt `agent.exception@v2` spells out every citation shape and says not to call tools unless a fact is missing. Not yet run on the real model.

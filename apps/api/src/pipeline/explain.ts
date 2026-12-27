@@ -28,7 +28,7 @@ import { PROMPTS } from '../prompts';
 import { searchPolicy } from '../rag';
 import type { PipelineDeps } from './types';
 
-export const PROMPT_AGENT = 'agent.exception@v1';
+export const PROMPT_AGENT = 'agent.exception@v2';
 export const AGENT_TIMEOUT_MS = 45_000;
 export const AGENT_MAX_STEPS = 6;
 export const AGENT_MAX_OUTPUT_TOKENS = 1200;
@@ -136,7 +136,16 @@ function verifyContext(
     clausesSeen: seen,
     poLines: new Set(d.poLineRows.map((l) => `${d.po?.poNumber ?? ''}#${l.lineNo}`)),
     grns: new Set(d.grnRows.map((g) => g.grnNumber ?? '')),
-    invoices: new Set([inv.id, ...d.earlier.map((e) => e.id)]),
+    // Earlier invoices of the vendor, plus any invoice id a rule named in its facts (`duplicateOf`).
+    invoices: new Set([
+      inv.id,
+      ...d.earlier.map((e) => e.id),
+      ...ctxEx.flatMap((e) =>
+        Object.values(e.facts).filter(
+          (v): v is string => typeof v === 'string' && v.startsWith('inv_'),
+        ),
+      ),
+    ]),
   };
 }
 
