@@ -1,7 +1,7 @@
 {
   "version": "2026-12-01",
   "priceTolerancePct": {
-    "value": 2,
+    "value": 50,
     "source": "AP-4.2"
   },
   "qtyOverReceivedMilli": {
