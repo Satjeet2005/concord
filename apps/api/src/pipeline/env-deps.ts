@@ -9,6 +9,7 @@ import { CustomExtractor } from '../parse/custom-extractor';
 import { UnpdfExtractor } from '../parse/unpdf-extractor';
 import { VectorizeStore, WorkersAiEmbedder } from '../rag';
 import { D1BlobStore } from '../storage';
+import { meterD1, meterFetch, meterService, type SubrequestMeter } from './meter';
 import { routePolicy, taxRoundingPaise } from './policy';
 import type { PipelineDeps } from './types';
 
@@ -24,7 +25,17 @@ export async function pipelineDeps(
   env: Env,
   report: PipelineDeps['report'],
   now: () => number = Date.now,
+  meter?: SubrequestMeter,
 ): Promise<PipelineDeps> {
+  if (meter) {
+    env = {
+      ...env,
+      DB: meterD1(env.DB, meter),
+      CONFIG: meterService(env.CONFIG, meter),
+      AI: meterService(env.AI, meter),
+      POLICY_INDEX: meterService(env.POLICY_INDEX, meter),
+    };
+  }
   const kvModels = await env.CONFIG.get('config:models');
   const cfg = ModelsConfig.parse(kvModels ? JSON.parse(kvModels) : models);
   const primary = cfg.purposes.extract[0] ?? 'gemini-3.5-flash-lite';
@@ -44,6 +55,7 @@ export async function pipelineDeps(
         apiKey,
         modelId: entry.modelId,
         gateway: { accountId, gatewayId: env.AI_GATEWAY_ID, token },
+        ...(meter ? { fetchImpl: meterFetch(meter) } : {}),
       });
     },
   };
