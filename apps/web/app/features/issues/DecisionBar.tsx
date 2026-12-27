@@ -5,6 +5,8 @@ import { Keycap } from '../../components/ui/Keycap';
 import { Modal } from '../../components/ui/Overlay';
 import { useToast } from '../../components/ui/Toast';
 import { useDecision } from '../../data/hooks';
+import { STATUS_LABEL } from '../../lib/codes';
+import { ApiError } from '../../lib/http';
 import { useHotkeys } from '../../lib/keyboard';
 import { formatInr } from '../../lib/money';
 import { useSession } from '../../lib/session';
@@ -75,11 +77,22 @@ export function DecisionBar({
   const [confirm, setConfirm] = useState<'approve' | 'reject' | 'hold' | 'credit' | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const [stale, setStale] = useState(false);
   const openedAt = useRef(Date.now());
   // biome-ignore lint/correctness/useExhaustiveDependencies: the id is the trigger
   useEffect(() => {
     openedAt.current = Date.now();
+    setStale(false);
   }, [target.id]);
+
+  // The PRD's decision rules, so the bar offers only what the API accepts from this status.
+  const offers = {
+    approve: target.status === 'ready' || target.status === 'exception',
+    hold: target.status === 'ready' || target.status === 'exception',
+    reject: ['ready', 'exception', 'on_hold'].includes(target.status),
+    credit: target.status === 'exception' && wantsCredit,
+  };
+  const nothingToDo = !offers.approve && !offers.hold && !offers.reject;
 
   const allowed =
     target.requiredRole !== null &&
@@ -97,7 +110,9 @@ export function DecisionBar({
       toast(`${target.label} ${DONE[action]}`, 'success');
       onDecided(action);
     } catch (e) {
-      reportError(e);
+      // 409: someone else (or a rule) moved the invoice on. That is not an error to report.
+      if (e instanceof ApiError && e.status === 409) setStale(true);
+      else reportError(e);
       onStale?.();
     } finally {
       setBusy(false);
@@ -106,7 +121,7 @@ export function DecisionBar({
     }
   }
 
-  const canKey = !busy && !disabled;
+  const canKey = !busy && !disabled && offers.reject;
   const keys = useMemo(
     () => [{ key: 'r', handler: () => canKey && setConfirm('reject') }],
     [canKey],
@@ -119,36 +134,64 @@ export function DecisionBar({
         aria-label="Decision"
         className="fixed right-8 bottom-6 left-[calc(82px+2rem)] z-30 flex items-center justify-between gap-4 rounded-card bg-surface px-6 py-4 shadow-sticky"
       >
-        <p className="text-[13px] text-ink-secondary">
-          {allowed
-            ? `${formatInr(target.amountAtRiskPaise)} at risk`
-            : `Approving needs ${target.requiredRole ? ROLE_WORDS[target.requiredRole] : 'a higher role'}`}
+        <p className="text-[13px] text-ink-secondary" role={stale ? 'alert' : undefined}>
+          {stale
+            ? 'This invoice changed since you opened it.'
+            : nothingToDo
+              ? `A ${STATUS_LABEL[target.status].toLowerCase()} invoice has no decision left.`
+              : target.status === 'on_hold'
+                ? 'On hold. The only decision left is reject.'
+                : allowed
+                  ? `${formatInr(target.amountAtRiskPaise)} at risk`
+                  : `Approving needs ${target.requiredRole ? ROLE_WORDS[target.requiredRole] : 'a higher role'}`}
         </p>
         <div className="flex items-center gap-2">
+          {stale && (
+            <Button
+              onClick={() => {
+                setStale(false);
+                onStale?.();
+              }}
+            >
+              Refresh
+            </Button>
+          )}
           {extra}
-          <Button onClick={() => setConfirm('hold')} disabled={busy || disabled}>
-            Hold
-          </Button>
-          {wantsCredit && (
-            <Button onClick={() => setConfirm('credit')} disabled={busy || disabled || !allowed}>
+          {offers.hold && (
+            <Button onClick={() => setConfirm('hold')} disabled={busy || disabled || stale}>
+              Hold
+            </Button>
+          )}
+          {offers.credit && (
+            <Button
+              onClick={() => setConfirm('credit')}
+              disabled={busy || disabled || stale || !allowed}
+            >
               Ask for credit note
             </Button>
           )}
-          <Button onClick={() => setConfirm('reject')} disabled={busy || disabled || !allowed}>
-            Reject <Keycap>R</Keycap>
-          </Button>
-          <Button
-            variant="cta"
-            disabled={busy || disabled || !allowed}
-            onClick={() => setConfirm('approve')}
-            title={
-              allowed || !target.requiredRole
-                ? undefined
-                : `Needs ${ROLE_WORDS[target.requiredRole]}`
-            }
-          >
-            Approve as billed
-          </Button>
+          {offers.reject && (
+            <Button
+              onClick={() => setConfirm('reject')}
+              disabled={busy || disabled || stale || !allowed}
+            >
+              Reject <Keycap>R</Keycap>
+            </Button>
+          )}
+          {offers.approve && (
+            <Button
+              variant="cta"
+              disabled={busy || disabled || stale || !allowed}
+              onClick={() => setConfirm('approve')}
+              title={
+                allowed || !target.requiredRole
+                  ? undefined
+                  : `Needs ${ROLE_WORDS[target.requiredRole]}`
+              }
+            >
+              Approve as billed
+            </Button>
+          )}
         </div>
       </section>
 

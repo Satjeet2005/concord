@@ -311,3 +311,10 @@ Copy this block to the top of the list below.
 - What the code did: `AskPanel` and `ImpactPage` passed `useCurrentBatchId().batchId` to `POST /v1/ask` and `GET /v1/metrics/summary`. In dev on fixtures that id is `bat_fixture`, which means nothing to the API.
 - How it was caught: the Ask test asserted the exact request body and saw an extra `batchId: "bat_fixture"`.
 - Test added: `test/t24-screens.test.tsx` ("streams a verified answer…") asserts the body is `{ question }` when the batch is a fixture; both screens now drop the id when `isFixture`.
+
+## 2026-12-27 · T-24 · DocumentViewer cleanup threw and took the route down after Hold
+
+- status: draft
+- What the code did: the viewer's effect cleanup called `loaded?.destroy()` on whatever `getDocumentProxy` returned, assuming a `PDFDocumentProxy`. Live it was not (`loaded?.destroy is not a function`), so moving Issues to the next invoice after Hold threw inside the cleanup and hit the root error boundary. I first blamed the stale detail data and wrote a fixture test that passed, because its unpdf stub always had `destroy()`.
+- How it was caught: the stack from a live staging session.
+- Test added: `test/viewer-lifecycle.test.tsx` (a late load after the id changed is freed unused, a loaded document is freed on id change and unmount, a wrapper without `destroy()` does not throw). The viewer now frees through a guarded `release()`.

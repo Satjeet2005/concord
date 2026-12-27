@@ -21,6 +21,27 @@ type PdfPage = {
 };
 type PdfDoc = { numPages: number; getPage(n: number): Promise<PdfPage>; destroy(): Promise<void> };
 
+/**
+ * Frees a loaded document or a loading task, whatever shape unpdf handed back. A cleanup that throws
+ * takes the whole route down (it did, on the move to the next invoice), so every call is guarded.
+ */
+export function release(x: unknown): void {
+  const o = x as { destroy?: unknown; loadingTask?: { destroy?: unknown } } | null | undefined;
+  try {
+    const target =
+      typeof o?.destroy === 'function'
+        ? o
+        : typeof o?.loadingTask?.destroy === 'function'
+          ? o.loadingTask
+          : null;
+    const r = (target?.destroy as (() => unknown) | undefined)?.call(target);
+    if (r && typeof (r as Promise<unknown>).catch === 'function')
+      void (r as Promise<unknown>).catch(() => {});
+  } catch {
+    // already gone
+  }
+}
+
 const STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
 
 /** True when field key `k` is the active key or sits under it (`line.2` covers `line.2.quantity`). */
@@ -59,7 +80,7 @@ export function DocumentViewer({
 
   useEffect(() => {
     let dead = false;
-    let loaded: PdfDoc | null = null;
+    let loaded: unknown = null;
     setDoc(null);
     setError(null);
     setPage(1);
@@ -68,13 +89,15 @@ export function DocumentViewer({
       if (!res.ok) throw new Error(`Could not load the document (${res.status})`);
       const bytes = new Uint8Array(await res.arrayBuffer());
       const { getDocumentProxy } = await import('unpdf');
-      loaded = (await getDocumentProxy(bytes)) as unknown as PdfDoc;
-      if (dead) return void loaded.destroy();
-      setDoc(loaded);
+      const proxy = await getDocumentProxy(bytes);
+      // A load that finishes after unmount, or after the document id changed, is freed unused.
+      if (dead) return release(proxy);
+      loaded = proxy;
+      setDoc(proxy as unknown as PdfDoc);
     })().catch((e: Error) => !dead && setError(e.message));
     return () => {
       dead = true;
-      void loaded?.destroy();
+      release(loaded);
     };
   }, [url, headers]);
 
