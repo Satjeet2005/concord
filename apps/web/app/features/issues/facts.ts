@@ -45,7 +45,7 @@ const humanise = (k: string) =>
 export const factLabel = (k: string) => FACT_LABEL[k] ?? humanise(k);
 
 /** Units come from the key suffix the core rules use: Paise, Milli, Bp. Nothing is computed here. */
-export function factValue(k: string, v: number | string): string {
+export function factValue(k: string, v: unknown): string {
   if (typeof v === 'number') {
     if (k.endsWith('Paise')) return formatInr(v);
     if (k.endsWith('Milli')) return formatQty(v);
@@ -54,9 +54,16 @@ export function factValue(k: string, v: number | string): string {
     if (k.endsWith('Ppm')) return `${(v / 10_000).toFixed(1)}%`;
     return String(v);
   }
-  if (k === 'invoiceDate' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return formatDate(v);
-  if (/^[A-Z_]+$/.test(v)) return v.toLowerCase().replace(/_/g, ' ');
-  return v;
+  if (typeof v === 'string') {
+    if (k === 'invoiceDate' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return formatDate(v);
+    if (/^[A-Z_]+$/.test(v)) return v.toLowerCase().replace(/_/g, ' ');
+    return v;
+  }
+  // Facts come from rules that evolve (lists of rates, flags, nested detail): never hand React an object.
+  if (v === null || v === undefined) return '';
+  if (Array.isArray(v)) return v.map((x) => factValue(k, x)).join(', ');
+  if (typeof v === 'object') return JSON.stringify(v);
+  return String(v);
 }
 
 export function citationLabel(c: Citation): string {

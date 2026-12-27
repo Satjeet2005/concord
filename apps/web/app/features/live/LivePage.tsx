@@ -47,6 +47,7 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
 
   const items = list.data?.items ?? [];
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const byDoc = useMemo(() => new Map(items.map((i) => [i.docId, i])), [items]);
   const newest = useMemo(() => latestStatus(live.events), [live.events]);
   const feed = useMemo(() => feedFrom(live.events), [live.events]);
 
@@ -150,18 +151,19 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
         ) : (
           <ul className="list-none divide-y divide-row-border p-0">
             {docs.map(([docId, d]) => {
-              const inv = d.invoiceId ? byId.get(d.invoiceId) : undefined;
+              const inv = (d.invoiceId ? byId.get(d.invoiceId) : undefined) ?? byDoc.get(docId);
               const status = d.invoiceId ? (newest.get(d.invoiceId) ?? inv?.status) : undefined;
+              const kind = KIND[d.kind ?? 'unknown'] ?? 'Document';
+              // The file name when the list has it; before then the kind and a short document id.
+              const who = inv?.invoiceNumber ?? inv?.vendorName;
               return (
                 <GanttRow
                   key={docId}
-                  title={
-                    inv?.vendorName ?? inv?.filename ?? KIND[d.kind ?? 'unknown'] ?? 'Document'
-                  }
+                  title={inv?.filename ?? `${kind} ${docId.slice(-6)}`}
                   sub={
                     <>
-                      {KIND[d.kind ?? 'unknown']}
-                      {inv?.invoiceNumber && ` · ${inv.invoiceNumber}`}
+                      {kind}
+                      {who && ` · ${who}`}
                       {status && ` · ${STATUS_LABEL[status]}`}
                       {d.status === 'failed' && d.error && ` · ${d.error}`}
                     </>
