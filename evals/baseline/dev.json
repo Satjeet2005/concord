@@ -1,0 +1,24 @@
+{
+  "invoices": 160,
+  "metrics": {
+    "field_accuracy": 0.9984977466199298,
+    "grounded_rate": 0.997888198757764,
+    "route_accuracy": 0.99375,
+    "exception_recall": 1,
+    "exception_precision": 1,
+    "min_recall_by_code": 1,
+    "min_precision_by_code": 1
+  },
+  "counts": {
+    "false_approvals": 0,
+    "ready_ungrounded_fields": 0
+  },
+  "gates": {
+    "false_approvals": true,
+    "ready_ungrounded_fields": true,
+    "exception_recall": true,
+    "min_recall_by_code": true,
+    "exception_precision": true,
+    "field_accuracy": true
+  }
+}

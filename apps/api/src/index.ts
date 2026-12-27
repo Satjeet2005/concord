@@ -4,7 +4,7 @@ import { app } from './app';
 import { userForToken } from './auth';
 import type { Env } from './env';
 import { setBatchStarter } from './routes/batches';
-import { setReprocessStarter } from './routes/invoices';
+import { setEventPublisher, setReprocessStarter } from './routes/invoices';
 import { ReconcileWorkflow } from './workflow/reconcile-workflow';
 
 export { BatchAgent, ReconcileWorkflow };
@@ -19,6 +19,12 @@ setBatchStarter(async (env, batchId) => {
 setReprocessStarter(async (env, params) => {
   const agent = await getAgentByName<typeof env, BatchAgent>(env.BATCH_AGENT, params.batchId);
   return agent.reprocess(params);
+});
+
+// Decisions and corrections reach the batch's open screens as the same invoice.status event.
+setEventPublisher(async (env, batchId, e) => {
+  const agent = await getAgentByName<typeof env, BatchAgent>(env.BATCH_AGENT, batchId);
+  await agent.publish(e);
 });
 
 const WS_PROTOCOL = 'concord.v1';

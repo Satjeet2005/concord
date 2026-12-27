@@ -193,7 +193,7 @@ CREATE TABLE exceptions (id TEXT PRIMARY KEY, invoice_id TEXT, code TEXT, severi
 -- People, decisions, learning loop
 CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT, role TEXT CHECK (role IN ('clerk','manager','cfo')), approval_limit_paise INTEGER);
 CREATE TABLE decisions (id TEXT PRIMARY KEY, invoice_id TEXT, actor_id TEXT, action TEXT
-  CHECK (action IN ('approve','hold','reject','request_credit_note')), reason TEXT, review_ms INTEGER, created_at INTEGER);
+  CHECK (action IN ('approve','hold','reject','request_credit_note','release')), reason TEXT, review_ms INTEGER, created_at INTEGER);
 CREATE TABLE corrections (id TEXT PRIMARY KEY, invoice_id TEXT, line_no INTEGER, field TEXT, old_value TEXT, new_value TEXT,
   actor_id TEXT, created_at INTEGER, exported INTEGER DEFAULT 0);
 
@@ -500,7 +500,7 @@ For each invoice, score every (invoice line, PO line) pair on its PO, solve the 
 
 Routing is a deterministic function of exceptions, amounts and the approval matrix; retrieval only supplies the citations that explain a decision. The rules engine never waits on a vector search to decide anything.
 
-**Two forms of the same policy.** The generator writes `ap_policy.md` for people and retrieval, and `ap_policy.json` for code. Every JSON rule carries the clause id it comes from, so a rule-based exception cites its clause exactly without a search. `PUT /v1/config/policy` validates the JSON with zod and stores it in KV.
+**Two forms of the same policy.** The generator writes `ap_policy.md` for people and retrieval, and `ap_policy.json` for code. Every JSON rule carries the clause id it comes from, so a rule-based exception cites its clause exactly without a search. The policy JSON is bundled with the Worker and checked against the zod schema in CI (`route-policy.test.ts`); a change goes through a PR and a deploy (decision 0040).
 
 ```json
 {
@@ -693,7 +693,6 @@ This is the boundary the UI phase builds against: versioned under `/v1`, defined
 | POST | `/v1/masters/import` | Load vendors, POs, GRNs (the ERP seed). Needs the CI token. Any subset of the three lists; parents before children; at most 40 database statements per request, so `scripts/import-masters.ts` sends POs in small groups (decision 0015) | Counts of rows written |
 | GET | `/v1/masters/counts` | Rows now in the master tables. Needs the CI token | Counts |
 | POST | `/v1/grns` | `{ grnNumber, poNumber, receivedDate, lines: [{ poLineNo, qtyReceivedMilli, qtyRejectedMilli }] }`; re-evaluates the PO's invoices and the hold sweep | 201 `{ grnId, rematched, changed: invoiceId[] }`, 404, 409 duplicate number |
-| PUT | `/v1/config/policy` and `/v1/config/models` | Replace policy or model config (validated) | 200 |
 | POST | `/v1/policy/reindex` | Re-embed policy and contracts into Vectorize | 202 |
 | POST | `/v1/ask` | `{ question, batchId? }`; the answer is checked (`verifyAsk`) before it is streamed: every figure must be in a cited tool result, else it is withheld and `data-citations.verified` is false. 6 questions per IP per minute (`config:limits.ask`) | AI SDK UI message stream: `text-*` parts, then `data-citations` `{ verified, links: [{ resultId, kind, id, href }] }` |
 | GET | `/v1/metrics/summary` | Impact metrics by `batchId`, or `from` and `to` (Pacific dates, `YYYY-MM-DD`); no filter means everything | `MetricsSummary` |
@@ -742,12 +741,13 @@ type InvoiceDetail = {
 
 - `approve` from `ready`, or from `exception` when no `block` exception is open; a manager or above may waive a `block` exception with a reason.
 - `reject` from `ready`, `exception` or `on_hold`; `hold` from `ready` or `exception`. Everything but a plain `approve` needs a `reason` (400 `VALIDATION_FAILED`).
-- `request_credit_note` (decided 2026-12-27, decision 0037) only from `exception`, and only while an open exception allows it (`allowedActions`: price, quantity and tax codes; not `BANK_CHANGED` or `DUPLICATE_INVOICE`), with the actor's role meeting `required_role`. Effect: the invoice moves to `on_hold` with hold reason `CREDIT_NOTE_REQUESTED`. It is never an approval. From `on_hold` the only decision left is `reject`.
-- A hold a person placed (`hold` or `request_credit_note`) is theirs to release: the hold-expiry sweep and re-evaluation of the PO group never move it. `InvoiceDetail.holdReason` is `AWAITING_RECEIPT` (routing waited for a receipt), `MANUAL` or `CREDIT_NOTE_REQUESTED`, derived from the latest decision, so no column was added.
+- `request_credit_note` (decided 2026-12-27, decision 0037) only from `exception`, and only while an open exception allows it (`allowedActions`: price, quantity and tax codes; not `BANK_CHANGED` or `DUPLICATE_INVOICE`), with the actor's role meeting `required_role`. Effect: the invoice moves to `on_hold` with hold reason `CREDIT_NOTE_REQUESTED`. It is never an approval. From `on_hold` a person's hold can be released or rejected, and nothing else.
+- `release` (decided 2026-12-27, decision 0042) only from `on_hold` with hold reason `MANUAL` or `CREDIT_NOTE_REQUESTED`; `AWAITING_RECEIPT` is system-managed and not releasable (409). A reason is required (400). Roles: a `MANUAL` hold can be released by any role; a `CREDIT_NOTE_REQUESTED` hold needs a manager or above (403); no tier or approval-limit check applies, because a release is never an approval. Effect: the invoice is routed again on current data and goes to `ready` or `exception`, never straight to `approved`; a released invoice is never touchless (an auto-approval becomes `ready` for its tier, a receipt wait becomes `exception`, and it does not count in the touchless metric). Approving it afterwards needs the role its total requires. It is audit-logged in `decisions` like the others, and `invoice.status` is published with the new status. `packages/core` exports `allowedDecisions(...)`, the list of decisions an actor may take on an invoice, for the UI.
+- A hold a person placed (`hold` or `request_credit_note`) is theirs to release: the hold-expiry sweep and re-evaluation of the PO group never move it. `InvoiceDetail.holdReason` is `AWAITING_RECEIPT` (routing waited for a receipt), `MANUAL` or `CREDIT_NOTE_REQUESTED`, derived from the latest decision (a `release` ends it), so no column was added.
 - `reject`, and an `approve` that waives a block exception, evaluate the invoice's PO group again; a rejected invoice adds nothing to the running totals (so rejecting a duplicate clears the `QTY_OVER_RECEIVED` it caused on a later invoice).
 - Field fixes (`PATCH /v1/invoices/:id/fields/:name`, any signed-in role, only from `ready`, `exception` or `on_hold`): the value is normalised like an extracted one (400 if it is not valid), a `corrections` row records old and new value and the actor, and a `field_extractions` row with `prompt_version = 'manual'` (grounded, confidence 1) replaces the extracted value for that field; the old row stays. The normalised invoice or line value is updated, then validate, match and route run again for the invoice's group. A corrected field never raises `FIELD_UNVERIFIED`; `CitedValue.correctedBy` carries the actor's role.
 - `POST /v1/invoices/:id/reprocess` (any signed-in role) starts one Workflow instance per document and prompt version, id `reprocess-<docId>-<version with . and @ as ->`. Only flat-schema prompts (`extract.invoice@v2` to `@v4`) can be replayed; a version the invoice already has rows for, or an approved or rejected invoice, is 409. The new rows are stored under the new version and the invoice follows them; corrections are applied again on top; the old version's rows are never touched. Replays count against the batch's provider-request budget, and a refused request leaves the invoice as it was.
-- For `approve`, `reject`, a waiver and `request_credit_note`, the actor’s role must meet `required_role` and the actor’s approval limit must cover the invoice total, else 403 `FORBIDDEN_ROLE`. `hold` is open to every role whatever the tier or amount: stopping a payment is never blocked (decided 2026-12-27).
+- For `approve`, `reject`, a waiver and `request_credit_note`, the actor’s role must meet `required_role` and the actor’s approval limit must cover the invoice total, else 403 `FORBIDDEN_ROLE`. `hold` is open to every role whatever the tier or amount, and so is releasing a manual hold: stopping a payment is never blocked (decided 2026-12-27).
 - `expectedStatus` must match the current status, else 409 `INVALID_STATE` (two reviewers on one invoice).
 
 **Cross-cutting**
@@ -794,7 +794,7 @@ The security model assumes every invoice is hostile: no text inside a document c
 | Cost per invoice | Sum of `llm_calls` cost ÷ invoices processed |
 | Latency p50 / p95 | Final-status time − batch start time, per invoice |
 
-**Configuration (KV, zod-validated, versioned)**
+**Configuration (zod-validated).** Only `config:explain_limit`, `config:limits` and `config:models` are read from KV, and `scripts/push-config.ts` writes limits and models after validating them. Policy and prices are bundled files (`apps/api/config/`): a change goes through a PR and a deploy, so it is tested, pinned and auditable (decision 0040). The `config:policy`, `config:prices`, `config:prompts` and `prompt:*` rows below describe those bundled sources, not KV keys.
 
 | Key | Contents |
 | --- | --- |

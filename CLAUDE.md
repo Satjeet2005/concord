@@ -115,6 +115,7 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 - `pnpm install`: install workspace dependencies
 - `pnpm check`: Biome, `tsc -b`, Vitest
 - `pnpm test`: Vitest only
+- `pnpm tsx scripts/push-config.ts --target local|staging [--only limits,models] [--dry-run]`: validate limits and models with their zod schemas and write them to KV (decision 0040)
 - `pnpm format`: Biome with `--write`
 - `uv sync`: install Python workspace dependencies
 - `uv run pytest`: Python tests (datagen and evals)
@@ -131,6 +132,8 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 - `node --import tsx scripts/downstream-check.ts --report <report.json> [--simulate-payee]`: runs the extracted values (not the labels) through `evaluateSequence` and `route` on the dev split; route accuracy, per-code precision and recall, false approvals (exit 2 if any)
 - `pnpm tsx scripts/seed-auth.ts --target local|staging`: seed the demo users and token hashes (needs `CONCORD_TOKEN_CLERK`, `CONCORD_TOKEN_MANAGER`, `CONCORD_TOKEN_CFO`; never prints them)
 - `uv run python -m datagen.masters_fixture --write`: regenerate the masters sample that the API tests read
+- `uv run evals --split dev --base-url <url> --slice 30 --baseline evals/baseline/dev.json --comment-file c.md`: T-25 gate: exit 1 when any metric is worse by more than 2 points against the baseline report from main; writes the PR comment
+- `node --import tsx scripts/eval-gate.ts [--write-baseline]`: T-25 PR gate: re-scores `evals/baseline/dev-raw.json` with the current code, checks the rules and routing, compares with `evals/baseline/dev.json`; needs the generated dev split; zero requests
 - `pnpm e2e`: end-to-end smoke test against a running API (planned)
 - `uv run datagen --seed 42`: write vendors, catalogue and 200 cases, 120 of them with injections (masters, PDFs, labels, manifest) to `datagen/out/{dev,test}` (about 6 minutes; add `--no-pdf` or `--limit N` for a quick run)
 - `uv run pytest -m full`: render all 200 cases and check every PDF's text layer with `unpdf` (needs `pnpm install`; about 4 minutes; skipped by default)
@@ -199,3 +202,6 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0037 | 2026-12-27 | T-22: `decide()` in core, manual holds are the person's, manual field rows, stale explanations cleared, reprocess instance per document and version | `docs/decisions/0037-t22-decisions-corrections-reprocess.md` |
 | 0038 | 2026-12-27 | T-23: Ask answers verified before streaming (`verifyAsk`), metrics definitions, eval runs on existing tables, U-GAPS check | `docs/decisions/0038-t23-ask-metrics-evals.md` |
 | 0039 | 2026-12-27 | T-24: OpenAPI built from the contracts' schemas (routes stay plain Hono), served at `/v1/openapi.json`, CI drift check; contracts 1.0.0 with a hash freeze test | `docs/decisions/0039-t24-openapi-and-contract-freeze.md` |
+| 0040 | 2026-12-27 | Config is pushed by `scripts/push-config.ts`, not API routes (`PUT /v1/config/*` removed from the PRD); REST decisions and corrections publish `invoice.status` through the BatchAgent | `docs/decisions/0040-config-script-and-rest-events.md` |
+| 0041 | 2026-12-27 | T-25: free PR gate re-scores committed raw model output (2-point rule, no false-approval rise), PR comment via `gh`; real-model gate manual | `docs/decisions/0041-t25-eval-gate.md` |
+| 0042 | 2026-12-27 | `release` decision (manual hold: any role; credit-note hold: manager+), routed again to ready or exception, never touchless; `allowedDecisions` in core; contracts 1.1.0; decisions CHECK migration needs staging OK | `docs/decisions/0042-release-decision.md` |

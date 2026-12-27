@@ -33,6 +33,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Post the report to /v1/eval-runs (needs --base-url and CONCORD_CI_TOKEN).",
     )
+    p.add_argument(
+        "--baseline",
+        help="A report from main: exit 1 when any metric is worse by more than 2 points (T-25).",
+    )
+    p.add_argument("--comment-file", help="Write the PR comment (Markdown) here.")
     p.add_argument("--slice", type=int, default=None, help="Run only the first N cases.")
     return p
 
@@ -47,6 +52,7 @@ def validate(args: argparse.Namespace) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from .compare import comment, regressions
     from .runner import REQUESTS_PER_CASE, markdown, post_report, run
     from .stub import serve_stub
 
@@ -79,4 +85,16 @@ def main(argv: list[str] | None = None) -> int:
     print(markdown(report))
     if args.post:
         print(f"posted as eval run {post_report(report, args.base_url, token or '')}")
-    return 0 if report["gates_passed"] else 1
+    bad: list[dict] = []
+    baseline = None
+    if args.baseline:
+        baseline = json.loads(Path(args.baseline).read_text())
+        bad = regressions(report["metrics"], baseline["metrics"])
+        for b in bad:
+            print(
+                f"REGRESSION {b['metric']}: {b['baseline']:.3f} -> {b['current']:.3f} "
+                f"({b['worse_by'] * 100:.1f} points worse)"
+            )
+    if args.comment_file:
+        Path(args.comment_file).write_text(comment(report, baseline, bad))
+    return 0 if report["gates_passed"] and not bad else 1

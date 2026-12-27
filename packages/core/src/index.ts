@@ -9,8 +9,8 @@ export type {
 export { allowedActions, explainTemplate, sourceClause, verifyAgent } from './agent';
 export type { AskAnswerT, AskCitation, AskResult } from './ask';
 export { verifyAsk } from './ask';
-export type { DecideInput, DecideResult, DecisionAction } from './decide';
-export { decide } from './decide';
+export type { DecideInput, DecideResult, DecisionAction, HoldReason } from './decide';
+export { allowedDecisions, decide, releasedStatus } from './decide';
 export type {
   CitedIn,
   ExtractionIn,
