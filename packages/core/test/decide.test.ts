@@ -273,3 +273,43 @@ describe('decide: request_credit_note', () => {
     expect(fail(r)).toBe('FORBIDDEN_ROLE');
   });
 });
+
+describe('decide: hold is open to every role', () => {
+  const held = (action: 'hold' | 'reject') =>
+    decide(
+      base({
+        action,
+        reason: 'stop payment',
+        expectedStatus: 'exception',
+        invoice: { status: 'exception', requiredRole: 'cfo', totalPaise: 900_000_000 },
+        exceptions: [exc('PRICE_VARIANCE', 'review')],
+        actor: { role: 'clerk', approvalLimitPaise: 10_000_000 },
+      }),
+    );
+  it('a clerk can hold a CFO-tier invoice above their limit', () => {
+    expect(held('hold')).toEqual({
+      ok: true,
+      nextStatus: 'on_hold',
+      waive: [],
+      holdReason: 'MANUAL',
+    });
+  });
+  it('a clerk still cannot reject it', () => {
+    expect(fail(held('reject'))).toBe('FORBIDDEN_ROLE');
+  });
+  it('a hold still needs a reason and a valid state', () => {
+    expect(fail(decide(base({ action: 'hold', reason: null })))).toBe('VALIDATION_FAILED');
+    expect(
+      fail(
+        decide(
+          base({
+            action: 'hold',
+            reason: 'x',
+            expectedStatus: 'on_hold',
+            invoice: { status: 'on_hold', requiredRole: 'cfo', totalPaise: 1 },
+          }),
+        ),
+      ),
+    ).toBe('INVALID_STATE');
+  });
+});
