@@ -44,6 +44,8 @@ export const metricsRoutes = new Hono<UserVars>().get('/summary', requireUser, a
   );
   const withExc = new Set(excs.map((e) => e.invoiceId));
   const withFix = new Set(fixes.map((f) => f.invoiceId));
+  // A released invoice was stopped by a person: never touchless (decision 0042).
+  const withRelease = new Set(decs.filter((d) => d.action === 'release').map((d) => d.invoiceId));
   const humanTouched = new Set([
     ...fixes.map((f) => f.invoiceId),
     ...decs.filter((d) => d.actorId !== 'system:policy').map((d) => d.invoiceId),
@@ -51,7 +53,10 @@ export const metricsRoutes = new Hono<UserVars>().get('/summary', requireUser, a
 
   const touchless = rows.filter(
     (r) =>
-      (r.status === 'ready' || r.status === 'approved') && !withExc.has(r.id) && !withFix.has(r.id),
+      (r.status === 'ready' || r.status === 'approved') &&
+      !withExc.has(r.id) &&
+      !withFix.has(r.id) &&
+      !withRelease.has(r.id),
   ).length;
 
   const counts = new Map<string, number>();

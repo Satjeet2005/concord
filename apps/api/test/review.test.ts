@@ -746,3 +746,128 @@ describe('invoice.status events from the REST routes', () => {
     expect(r.status).toBe(200);
   });
 });
+
+describe('POST /v1/invoices/:id/decision: release (decision 0042)', () => {
+  const hold = (id: string, who: keyof typeof TOKENS, from = 'ready') =>
+    decide(id, who, { action: 'hold', reason: 'checking', expectedStatus: from });
+  const release = (id: string, who: keyof typeof TOKENS, b: Record<string, unknown> = {}) =>
+    decide(id, who, {
+      action: 'release',
+      reason: 'checked, all fine',
+      expectedStatus: 'on_hold',
+      ...b,
+    });
+
+  it('a manual hold is released by any role: back to ready, audit-logged, event published', async () => {
+    const seen: ConcordEvent[] = [];
+    setEventPublisher(async (_e, _b, e) => {
+      seen.push(e);
+    });
+    await seed({ id: 'inv_r', number: 'INV-1', date: '2026-12-01' });
+    await settle('inv_r');
+    expect((await hold('inv_r', 'cfo')).status).toBe(200);
+    seen.length = 0;
+    const r = await release('inv_r', 'clerk');
+    expect(r.status).toBe(200);
+    expect(await json(r)).toEqual({ status: 'ready' });
+    expect(await status('inv_r')).toBe('ready');
+    const row = await t.d1
+      .prepare("SELECT * FROM decisions WHERE action = 'release'")
+      .first<Record<string, unknown>>();
+    expect(row).toMatchObject({
+      actor_id: 'usr_clerk',
+      reason: 'checked, all fine',
+      review_ms: 1500,
+    });
+    expect(
+      seen.filter((e) => e.type === 'invoice.status' && e.invoiceId === 'inv_r').at(-1),
+    ).toMatchObject({
+      status: 'ready',
+    });
+    expect((await detail('inv_r')).holdReason).toBeNull();
+    // It is not approved by the release: a person still has to approve.
+    expect((await detail('inv_r')).decisions.map((d) => d.action)).toEqual(['hold', 'release']);
+    setEventPublisher(async () => {});
+  });
+
+  it('needs a reason; and an invoice that is not on hold, or waits for a receipt, cannot be released', async () => {
+    await seed({ id: 'inv_s', number: 'INV-2', date: '2026-12-01' });
+    await settle('inv_s');
+    expect((await release('inv_s', 'clerk', { expectedStatus: 'ready' })).status).toBe(409);
+    await hold('inv_s', 'clerk');
+    expect((await release('inv_s', 'clerk', { reason: undefined })).status).toBe(400);
+    expect((await release('inv_s', 'clerk', { reason: '  ' })).status).toBe(400);
+    expect(await status('inv_s')).toBe('on_hold');
+
+    await world({ received: null });
+    await seed({ id: 'inv_w', number: 'INV-3', date: '2026-12-01' });
+    await settle('inv_w');
+    expect(await status('inv_w')).toBe('on_hold');
+    expect((await detail('inv_w')).holdReason).toBe('AWAITING_RECEIPT');
+    const r = await release('inv_w', 'cfo');
+    expect(r.status).toBe(409);
+    expect(await status('inv_w')).toBe('on_hold');
+  });
+
+  it('a credit-note hold needs a manager to release; the exception is still there', async () => {
+    await seed({ id: 'inv_c', number: 'INV-4', date: '2026-12-01', price: 10500 });
+    await settle('inv_c');
+    await decide('inv_c', 'clerk', {
+      action: 'request_credit_note',
+      reason: 'billed too high',
+      expectedStatus: 'exception',
+    });
+    expect((await release('inv_c', 'clerk')).status).toBe(403);
+    expect(await status('inv_c')).toBe('on_hold');
+    const r = await release('inv_c', 'manager');
+    expect(await json(r)).toEqual({ status: 'exception' });
+    expect(await codes('inv_c')).toEqual(['PRICE_VARIANCE']);
+  });
+
+  it('release then approve still needs the role the total requires', async () => {
+    // 10 units at ₹50,000: about ₹5.9 lakh with GST, a manager-tier invoice
+    await seed({ id: 'inv_b', number: 'INV-5', date: '2026-12-01', price: 5_000_000 });
+    await settle('inv_b');
+    expect((await detail('inv_b')).requiredRole).toBe('manager');
+    // a clerk can stop it, and can let it go back to review, but cannot approve it
+    expect((await hold('inv_b', 'clerk', 'exception')).status).toBe(200);
+    expect((await release('inv_b', 'clerk')).status).toBe(200);
+    const d = await detail('inv_b');
+    expect(d.status).toBe('exception');
+    expect(d.requiredRole).toBe('manager');
+    const refused = await decide('inv_b', 'clerk', {
+      action: 'approve',
+      expectedStatus: 'exception',
+    });
+    expect(refused.status).toBe(403);
+    expect(
+      (await decide('inv_b', 'manager', { action: 'approve', expectedStatus: 'exception' })).status,
+    ).toBe(200);
+  });
+
+  it("a released invoice is never touchless, and a later receipt hold is the system's again", async () => {
+    await seed({ id: 'inv_t', number: 'INV-6', date: '2026-12-01' });
+    await settle('inv_t');
+    const touchless = async () =>
+      (await json(await call('GET', '/v1/metrics/summary?batchId=b1', 'cfo'))).touchless.count;
+    expect(await touchless()).toBe(1);
+    await hold('inv_t', 'clerk');
+    await release('inv_t', 'clerk');
+    expect(await status('inv_t')).toBe('ready');
+    expect(await touchless()).toBe(0);
+
+    // Held for a missing receipt after the release: the sweep may move it (the old hold is not "latest")
+    await run('DELETE FROM grn_lines');
+    await run('DELETE FROM grns');
+    await run("UPDATE invoices SET created_at = ?1 WHERE id = 'inv_t'", NOW - 40 * DAY);
+    await settle('inv_t');
+    expect(await status('inv_t')).toBe('exception');
+    await run(
+      "UPDATE invoices SET status = 'on_hold', created_at = ?1 WHERE id = 'inv_t'",
+      NOW - 40 * DAY,
+    );
+    const { sweepHolds } = await import('../src/pipeline/steps');
+    expect((await sweepHolds(reviewDeps(f.env), asOf())).rerouted).toEqual(['inv_t']);
+    expect(await status('inv_t')).toBe('exception');
+  });
+});

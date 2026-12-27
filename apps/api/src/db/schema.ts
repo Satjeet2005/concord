@@ -280,7 +280,7 @@ export const decisions = sqliteTable(
   (t) => [
     check(
       'decisions_action',
-      sql`${t.action} IN ('approve','hold','reject','request_credit_note')`,
+      sql`${t.action} IN ('approve','hold','reject','request_credit_note','release')`,
     ),
   ],
 );

@@ -2,6 +2,10 @@
 
 Zod schemas shared by the API and the UI. Frozen at 1.0.0 by T-24: a shape change needs a version bump here, a line below, and new pins in `apps/api/test/contracts-freeze.test.ts`. `apps/api/openapi.json` is generated from these schemas (`pnpm openapi`); CI fails if it drifts.
 
+## 1.1.0 (2026-12-27)
+
+Additive. `DecisionAction` gains `release` (only from `on_hold` with hold reason `MANUAL` or `CREDIT_NOTE_REQUESTED`; decision 0042), so `DecisionBody.action` and `InvoiceDetail.decisions[].action` accept it. `DecisionResponse.status` gains `ready` and `exception`, the places a release can go. Nothing was removed or renamed; a 1.0.0 client that never sends `release` is unaffected, but one that switches exhaustively over the response status or the action will need the new cases.
+
 ## 1.0.0 (2026-12-27)
 
 First frozen release: batches, extraction, invoices (list, detail, decisions, field fixes), events v1, metrics, eval runs, Ask, limits, policy, masters, and the response and problem bodies in `responses.ts`.

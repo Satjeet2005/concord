@@ -10,7 +10,9 @@ import {
   type PoInput,
   pacificDate,
   type RuleException,
+  releasedStatus,
   route,
+  tierFor,
 } from '@concord/core';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { type Db, inChunks } from '../db/client';
@@ -349,10 +351,15 @@ export async function matchGroup(
       asOf,
     );
     const risk = amountAtRisk(r.totalPaise ?? 0, views);
+    // A released invoice is never touchless and never waits for a receipt again (decision 0042).
+    const released = lastDecision.get(r.id) === 'release';
+    const place = released
+      ? releasedStatus(routed, tierFor(r.totalPaise ?? 0, deps.routePolicy.approvalMatrix.tiers))
+      : { status: routed.status, requiredRole: routed.requiredRole };
     const heldByUser =
       r.status === 'on_hold' &&
       ['hold', 'request_credit_note'].includes(lastDecision.get(r.id) ?? '');
-    const nextStatus = heldByUser ? 'on_hold' : routed.status;
+    const nextStatus = heldByUser ? 'on_hold' : place.status;
     // A NO_RECEIPT whose receipt hold ran out carries the date, so its template says so.
     const expiredOn =
       routed.status === 'exception' && routed.holdExpired ? routed.holdExpiredOn : undefined;
@@ -443,12 +450,12 @@ export async function matchGroup(
         .update(invoices)
         .set({
           status: nextStatus,
-          requiredRole: routed.requiredRole,
+          requiredRole: place.requiredRole,
           amountAtRiskPaise: risk,
           updatedAt: deps.now(),
         })
         .where(eq(invoices.id, r.id)),
-      ...(routed.status === 'approved' && !heldByUser
+      ...(nextStatus === 'approved' && routed.status === 'approved' && !heldByUser
         ? [
             db
               .insert(decisions)

@@ -26,8 +26,8 @@ export type Problem = z.infer<typeof Problem>;
 export const HealthResponse = z.object({ status: z.literal('ok') });
 export const DecisionResponse = z.object({
   status: z
-    .enum(['approved', 'on_hold', 'rejected'])
-    .describe('the invoice status after the decision'),
+    .enum(['approved', 'on_hold', 'rejected', 'ready', 'exception'])
+    .describe('the invoice status after the decision; a release returns it to ready or exception'),
 });
 export const ReprocessResponse = z.object({ workflowId: z.string(), promptVersion: z.string() });
 export const CreateGrnResponse = z.object({

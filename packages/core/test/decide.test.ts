@@ -313,3 +313,212 @@ describe('decide: hold is open to every role', () => {
     ).toBe('INVALID_STATE');
   });
 });
+
+// ---- release (decision 0042) ----
+import { allowedDecisions, ROLE_ORDER, type Role, releasedStatus } from '../src/index';
+
+type Hold = 'AWAITING_RECEIPT' | 'MANUAL' | 'CREDIT_NOTE_REQUESTED';
+const held = (holdReason: Hold | null, o: Partial<DecideInput> = {}): DecideInput =>
+  base({
+    action: 'release',
+    reason: 'checked with the vendor',
+    expectedStatus: 'on_hold',
+    invoice: { status: 'on_hold', requiredRole: 'cfo', totalPaise: 5_000_000, holdReason },
+    actor: { role: 'clerk', approvalLimitPaise: 100 },
+    ...o,
+  });
+
+describe('decide: release', () => {
+  // Every hold reason x every role: who may release, and what happens.
+  const table: [Hold, Role, 'ok' | 'INVALID_STATE' | 'FORBIDDEN_ROLE'][] = [
+    ['MANUAL', 'clerk', 'ok'],
+    ['MANUAL', 'manager', 'ok'],
+    ['MANUAL', 'cfo', 'ok'],
+    ['CREDIT_NOTE_REQUESTED', 'clerk', 'FORBIDDEN_ROLE'],
+    ['CREDIT_NOTE_REQUESTED', 'manager', 'ok'],
+    ['CREDIT_NOTE_REQUESTED', 'cfo', 'ok'],
+    ['AWAITING_RECEIPT', 'clerk', 'INVALID_STATE'],
+    ['AWAITING_RECEIPT', 'manager', 'INVALID_STATE'],
+    ['AWAITING_RECEIPT', 'cfo', 'INVALID_STATE'],
+  ];
+  it.each(table)('%s released by %s: %s', (reason, role, want) => {
+    const r = decide(held(reason, { actor: { role, approvalLimitPaise: 1 } }));
+    if (want === 'ok') expect(r).toEqual({ ok: true, nextStatus: 'reroute', waive: [] });
+    else expect(fail(r)).toBe(want);
+  });
+
+  it('ignores the invoice tier and the actor limit: letting a payment go back to review is not an approval', () => {
+    expect(decide(held('MANUAL')).ok).toBe(true);
+  });
+
+  it('needs a reason, and a blank one is no reason', () => {
+    expect(fail(decide(held('MANUAL', { reason: null })))).toBe('VALIDATION_FAILED');
+    expect(fail(decide(held('MANUAL', { reason: '   ' })))).toBe('VALIDATION_FAILED');
+  });
+
+  it.each(['ready', 'exception', 'approved', 'rejected', 'failed'])(
+    'is impossible from %s, whoever asks',
+    (status) => {
+      const r = decide(
+        held('MANUAL', {
+          expectedStatus: status,
+          invoice: { status, requiredRole: 'clerk', totalPaise: 1, holdReason: null },
+          actor: { role: 'cfo', approvalLimitPaise: null },
+        }),
+      );
+      expect(fail(r)).toBe('INVALID_STATE');
+    },
+  );
+
+  it('a hold reason on an invoice that is not on_hold changes nothing', () => {
+    const r = decide(
+      held('MANUAL', {
+        expectedStatus: 'ready',
+        invoice: { status: 'ready', requiredRole: 'clerk', totalPaise: 1, holdReason: 'MANUAL' },
+      }),
+    );
+    expect(fail(r)).toBe('INVALID_STATE');
+  });
+
+  it('an on_hold invoice with no known hold reason cannot be released', () => {
+    expect(fail(decide(held(null)))).toBe('INVALID_STATE');
+  });
+
+  it('409 on a stale expectedStatus', () => {
+    expect(fail(decide(held('MANUAL', { expectedStatus: 'exception' })))).toBe('INVALID_STATE');
+  });
+
+  it('a released invoice still needs the role its total requires to be approved', () => {
+    // Released: routed back to `ready` with the tier the total needs (manager here).
+    const afterRelease = (role: Role) =>
+      decide(
+        base({
+          expectedStatus: 'ready',
+          invoice: { status: 'ready', requiredRole: 'manager', totalPaise: 500_000 },
+          actor: { role, approvalLimitPaise: null },
+        }),
+      );
+    expect(fail(afterRelease('clerk'))).toBe('FORBIDDEN_ROLE');
+    expect(afterRelease('manager').ok).toBe(true);
+    expect(afterRelease('cfo').ok).toBe(true);
+  });
+});
+
+describe('releasedStatus: where a released invoice goes', () => {
+  it('keeps ready and exception as routed', () => {
+    expect(releasedStatus({ status: 'ready', requiredRole: 'manager' }, 'clerk')).toEqual({
+      status: 'ready',
+      requiredRole: 'manager',
+    });
+    expect(releasedStatus({ status: 'exception', requiredRole: 'cfo' }, 'clerk')).toEqual({
+      status: 'exception',
+      requiredRole: 'cfo',
+    });
+  });
+  it('is never touchless: an auto-approval becomes ready, for the tier', () => {
+    expect(releasedStatus({ status: 'approved', requiredRole: null }, 'manager')).toEqual({
+      status: 'ready',
+      requiredRole: 'manager',
+    });
+  });
+  it('never goes back to waiting: an expired or running receipt hold is an exception', () => {
+    expect(releasedStatus({ status: 'on_hold', requiredRole: 'clerk' }, 'clerk').status).toBe(
+      'exception',
+    );
+  });
+  it('a failed invoice stays failed', () => {
+    expect(releasedStatus({ status: 'failed', requiredRole: null }, 'clerk').status).toBe('failed');
+  });
+});
+
+describe('allowedDecisions', () => {
+  const inv = (status: string, holdReason: Hold | null = null, requiredRole: Role = 'clerk') => ({
+    status,
+    requiredRole,
+    totalPaise: 1000,
+    holdReason,
+  });
+  const as = (role: Role) => ({ role, approvalLimitPaise: null });
+
+  it('a ready invoice: approve, hold, reject', () => {
+    expect(allowedDecisions({ invoice: inv('ready'), exceptions: [], actor: as('clerk') })).toEqual(
+      ['approve', 'hold', 'reject'],
+    );
+  });
+  it('a clerk may hold but not reject a CFO-tier invoice', () => {
+    const got = allowedDecisions({
+      invoice: inv('ready', null, 'cfo'),
+      exceptions: [],
+      actor: as('clerk'),
+    });
+    expect(got).toEqual(['hold']);
+  });
+  it('a manual hold: release (any role) and reject', () => {
+    expect(
+      allowedDecisions({ invoice: inv('on_hold', 'MANUAL'), exceptions: [], actor: as('clerk') }),
+    ).toEqual(['reject', 'release']);
+    // ...but a clerk cannot reject what needs a manager, and can still release it
+    expect(
+      allowedDecisions({
+        invoice: inv('on_hold', 'MANUAL', 'manager'),
+        exceptions: [],
+        actor: as('clerk'),
+      }),
+    ).toEqual(['release']);
+    expect(
+      allowedDecisions({ invoice: inv('on_hold', 'MANUAL'), exceptions: [], actor: as('manager') }),
+    ).toEqual(['reject', 'release']);
+  });
+  it('a credit-note hold: release only from a manager up', () => {
+    const go = (role: Role) =>
+      allowedDecisions({
+        invoice: inv('on_hold', 'CREDIT_NOTE_REQUESTED', 'manager'),
+        exceptions: [],
+        actor: as(role),
+      });
+    expect(go('clerk')).toEqual([]);
+    expect(go('manager')).toEqual(['reject', 'release']);
+  });
+  it('a receipt hold is system-managed: no release', () => {
+    for (const role of ROLE_ORDER) {
+      expect(
+        allowedDecisions({
+          invoice: inv('on_hold', 'AWAITING_RECEIPT'),
+          exceptions: [],
+          actor: as(role),
+        }),
+      ).not.toContain('release');
+    }
+  });
+  it('offers request_credit_note only while an open exception allows it', () => {
+    const got = allowedDecisions({
+      invoice: inv('exception', null, 'clerk'),
+      exceptions: [exc('PRICE_VARIANCE', 'review')],
+      actor: as('clerk'),
+    });
+    expect(got).toContain('request_credit_note');
+    expect(got).not.toContain('release');
+  });
+  it('agrees with decide() for every action', () => {
+    for (const status of ['ready', 'exception', 'on_hold', 'approved'])
+      for (const hr of [null, 'MANUAL', 'CREDIT_NOTE_REQUESTED', 'AWAITING_RECEIPT'] as const)
+        for (const role of ROLE_ORDER) {
+          const input = {
+            invoice: inv(status, status === 'on_hold' ? hr : null, 'manager'),
+            exceptions: [exc('PRICE_VARIANCE', 'review')],
+            actor: as(role),
+          };
+          const list = allowedDecisions(input);
+          for (const action of [
+            'approve',
+            'hold',
+            'reject',
+            'request_credit_note',
+            'release',
+          ] as const) {
+            const r = decide({ ...input, action, reason: 'x', expectedStatus: status });
+            expect(list.includes(action)).toBe(r.ok);
+          }
+        }
+  });
+});
