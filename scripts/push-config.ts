@@ -2,12 +2,12 @@
  * Validate the config files with the zod schemas, then write them to the CONFIG KV namespace.
  * This replaces the PUT /v1/config/* routes the PRD once listed (decision 0040).
  *
- *   pnpm tsx scripts/push-config.ts --target local|staging [--only limits,models,policy,prices] [--dry-run]
+ *   pnpm tsx scripts/push-config.ts --target local|staging [--only limits,models] [--dry-run]
  *
  * Nothing is written when any file fails validation. `--dry-run` validates and prints the plan.
- * Today the Worker reads `config:limits` and `config:models` from KV (else the bundled default);
- * `config:policy` and `config:prices` are stored for when the Worker reads them, and until then a
- * policy or price change ships with a deploy.
+ * Only what the Worker reads from KV: `config:limits` and `config:models` (else the bundled default).
+ * Policy and prices stay bundled: a change goes through a PR and a deploy, so it is tested, pinned
+ * and auditable.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -24,8 +24,6 @@ const cfg = join(import.meta.dirname, '../apps/api/config');
 const ENTRIES: Record<string, { key: string; file: string; schema: z.ZodType }> = {
   limits: { key: 'config:limits', file: 'limits.default.json', schema: LimitsConfig },
   models: { key: 'config:models', file: 'models.default.json', schema: ModelsConfig },
-  prices: { key: 'config:prices', file: 'prices.default.json', schema: PricesConfig },
-  policy: { key: 'config:policy', file: 'policy/ap_policy.json', schema: PolicyConfig },
 };
 
 const arg = (name: string) => {
