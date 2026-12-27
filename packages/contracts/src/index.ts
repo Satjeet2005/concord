@@ -6,4 +6,5 @@ export * from './extraction';
 export * from './invoices';
 export * from './limits';
 export * from './masters';
+export * from './metrics';
 export * from './policy';
