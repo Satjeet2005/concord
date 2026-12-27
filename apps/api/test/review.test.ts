@@ -1,9 +1,9 @@
-import type { InvoiceDetail } from '@concord/contracts';
+import { ConcordEvent, type InvoiceDetail } from '@concord/contracts';
 import { pacificDate } from '@concord/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { app } from '../src/app';
 import { rerunInvoice } from '../src/pipeline/rerun';
-import { reviewDeps } from '../src/routes/invoices';
+import { reviewDeps, setEventPublisher } from '../src/routes/invoices';
 import { openDb } from './helpers/d1';
 import { type Fakes, makeEnv, TOKENS } from './helpers/env';
 
@@ -694,5 +694,55 @@ describe('GET /v1/documents/:id/pdf', () => {
     expect(new Uint8Array(await r.arrayBuffer())).toEqual(bytes);
     expect((await call('GET', '/v1/documents/doc_inv_a/pdf', null)).status).toBe(401);
     expect((await call('GET', '/v1/documents/nope/pdf', 'clerk')).status).toBe(404);
+  });
+});
+
+describe('invoice.status events from the REST routes', () => {
+  let seen: { batchId: string; e: ConcordEvent }[] = [];
+  beforeEach(() => {
+    seen = [];
+    setEventPublisher(async (_env, batchId, e) => {
+      seen.push({ batchId, e });
+    });
+  });
+  afterAll(() => setEventPublisher(async () => {}));
+  const statusEvents = (id: string) =>
+    seen.filter((x) => x.e.type === 'invoice.status' && x.e.invoiceId === id);
+
+  it("a decision publishes the new status to the invoice's batch, and a refused one publishes nothing", async () => {
+    await seed({ id: 'inv_e', number: 'INV-E', date: '2026-12-01' });
+    await settle('inv_e');
+    seen = [];
+    await decide('inv_e', 'clerk', { action: 'approve', expectedStatus: 'exception' });
+    expect(seen).toEqual([]);
+    const r = await decide('inv_e', 'clerk', { action: 'approve', expectedStatus: 'ready' });
+    expect(r.status).toBe(200);
+    expect(statusEvents('inv_e')).toMatchObject([
+      { batchId: 'b1', e: { v: 1, type: 'invoice.status', status: 'approved' } },
+    ]);
+    // The event is the v1 schema as it stands.
+    for (const x of seen) expect(ConcordEvent.safeParse(x.e).success).toBe(true);
+  });
+
+  it('a field fix publishes the re-routed status', async () => {
+    await seed({ id: 'inv_f', number: 'INV-F', date: '2026-12-01', ungroundedQty: true });
+    await settle('inv_f');
+    seen = [];
+    await call('PATCH', '/v1/invoices/inv_f/fields/quantity', 'clerk', { lineNo: 1, value: '10' });
+    expect(statusEvents('inv_f').at(-1)).toMatchObject({ e: { status: 'ready' } });
+  });
+
+  it('a publisher that throws never fails the request', async () => {
+    setEventPublisher(async () => {
+      throw new Error('agent down');
+    });
+    await seed({ id: 'inv_g', number: 'INV-G', date: '2026-12-01' });
+    await settle('inv_g');
+    const r = await decide('inv_g', 'clerk', {
+      action: 'hold',
+      expectedStatus: 'ready',
+      reason: 'x',
+    });
+    expect(r.status).toBe(200);
   });
 });

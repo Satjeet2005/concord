@@ -76,6 +76,15 @@ export class BatchAgent extends Agent<Env, BatchState> {
     return { workflowId: id };
   }
 
+  /**
+   * An invoice event from the REST routes (a decision, a correction, a new receipt): pass it to the
+   * connected clients and rebuild the counts from D1, so every open screen agrees.
+   */
+  async publish(e: ConcordEvent): Promise<void> {
+    this.broadcast(JSON.stringify(e));
+    if (this.state.batchId) await this.refresh(this.state.status);
+  }
+
   /** A step event from an instance: set the document's entry (never increment) and pass it on. */
   override async onWorkflowProgress(_name: string, _id: string, progress: unknown): Promise<void> {
     const parsed = ConcordEvent.safeParse(progress);

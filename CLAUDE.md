@@ -115,6 +115,7 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 - `pnpm install`: install workspace dependencies
 - `pnpm check`: Biome, `tsc -b`, Vitest
 - `pnpm test`: Vitest only
+- `pnpm tsx scripts/push-config.ts --target local|staging [--only limits,models,policy,prices] [--dry-run]`: validate the config files with their zod schemas and write them to KV (decision 0040; the Worker reads `config:limits` and `config:models` today)
 - `pnpm format`: Biome with `--write`
 - `uv sync`: install Python workspace dependencies
 - `uv run pytest`: Python tests (datagen and evals)
@@ -199,3 +200,4 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0037 | 2026-12-27 | T-22: `decide()` in core, manual holds are the person's, manual field rows, stale explanations cleared, reprocess instance per document and version | `docs/decisions/0037-t22-decisions-corrections-reprocess.md` |
 | 0038 | 2026-12-27 | T-23: Ask answers verified before streaming (`verifyAsk`), metrics definitions, eval runs on existing tables, U-GAPS check | `docs/decisions/0038-t23-ask-metrics-evals.md` |
 | 0039 | 2026-12-27 | T-24: OpenAPI built from the contracts' schemas (routes stay plain Hono), served at `/v1/openapi.json`, CI drift check; contracts 1.0.0 with a hash freeze test | `docs/decisions/0039-t24-openapi-and-contract-freeze.md` |
+| 0040 | 2026-12-27 | Config is pushed by `scripts/push-config.ts`, not API routes (`PUT /v1/config/*` removed from the PRD); REST decisions and corrections publish `invoice.status` through the BatchAgent | `docs/decisions/0040-config-script-and-rest-events.md` |

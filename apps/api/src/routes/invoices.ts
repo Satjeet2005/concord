@@ -1,4 +1,5 @@
 import {
+  type ConcordEvent,
   DecisionBody,
   FieldFixBody,
   HEADER_FIELDS,
@@ -36,13 +37,39 @@ import { problem } from '../problem';
 import { buildDetail } from '../review/detail';
 import { D1BlobStore } from '../storage';
 
-/** What the review routes need: no model, no Workflow. `report` is a no-op; the BatchAgent rebuilds state from D1. */
-export const reviewDeps = (env: Env) => ({
-  db: makeDb(env.DB),
-  routePolicy,
-  report: () => {},
-  now: Date.now,
-});
+/** How an event reaches the batch's open screens. Tests record it; the Worker entry swaps in the BatchAgent. */
+export type EventPublisher = (env: Env, batchId: string, e: ConcordEvent) => Promise<void>;
+let publisher: EventPublisher = async () => {};
+export const setEventPublisher = (fn: EventPublisher): void => {
+  publisher = fn;
+};
+
+/**
+ * What the review routes need: no model, no Workflow. `report` sends invoice events to the batch's
+ * BatchAgent so other open screens update. A failed publish never fails the request: the screens
+ * catch up on their next read, and D1 is the truth.
+ */
+export const reviewDeps = (env: Env) => {
+  const db = makeDb(env.DB);
+  return {
+    db,
+    routePolicy,
+    report: async (e: ConcordEvent) => {
+      const invoiceId = 'invoiceId' in e ? e.invoiceId : undefined;
+      if (!invoiceId) return;
+      try {
+        const [row] = await db
+          .select({ batchId: invoices.batchId })
+          .from(invoices)
+          .where(eq(invoices.id, invoiceId));
+        if (row?.batchId) await publisher(env, row.batchId, e);
+      } catch (err) {
+        console.log(`event publish failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    },
+    now: Date.now,
+  };
+};
 
 type ReprocessParams = Extract<StageParams, { stage: 'reprocess' }>;
 /** How a reprocess instance is started. Tests use this default; the Worker entry swaps in the BatchAgent. */
@@ -150,6 +177,19 @@ export const invoiceRoutes = new Hono<UserVars>()
     if (result.nextStatus === 'rejected' || result.waive.length > 0) {
       await rerunInvoice(deps, id, pacificDate(deps.now()));
     }
+    const [after] = await db.select().from(invoices).where(eq(invoices.id, id));
+    const codes = await db
+      .select({ code: exceptions.code })
+      .from(exceptions)
+      .where(eq(exceptions.invoiceId, id));
+    await deps.report({
+      v: 1,
+      type: 'invoice.status',
+      invoiceId: id,
+      status: result.nextStatus,
+      amountAtRiskPaise: after?.amountAtRiskPaise ?? 0,
+      exceptionCodes: [...new Set(codes.map((x) => x.code ?? ''))].filter(Boolean),
+    });
     return c.json({ status: result.nextStatus });
   })
 
