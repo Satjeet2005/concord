@@ -618,7 +618,7 @@ const result = streamText({
 
 ## Orchestration and invoice lifecycle
 
-One BatchAgent (an Agents SDK Durable Object) per batch owns live state and WebSocket clients; one ReconcileWorkflow per batch does the work and reports back. This uses the SDK’s `AgentWorkflow` class, which gives the Workflow a typed stub to its Agent plus progress reporting ([Agents SDK: Run Workflows](https://developers.cloudflare.com/agents/runtime/execution/run-workflows/)).
+One BatchAgent (an Agents SDK Durable Object) per batch owns live state and WebSocket clients and orders the work; ReconcileWorkflow instances do it and report back. **Fan-out (decision 0035, replaces one instance per batch).** The Workers Free plan allows 50 external and 1,000 Cloudflare-service subrequests per Workflow instance (finding F15), so a batch runs as stages of small instances with deterministic ids: `ingest-{docId}` per document (parse, classify, extract, ground), `match-{batchId}-{poKey}` per PO group once every ingest instance has finished or failed, then `explain-{invoiceId}` per exception invoice. A failed instance never blocks the others; the batch is done when every instance has ended. `BatchState.counts` are rebuilt from D1 after each instance, never incremented. This uses the SDK’s `AgentWorkflow` class, which gives the Workflow a typed stub to its Agent plus progress reporting ([Agents SDK: Run Workflows](https://developers.cloudflare.com/agents/runtime/execution/run-workflows/)).
 
 *Diagram: Rules route every invoice; a person makes the final call (Invoice lifecycle · 10 states)*
 
@@ -634,7 +634,11 @@ type BatchState = {
             on_hold: number; approved: number; failed: number };   // recomputed, never incremented
 };
 
-export class ReconcileWorkflow extends AgentWorkflow<BatchAgent, { batchId: string; mode: 'full' | 'reprocess'; invoiceIds?: string[] }> { /* ... */ }
+export class ReconcileWorkflow extends AgentWorkflow<BatchAgent, StageParams> { /* one stage of one document, PO group or invoice */ }
+type StageParams =
+  | { stage: 'ingest'; batchId: string; docId: string }
+  | { stage: 'match'; batchId: string; key: string }
+  | { stage: 'explain'; batchId: string; invoiceId: string; docId: string; templateOnly?: boolean };
 ```
 
 Keep `BatchState` small: it syncs to every client on each change, so spans and fields stay in D1.
@@ -899,7 +903,7 @@ Seven test layers, cheapest first. Only the eval layer calls real models; everyt
   Sub-task (from T-09): tag each failed case with the first stage that diverged from its label (extraction, grounding), and add `--repeat` to the runner.
 - [ ] T-18 BatchAgent, ReconcileWorkflow and events
 
-  Done when US-03 passes, running the sample batch twice gives AI Gateway cache hits on the second run and adds no `model_usage` requests (the real protection for the Gemini daily quota; the report states the gateway's cache TTL and whether it covers a second run, decision 0023), and a step forced to throw on its first attempt resumes with no duplicate rows (asserted by row counts). The hold-expiry sweep (re-route every `on_hold` invoice past `holdExpiresOn`) runs at batch start and at GRN import, and running it twice changes nothing.
+  Done when US-03 passes on the fan-out (decision 0035): the sample batch runs to `done` on the Free plan with no instance over 40 external or 800 Cloudflare-service subrequests and no step over 40 (the per-step counts are in the Worker logs), a failed document does not block the others, and running the sample batch twice gives AI Gateway cache hits on the second run and adds no `model_usage` requests (the real protection for the Gemini daily quota; the report states the gateway's cache TTL and whether it covers a second run, decision 0023), and a step forced to throw on its first attempt resumes with no duplicate rows (asserted by row counts). The hold-expiry sweep (re-route every `on_hold` invoice past `holdExpiresOn`) runs at batch start and at GRN import, and running it twice changes nothing.
 
   The parse step is its own Workflow step. A step failure caused by the CPU limit is mapped to the invoice failure reason `PARSE_CPU_LIMIT` only after the step's retries are exhausted (a retry usually lands on a warm isolate); a test forces a CPU-limit failure on every attempt and on the first attempt only (decisions 0024, 0028).
 
@@ -962,6 +966,7 @@ The biggest risk is scores that look great on synthetic data and mean little; th
 | Model output variance | A flaky eval gate | Temperature 0, Gateway cache, `--repeat 2` on prompt changes, 2-point regression tolerance |
 | Eval cost | Runs get skipped | Path-filtered eval job, cached reruns, a cheaper-model comparison run |
 | AI-written money code is subtly wrong | Silent rounding or matching bugs | Pure `packages/core`, property and golden tests, `AI_REVIEW.md` entries |
+| One Workflow instance cannot hold a batch on the Free plan (finding F15) | The first sample batch (40 documents) ran out of subrequests mid-run: later D1 calls failed with “Too many API requests by single Worker invocation”, and the batch never finished | Fan out: one instance per document, per PO group and per exception invoice, ordered by the BatchAgent (decision 0035). Budget per instance: under 40 external and 800 Cloudflare-service subrequests, under 40 per step; every step logs its counts |
 | UI work starts early | Pipeline ships half-verified | UI starts only after T-27 |
 
 | Open question | Default until decided |

@@ -11,7 +11,9 @@ import { memorySink } from '../src/llm';
 import { parseBytes } from '../src/parse/parse-document';
 import { UnpdfExtractor } from '../src/parse/unpdf-extractor';
 import { classifyHeuristic } from '../src/pipeline/classify';
+import { BatchOrchestrator, type OrchestratorRecord } from '../src/pipeline/orchestrator';
 import { reconcileBatch } from '../src/pipeline/runner';
+import { explainStage, ingestDoc, matchStage, type StageParams } from '../src/pipeline/stages';
 import { sweepHolds } from '../src/pipeline/steps';
 import type { PipelineDeps } from '../src/pipeline/types';
 import { sha256HexBytes } from '../src/security';
@@ -355,5 +357,119 @@ describe('sweepHolds', () => {
       .run();
     await seedHold('inv_x', NOW - 60 * day, 'ready');
     expect((await run(pacificDate(NOW))).rerouted).toEqual([]);
+  });
+});
+
+describe('BatchOrchestrator (one Workflow instance per document, group and invoice)', () => {
+  async function setup() {
+    await seedBatch();
+    const { deps, events } = await makeDeps();
+    const launched: Array<{ id: string; params: StageParams }> = [];
+    let rec: OrchestratorRecord | null = null;
+    const orch = new BatchOrchestrator(
+      deps,
+      { launch: async (id, params) => void launched.push({ id, params }) },
+      {
+        load: async () => (rec ? structuredClone(rec) : null),
+        save: async (r) => {
+          rec = structuredClone(r);
+        },
+      },
+    );
+    /** What a Workflow instance does: run the stage body, then tell the orchestrator. */
+    const finish = async (l: { id: string; params: StageParams }, error: string | null = null) => {
+      const steps = new FakeSteps();
+      if (error === null) {
+        if (l.params.stage === 'ingest') await ingestDoc(deps, steps, l.params.docId);
+        else if (l.params.stage === 'match') await matchStage(deps, steps, l.params.key);
+        else await explainStage(deps, steps, l.params);
+      }
+      await orch.onInstanceDone(l.id, error);
+    };
+    return { orch, launched, finish, events, record: () => rec };
+  }
+
+  it('starts one ingest instance per document, with deterministic ids, once', async () => {
+    const { orch, launched } = await setup();
+    await orch.start('bat_1');
+    await orch.start('bat_1');
+    expect(launched.map((l) => l.id)).toEqual(LAYOUTS.map((l) => `ingest-doc_${l}`).sort());
+    expect(launched.every((l) => l.params.stage === 'ingest')).toBe(true);
+  });
+
+  it('starts match only after every ingest finished or failed, then explain, then finalises', async () => {
+    const { orch, launched, finish, events, record } = await setup();
+    await orch.start('bat_1');
+    const ingest = [...launched];
+    const [bad, ...good] = ingest as [(typeof ingest)[number], ...typeof ingest];
+    for (const l of good.slice(0, -1)) await finish(l);
+    expect(launched.filter((l) => l.params.stage !== 'ingest')).toEqual([]);
+    // one instance errored, and one finishes twice: neither blocks nor repeats the next stage
+    await finish(bad, 'boom');
+    await finish(bad, 'boom');
+    const last = good.at(-1) as (typeof ingest)[number];
+    await finish(last);
+    await finish(last);
+    const matches = launched.filter((l) => l.params.stage === 'match');
+    expect(matches.length).toBeGreaterThan(0);
+    expect(new Set(matches.map((m) => m.id)).size).toBe(matches.length);
+    expect(matches.every((m) => /^match-bat_1-[A-Za-z0-9_-]+$/.test(m.id))).toBe(true);
+    expect(Object.keys(record()?.failed ?? {})).toEqual([bad.id]);
+    // the failed document is stored as failed, and the batch is not done yet
+    expect(await count('invoice_failures')).toBe(1);
+    expect((await t.d1.prepare('SELECT status FROM batches').first())?.status).not.toBe('done');
+
+    for (const m of matches) await finish(m);
+    const explains = launched.filter((l) => l.params.stage === 'explain');
+    expect(explains.length).toBeGreaterThan(0);
+    expect(explains.every((e) => /^explain-inv_/.test(e.id))).toBe(true);
+    for (const e of explains) await finish(e);
+
+    expect(record()?.stage).toBe('done');
+    expect(await t.d1.prepare('SELECT status FROM batches').first()).toEqual({ status: 'done' });
+    const done = events.at(-1);
+    expect(done?.type).toBe('batch.done');
+    if (done?.type === 'batch.done') {
+      expect(done.counts.docs).toBe(5);
+      expect(done.counts.failed).toBe(1);
+      expect(done.counts.exception + done.counts.failed + done.counts.ready).toBe(
+        done.counts.invoices,
+      );
+    }
+  });
+
+  it('a batch with no documents goes straight through to done', async () => {
+    await t.d1
+      .prepare(
+        "INSERT INTO batches (id, source, status, created_at) VALUES ('bat_1','upload','processing',?1)",
+      )
+      .bind(NOW)
+      .run();
+    const { deps, events } = await makeDeps();
+    let rec: OrchestratorRecord | null = null;
+    const orch = new BatchOrchestrator(
+      deps,
+      { launch: async () => {} },
+      {
+        load: async () => rec,
+        save: async (r) => {
+          rec = structuredClone(r);
+        },
+      },
+    );
+    await orch.start('bat_1');
+    expect((rec as OrchestratorRecord | null)?.stage).toBe('done');
+    expect(events.at(-1)?.type).toBe('batch.done');
+  });
+
+  it('resume() moves a stage whose advance was lost', async () => {
+    const { orch, launched, finish, record } = await setup();
+    await orch.start('bat_1');
+    for (const l of [...launched]) await finish(l);
+    expect(record()?.stage).not.toBe('ingest');
+    await orch.resume();
+    await orch.resume();
+    const ids = launched.map((l) => l.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });
