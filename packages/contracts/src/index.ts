@@ -1,6 +1,7 @@
 export * from './agent';
 export * from './batches';
 export * from './config';
+export * from './evals';
 export * from './events';
 export * from './extraction';
 export * from './invoices';

@@ -96,3 +96,33 @@ def test_load_labels_reads_generated_files(tmp_path):
     (lab,) = load_labels(tmp_path)
     assert lab.case_id == "c_0001" and lab.route == "exception"
     assert lab.codes == frozenset({"NO_PO"}) and lab.line_matches == frozenset({(1, 2)})
+
+
+def test_precision_by_code_and_case_results():
+    from evals.metrics import CaseLabel, InvoiceOutcome, case_results, score
+
+    labels = [
+        CaseLabel("c1", "exception", frozenset({"NO_PO"}), doc_file="a.pdf"),
+        CaseLabel("c2", "ready", frozenset(), doc_file="a.pdf"),
+        CaseLabel("c3", "exception", frozenset({"NO_PO", "NO_RECEIPT"}), doc_file="a.pdf"),
+    ]
+    results = {
+        "c1__a.pdf": InvoiceOutcome("exception", frozenset({"NO_PO"}), invoice_id="inv_1"),
+        "c2__a.pdf": InvoiceOutcome("exception", frozenset({"NO_PO"}), invoice_id="inv_2"),
+        "c3__a.pdf": InvoiceOutcome("exception", frozenset({"NO_PO"}), invoice_id="inv_3"),
+    }
+    m = score(labels, results)
+    # NO_PO detected three times, confirmed twice
+    assert m["precision_by_code"] == {"NO_PO": 2 / 3}
+    rows = {r["caseId"]: r for r in case_results(labels, results)}
+    assert rows["c1__a.pdf"] == {
+        "caseId": "c1__a.pdf",
+        "invoiceId": "inv_1",
+        "expected": {"status": "exception", "codes": ["NO_PO"]},
+        "actual": {"status": "exception", "codes": ["NO_PO"]},
+        "passed": True,
+    }
+    assert rows["c2__a.pdf"]["passed"] is False  # a false alarm on a clean invoice
+    assert rows["c3__a.pdf"]["passed"] is False  # one code missed
+    missing = case_results(labels[:1], {})[0]
+    assert missing["actual"] == {"status": "missing", "codes": []} and missing["invoiceId"] is None
