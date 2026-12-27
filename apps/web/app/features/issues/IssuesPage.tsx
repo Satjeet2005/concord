@@ -17,6 +17,7 @@ import { formatDate, formatInr } from '../../lib/money';
 import type { InvoiceListItem } from '../../lib/types';
 import { DecisionBar } from './DecisionBar';
 import { ExceptionCard } from './ExceptionCard';
+import { sortExceptions } from './facts';
 
 const NEEDS_DECISION = ['exception', 'failed', 'on_hold'];
 
@@ -95,6 +96,8 @@ export function IssuesPage() {
     const id = dup?.facts.duplicateOf;
     return typeof id === 'string' ? (all.find((i) => i.id === id) ?? null) : null;
   }, [detail.data, all]);
+
+  const openCount = detail.data?.exceptions.filter((e) => e.status === 'open').length ?? 0;
 
   const pick = (id: string) => setParams({ invoice: id }, { replace: true });
   const next = (from: InvoiceListItem) => {
@@ -218,10 +221,19 @@ export function IssuesPage() {
               <EmptyState title="Could not load this invoice">{detail.error.message}</EmptyState>
             </Card>
           )}
-          {detail.status === 'ready' &&
-            detail.data.exceptions.map((ex) => (
-              <ExceptionCard key={ex.id} exception={ex} item={current} original={original} />
-            ))}
+          {detail.status === 'ready' && (
+            <>
+              <p className="px-1 text-[12.5px] text-ink-muted">
+                {openCount} open exception{openCount === 1 ? '' : 's'}
+                {detail.data.exceptions.length > openCount &&
+                  `, ${detail.data.exceptions.length - openCount} settled`}
+                . Blocking first.
+              </p>
+              {sortExceptions(detail.data.exceptions).map((ex) => (
+                <ExceptionCard key={ex.id} exception={ex} item={current} original={original} />
+              ))}
+            </>
+          )}
         </section>
       </div>
 
@@ -234,6 +246,7 @@ export function IssuesPage() {
           requiredRole: current.requiredRole,
           amountAtRiskPaise: current.amountAtRiskPaise,
           totalPaise: current.totalPaise,
+          holdReason: detail.data?.holdReason ?? null,
           exceptions: detail.data?.exceptions ?? [],
           label: current.vendorName ?? 'Invoice',
         }}
