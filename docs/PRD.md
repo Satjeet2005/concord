@@ -500,7 +500,7 @@ For each invoice, score every (invoice line, PO line) pair on its PO, solve the 
 
 Routing is a deterministic function of exceptions, amounts and the approval matrix; retrieval only supplies the citations that explain a decision. The rules engine never waits on a vector search to decide anything.
 
-**Two forms of the same policy.** The generator writes `ap_policy.md` for people and retrieval, and `ap_policy.json` for code. Every JSON rule carries the clause id it comes from, so a rule-based exception cites its clause exactly without a search. The policy JSON is bundled with the Worker and validated with zod at load; a change goes through a PR and a deploy (decision 0040).
+**Two forms of the same policy.** The generator writes `ap_policy.md` for people and retrieval, and `ap_policy.json` for code. Every JSON rule carries the clause id it comes from, so a rule-based exception cites its clause exactly without a search. The policy JSON is bundled with the Worker and checked against the zod schema in CI (`route-policy.test.ts`); a change goes through a PR and a deploy (decision 0040).
 
 ```json
 {
