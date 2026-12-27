@@ -243,7 +243,12 @@ export function explainTemplate(e: AgentExceptionCtx): {
         'request_credit_note',
       );
     case 'NO_RECEIPT':
-      return done(`Nothing has been received yet on PO line ${str(f.poLineNo)}.`, 'hold');
+      return done(
+        typeof f.holdExpiredOn === 'string'
+          ? `Nothing has been received on PO line ${str(f.poLineNo)}, and the receipt hold ended on ${f.holdExpiredOn}.`
+          : `Nothing has been received yet on PO line ${str(f.poLineNo)}.`,
+        'hold',
+      );
     case 'QTY_OVER_RECEIVED':
       return done(
         `Line ${line ?? ''} bills ${units(num(f.qtyMilli))} units, but only ${units(num(f.acceptedMilli))} are accepted, with ${units(num(f.billedToDateMilli))} billed before.`,

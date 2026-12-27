@@ -7,6 +7,8 @@ export type {
   VerifyContext,
 } from './agent';
 export { allowedActions, explainTemplate, sourceClause, verifyAgent } from './agent';
+export type { DecideInput, DecideResult, DecisionAction } from './decide';
+export { decide } from './decide';
 export type {
   CitedIn,
   ExtractionIn,
