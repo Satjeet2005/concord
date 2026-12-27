@@ -127,6 +127,30 @@ describe('Review (fixtures)', () => {
     ).toBe(true);
   });
 
+  it('a clerk can hold a CFO-tier invoice, but not reject or approve it', async () => {
+    const it = fixtureItems().find(
+      (i) => i.status === 'exception' && i.requiredRole === 'cfo',
+    ) as ReturnType<typeof fixtureItems>[number];
+    renderReview(it.id, 'clerk');
+    await screen.findByRole('heading', { name: 'Checks' });
+    expect((screen.getByRole('button', { name: 'Hold' }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+    expect((screen.getByRole('button', { name: /^Reject/ }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect(
+      (screen.getByRole('button', { name: 'Approve as billed' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Hold' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Hold this invoice?' });
+    fireEvent.change(within(dlg).getByLabelText('Reason'), {
+      target: { value: 'Stopping payment' },
+    });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Hold' }));
+    await waitFor(() => expect(fixtureItems().find((i) => i.id === it.id)?.status).toBe('on_hold'));
+  });
+
   it('an unknown invoice says so and links back to the queue', async () => {
     renderReview('nope');
     await screen.findByText('Could not load this invoice');

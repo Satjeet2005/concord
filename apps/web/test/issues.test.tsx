@@ -223,6 +223,31 @@ describe('Issues page (fixtures)', () => {
     ).toBe(true);
   });
 
+  it('a clerk can hold a CFO-tier invoice, while Reject and Approve stay off', async () => {
+    renderIssues('clerk');
+    await screen.findByRole('navigation', { name: 'Invoices with issues' });
+    await screen.findByRole('region', { name: 'Decision' });
+    const top = fixtureItems()
+      .filter((i) => ['exception', 'failed', 'on_hold'].includes(i.status))
+      .sort((a, b) => b.amountAtRiskPaise - a.amountAtRiskPaise)[0];
+    expect(top?.requiredRole).not.toBe('clerk');
+    expect((screen.getByRole('button', { name: 'Hold' }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+    expect((screen.getByRole('button', { name: /^Reject/ }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Hold' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Hold this invoice?' });
+    fireEvent.change(within(dlg).getByLabelText('Reason'), {
+      target: { value: 'Stopping payment' },
+    });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Hold' }));
+    await waitFor(() =>
+      expect(fixtureItems().find((i) => i.id === top?.id)?.status).toBe('on_hold'),
+    );
+  });
+
   it('has no axe violations', async () => {
     renderIssues();
     await screen.findAllByRole('article');

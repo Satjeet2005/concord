@@ -46,7 +46,7 @@ export type DecisionTarget = {
 };
 
 /**
- * The real decision actions (G5): hold, reject with a reason, ask for a credit note when an open
+ * The real decision actions (G5): hold (open to every role: stopping a payment is never blocked), reject with a reason, ask for a credit note when an open
  * exception suggests it, and approve as billed (role-gated). Shared by Issues and Review. Each shows
  * the amount at risk from the API and computes no new total.
  */
@@ -122,7 +122,7 @@ export function DecisionBar({
         </p>
         <div className="flex items-center gap-2">
           {extra}
-          <Button onClick={() => setConfirm('hold')} disabled={busy || disabled || !allowed}>
+          <Button onClick={() => setConfirm('hold')} disabled={busy || disabled}>
             Hold
           </Button>
           {wantsCredit && (

@@ -92,29 +92,60 @@ describe('Queue (fixtures)', () => {
     expect(document.body.textContent).toMatch(/needs (a clerk|a manager|the CFO)/);
   });
 
-  it('select-all picks only the ready invoices the current role may act on', async () => {
+  it('select-all picks every ready invoice; Approve is off while some need a higher role, Hold is not', async () => {
     renderQueue('clerk');
     await screen.findByRole('heading', { name: /^Issues/ });
-    const eligible = ready().filter((i) => i.requiredRole === 'clerk');
-    expect(eligible.length).toBeGreaterThan(0);
-    expect(eligible.length).toBeLessThan(ready().length);
+    const higher = ready().filter((i) => i.requiredRole !== 'clerk');
+    expect(higher.length).toBeGreaterThan(0);
     fireEvent.click(
       screen.getByRole('checkbox', {
-        name: new RegExp(`Select all eligible \\(${eligible.length}\\)`),
+        name: new RegExp(`Select all ready \\(${ready().length}\\)`),
       }),
     );
     const bar = screen.getByRole('region', { name: 'Selected invoices' });
-    expect(bar.textContent).toContain(`${eligible.length} selected`);
-    const blocked = screen.getAllByRole('checkbox').filter((c) => (c as HTMLInputElement).disabled);
-    expect(blocked.length).toBe(ready().length - eligible.length);
+    expect(bar.textContent).toContain(`${ready().length} selected`);
+    expect(bar.textContent).toMatch(/need a higher role to approve; you can still hold/);
+    expect(screen.getAllByRole('checkbox').some((c) => (c as HTMLInputElement).disabled)).toBe(
+      false,
+    );
+    expect(
+      (within(bar).getByRole('button', { name: /^Approve/ }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect((within(bar).getByRole('button', { name: /Hold/ }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+
+  it('a clerk can hold a CFO-tier invoice (hold is open to every role)', async () => {
+    renderQueue('clerk');
+    await screen.findByRole('heading', { name: /^Issues/ });
+    const cfoTier = ready().find((i) => i.requiredRole === 'cfo') as ReturnType<
+      typeof fixtureItems
+    >[number];
+    expect(cfoTier).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('checkbox', {
+        name: new RegExp(`Select ${cfoTier.vendorName} ${cfoTier.invoiceNumber}`),
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Hold/ }));
+    const dlg = await screen.findByRole('dialog', { name: /^Hold 1 invoice\?/ });
+    fireEvent.change(within(dlg).getByLabelText('Reason'), {
+      target: { value: 'Looks wrong, stopping payment' },
+    });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Hold' }));
+    await waitFor(() =>
+      expect(fixtureItems().find((i) => i.id === cfoTier.id)?.status).toBe('on_hold'),
+    );
+    expect(fixtureDetail(cfoTier.id)?.holdReason).toBe('MANUAL');
   });
 
   it('approving asks to confirm, then moves the invoices to Approved', async () => {
-    renderQueue('manager');
+    renderQueue('cfo');
     await screen.findByRole('heading', { name: /^Issues/ });
     const before = fixtureItems().filter((i) => i.status === 'approved').length;
-    const eligible = ready().filter((i) => i.requiredRole !== 'cfo');
-    fireEvent.click(screen.getByRole('checkbox', { name: /Select all eligible/ }));
+    const eligible = ready();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Select all ready/ }));
     fireEvent.click(
       screen.getByRole('button', { name: new RegExp(`Approve ${eligible.length} invoices`) }),
     );
