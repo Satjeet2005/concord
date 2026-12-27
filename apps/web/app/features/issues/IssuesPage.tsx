@@ -235,6 +235,10 @@ export function IssuesPage() {
           detail.data?.exceptions.some((e) => e.status === 'open' && e.severity === 'block') ??
           false
         }
+        onStale={() => {
+          list.reload();
+          detail.reload();
+        }}
         onDecided={() => {
           next(current);
           list.reload();

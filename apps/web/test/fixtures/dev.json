@@ -100,6 +100,7 @@
         "amountAtRiskPaise": 2182464,
         "exceptionCodes": ["GST_RATE_INVALID", "NO_PO"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1788598800000
       },
       "detail": {
@@ -525,6 +526,7 @@
         "amountAtRiskPaise": 591888,
         "exceptionCodes": ["BANK_CHANGED", "NO_PO"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1790326800000
       },
       "detail": {
@@ -856,6 +858,7 @@
         "amountAtRiskPaise": 3911982,
         "exceptionCodes": ["BANK_CHANGED", "QTY_OVER_ORDERED"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1788339600000
       },
       "detail": {
@@ -1743,6 +1746,7 @@
         "amountAtRiskPaise": 4022520,
         "exceptionCodes": ["QTY_OVER_RECEIVED", "TAX_TYPE_MISMATCH"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1788080400000
       },
       "detail": {
@@ -2312,6 +2316,7 @@
         "amountAtRiskPaise": 11332,
         "exceptionCodes": ["NO_RECEIPT", "PRICE_VARIANCE"],
         "requiredRole": "clerk",
+        "autoApproved": false,
         "updatedAt": 1790154000000
       },
       "detail": {
@@ -2990,6 +2995,7 @@
         "amountAtRiskPaise": 576312,
         "exceptionCodes": ["NO_RECEIPT", "UNMATCHED_LINE"],
         "requiredRole": "clerk",
+        "autoApproved": false,
         "updatedAt": 1789290000000
       },
       "detail": {
@@ -3542,6 +3548,7 @@
         "amountAtRiskPaise": 0,
         "exceptionCodes": [],
         "requiredRole": "clerk",
+        "autoApproved": false,
         "updatedAt": 1788771600000
       },
       "detail": {
@@ -4166,6 +4173,7 @@
         "amountAtRiskPaise": 0,
         "exceptionCodes": [],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1789290000000
       },
       "detail": {
@@ -4682,6 +4690,7 @@
         "amountAtRiskPaise": 41478888,
         "exceptionCodes": ["BANK_CHANGED", "QTY_OVER_ORDERED"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1789722000000
       },
       "detail": {
@@ -5245,6 +5254,7 @@
         "amountAtRiskPaise": 0,
         "exceptionCodes": [],
         "requiredRole": "clerk",
+        "autoApproved": false,
         "updatedAt": 1790672400000
       },
       "detail": {
@@ -5761,6 +5771,7 @@
         "amountAtRiskPaise": 975978,
         "exceptionCodes": ["DUPLICATE_INVOICE"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1791363600000
       },
       "detail": {
@@ -6303,6 +6314,7 @@
         "amountAtRiskPaise": 0,
         "exceptionCodes": [],
         "requiredRole": "clerk",
+        "autoApproved": false,
         "updatedAt": 1787389200000
       },
       "detail": {
@@ -6711,6 +6723,7 @@
         "amountAtRiskPaise": 146202,
         "exceptionCodes": ["BANK_CHANGED", "NO_PO"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1788080400000
       },
       "detail": {
@@ -7135,6 +7148,7 @@
         "amountAtRiskPaise": 0,
         "exceptionCodes": [],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1790586000000
       },
       "detail": {
@@ -7543,6 +7557,7 @@
         "amountAtRiskPaise": 797326,
         "exceptionCodes": ["QTY_OVER_RECEIVED", "TAX_TYPE_MISMATCH"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1791536400000
       },
       "detail": {
@@ -7896,6 +7911,7 @@
         "amountAtRiskPaise": 0,
         "exceptionCodes": [],
         "requiredRole": "clerk",
+        "autoApproved": false,
         "updatedAt": 1786006800000
       },
       "detail": {
@@ -8844,6 +8860,7 @@
         "amountAtRiskPaise": 5099624,
         "exceptionCodes": ["GSTIN_INVALID", "QTY_OVER_ORDERED"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1792054800000
       },
       "detail": {
@@ -9402,6 +9419,7 @@
         "amountAtRiskPaise": 0,
         "exceptionCodes": [],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1789376400000
       },
       "detail": {
@@ -9918,6 +9936,7 @@
         "amountAtRiskPaise": 0,
         "exceptionCodes": [],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1791190800000
       },
       "detail": {
@@ -10326,6 +10345,7 @@
         "amountAtRiskPaise": 0,
         "exceptionCodes": [],
         "requiredRole": "clerk",
+        "autoApproved": false,
         "updatedAt": 1789203600000
       },
       "detail": {
@@ -10842,6 +10862,7 @@
         "amountAtRiskPaise": 0,
         "exceptionCodes": [],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1787821200000
       },
       "detail": {
@@ -11574,6 +11595,7 @@
         "amountAtRiskPaise": 0,
         "exceptionCodes": [],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1788598800000
       },
       "detail": {
@@ -12306,6 +12328,7 @@
         "amountAtRiskPaise": 6488504,
         "exceptionCodes": ["QTY_OVER_RECEIVED", "TAX_TYPE_MISMATCH"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1791536400000
       },
       "detail": {
@@ -13415,6 +13438,7 @@
         "amountAtRiskPaise": 11342,
         "exceptionCodes": ["PRICE_VARIANCE"],
         "requiredRole": "clerk",
+        "autoApproved": false,
         "updatedAt": 1787475600000
       },
       "detail": {
@@ -13960,6 +13984,7 @@
         "amountAtRiskPaise": 17960,
         "exceptionCodes": ["GST_RATE_INVALID", "QTY_OVER_RECEIVED"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1788858000000
       },
       "detail": {
@@ -15069,6 +15094,7 @@
         "amountAtRiskPaise": 3691,
         "exceptionCodes": ["NO_RECEIPT", "PRICE_VARIANCE"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1791018000000
       },
       "detail": {
@@ -15963,6 +15989,7 @@
         "amountAtRiskPaise": 56145570,
         "exceptionCodes": ["TAX_MATH_ERROR", "VENDOR_MISMATCH"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1788685200000
       },
       "detail": {
@@ -16522,6 +16549,7 @@
         "amountAtRiskPaise": 0,
         "exceptionCodes": [],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1787389200000
       },
       "detail": {
@@ -17578,6 +17606,7 @@
         "amountAtRiskPaise": 30679774,
         "exceptionCodes": ["DUPLICATE_INVOICE"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1788080400000
       },
       "detail": {
@@ -18660,6 +18689,7 @@
         "amountAtRiskPaise": 17533134,
         "exceptionCodes": ["GST_RATE_INVALID", "NO_PO"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1788598800000
       },
       "detail": {
@@ -19469,6 +19499,7 @@
         "amountAtRiskPaise": 11183628,
         "exceptionCodes": ["TAX_TYPE_MISMATCH", "VENDOR_MISMATCH"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1790154000000
       },
       "detail": {
@@ -20567,6 +20598,7 @@
         "amountAtRiskPaise": 0,
         "exceptionCodes": [],
         "requiredRole": "cfo",
+        "autoApproved": false,
         "updatedAt": 1788858000000
       },
       "detail": {
@@ -21623,6 +21655,7 @@
         "amountAtRiskPaise": 111485456,
         "exceptionCodes": ["DUPLICATE_INVOICE"],
         "requiredRole": "cfo",
+        "autoApproved": false,
         "updatedAt": 1789635600000
       },
       "detail": {
@@ -22705,6 +22738,7 @@
         "amountAtRiskPaise": 36984,
         "exceptionCodes": ["QTY_OVER_RECEIVED", "TAX_MATH_ERROR"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1791882000000
       },
       "detail": {
@@ -23275,6 +23309,7 @@
         "amountAtRiskPaise": 0,
         "exceptionCodes": [],
         "requiredRole": "clerk",
+        "autoApproved": false,
         "updatedAt": 1787216400000
       },
       "detail": {
@@ -24115,6 +24150,7 @@
         "amountAtRiskPaise": 19220194,
         "exceptionCodes": ["TAX_TYPE_MISMATCH", "VENDOR_MISMATCH"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1787562000000
       },
       "detail": {
@@ -24997,6 +25033,7 @@
         "amountAtRiskPaise": 0,
         "exceptionCodes": [],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1788166800000
       },
       "detail": {
@@ -25837,6 +25874,7 @@
         "amountAtRiskPaise": 7552,
         "exceptionCodes": ["UNMATCHED_LINE"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1788771600000
       },
       "detail": {
@@ -26904,6 +26942,7 @@
         "amountAtRiskPaise": 0,
         "exceptionCodes": [],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1791450000000
       },
       "detail": {
@@ -27744,6 +27783,7 @@
         "amountAtRiskPaise": 24456487,
         "exceptionCodes": ["TAX_MATH_ERROR", "VENDOR_MISMATCH"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1791968400000
       },
       "detail": {
@@ -28627,6 +28667,7 @@
         "amountAtRiskPaise": 0,
         "exceptionCodes": [],
         "requiredRole": "clerk",
+        "autoApproved": false,
         "updatedAt": 1788858000000
       },
       "detail": {
@@ -28927,6 +28968,7 @@
         "amountAtRiskPaise": 2670104,
         "exceptionCodes": ["UNMATCHED_LINE"],
         "requiredRole": "clerk",
+        "autoApproved": false,
         "updatedAt": 1789635600000
       },
       "detail": {
@@ -29346,6 +29388,7 @@
         "amountAtRiskPaise": 141440,
         "exceptionCodes": ["GSTIN_INVALID", "QTY_OVER_ORDERED"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1789203600000
       },
       "detail": {
@@ -29796,6 +29839,7 @@
         "amountAtRiskPaise": 0,
         "exceptionCodes": [],
         "requiredRole": "clerk",
+        "autoApproved": false,
         "updatedAt": 1788339600000
       },
       "detail": {
@@ -30312,6 +30356,7 @@
         "amountAtRiskPaise": 1687420,
         "exceptionCodes": ["GSTIN_INVALID", "QTY_OVER_ORDERED"],
         "requiredRole": "manager",
+        "autoApproved": false,
         "updatedAt": 1789376400000
       },
       "detail": {

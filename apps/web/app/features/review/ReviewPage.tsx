@@ -11,12 +11,8 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { Eyebrow } from '../../components/ui/Eyebrow';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { StatusPill } from '../../components/ui/StatusPill';
-import {
-  useCurrentBatchId,
-  useInvoiceDetail,
-  useInvoiceList,
-  useViewerSource,
-} from '../../data/hooks';
+import { useInvoiceDetail, useViewerSource } from '../../data/hooks';
+import { itemOf } from '../../lib/adapters';
 import { cn } from '../../lib/cn';
 import { codeLabel, STATUS_LABEL } from '../../lib/codes';
 import { formatDate, formatInr, formatQty, formatRateBp } from '../../lib/money';
@@ -207,12 +203,13 @@ export function ReviewPage() {
   const { invoiceId = null } = useParams();
   const navigate = useNavigate();
   const detail = useInvoiceDetail(invoiceId);
-  const { batchId } = useCurrentBatchId();
-  const list = useInvoiceList(batchId);
-  const items = list.data?.items ?? [];
-  const item = items.find((i) => i.id === invoiceId) ?? null;
+  const item = detail.data ? itemOf(detail.data) : null;
+  const dupOf = detail.data?.exceptions.find((e) => e.code === 'DUPLICATE_INVOICE')?.facts
+    .duplicateOf;
+  const dup = useInvoiceDetail(typeof dupOf === 'string' ? dupOf : null);
+  const original = dup.data ? itemOf(dup.data) : null;
 
-  const source = useViewerSource(invoiceId);
+  const source = useViewerSource(invoiceId, detail.data);
   const [active, setActive] = useState<string | null>(null);
   const hover: Hover = { active, set: setActive };
   const viewerFields: ViewerField[] = useMemo(
@@ -227,16 +224,7 @@ export function ReviewPage() {
     setActive(scope === 'line' ? `line.${a}` : key);
   };
 
-  const original = useMemo(() => {
-    const dup = detail.data?.exceptions.find((e) => e.code === 'DUPLICATE_INVOICE');
-    const id = dup?.facts.duplicateOf;
-    return typeof id === 'string' ? (items.find((i) => i.id === id) ?? null) : null;
-  }, [detail.data, items]);
-
-  if (
-    detail.status === 'loading' ||
-    (detail.status === 'ready' && !item && list.status === 'loading')
-  ) {
+  if (detail.status === 'loading') {
     return (
       <div aria-busy="true" className="grid grid-cols-2 gap-6">
         <Skeleton className="h-96 w-full" />
@@ -274,7 +262,6 @@ export function ReviewPage() {
     (e) => e.status === 'open' && e.suggestedAction === 'request_credit_note',
   );
   const after = (_a: DecisionAction) => {
-    list.reload();
     navigate('/queue');
   };
 
@@ -335,6 +322,7 @@ export function ReviewPage() {
           {source.status === 'ready' ? (
             <DocumentViewer
               url={source.data.url}
+              headers={source.data.headers}
               fields={viewerFields}
               activeKey={active}
               onHover={setActive}
@@ -429,6 +417,7 @@ export function ReviewPage() {
           wantsCredit={wantsCredit}
           waives={d.exceptions.some((e) => e.status === 'open' && e.severity === 'block')}
           onDecided={after}
+          onStale={detail.reload}
           extra={<Button onClick={() => navigate('/queue')}>Back to queue</Button>}
         />
       )}

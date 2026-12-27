@@ -182,6 +182,7 @@ for (const c of evalFx.cases) {
         amountAtRiskPaise: amountAtRisk(r.invoice.totalPaise, ex),
         exceptionCodes: [...new Set(ex.map((e) => e.code))],
         requiredRole: routed.requiredRole,
+        autoApproved: false,
         updatedAt: Date.parse(`${r.invoice.invoiceDate}T09:00:00Z`),
       };
       // PLACEHOLDERS (listed in `placeholders`): raw text, page, bbox, confidence and grounding are not
