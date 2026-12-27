@@ -8,10 +8,19 @@ import { makeDb } from '../src/db/client';
 import type { InvoiceLabel } from '../src/extract/accuracy';
 import { oracleModel } from '../src/extract/oracle';
 import { memorySink } from '../src/llm';
+import { d1RequestGate } from '../src/llm/budget';
 import { parseBytes } from '../src/parse/parse-document';
 import { UnpdfExtractor } from '../src/parse/unpdf-extractor';
 import { classifyHeuristic } from '../src/pipeline/classify';
+import { BatchOrchestrator, type OrchestratorRecord } from '../src/pipeline/orchestrator';
 import { reconcileBatch } from '../src/pipeline/runner';
+import {
+  explainStage,
+  ingestDoc,
+  matchStage,
+  reprocessStage,
+  type StageParams,
+} from '../src/pipeline/stages';
 import { sweepHolds } from '../src/pipeline/steps';
 import type { PipelineDeps } from '../src/pipeline/types';
 import { sha256HexBytes } from '../src/security';
@@ -44,6 +53,7 @@ const clear = async () => {
     'field_extractions',
     'invoice_lines',
     'invoices',
+    'request_counters',
     'documents',
     'batches',
     'blobs',
@@ -287,12 +297,148 @@ describe('reconcileBatch', () => {
     expect(['PDF_UNREADABLE', 'NO_TEXT_LAYER']).toContain(f.results[0]?.reason);
   });
 
+  it('fails the documents after the per-batch request cap with PROVIDER_QUOTA / BATCH_BUDGET and finishes the batch', async () => {
+    await seedBatch();
+    const { deps } = await makeDeps();
+    const gate = d1RequestGate(t.d1, 'bat_1', 2);
+    const inner = deps.llm.resolve('x')?.model as unknown as {
+      doGenerate: (o: never) => Promise<unknown>;
+    };
+    const gated = {
+      ...inner,
+      doGenerate: async (o: never) => {
+        await gate.reserve();
+        return inner.doGenerate(o);
+      },
+    };
+    deps.llm = { ...deps.llm, resolve: () => ({ model: gated as never }) };
+    const state = await reconcileBatch(deps, new FakeSteps(), 'bat_1');
+    expect(state.status).toBe('done');
+    const f = await t.d1
+      .prepare('SELECT reason, detail FROM invoice_failures')
+      .all<{ reason: string; detail: string }>();
+    expect(f.results.length).toBeGreaterThan(0);
+    for (const r of f.results)
+      expect(r).toEqual({ reason: 'PROVIDER_QUOTA', detail: 'BATCH_BUDGET' });
+    // The first two requests got through, so some documents were extracted and none past the cap.
+    expect(await count('field_extractions')).toBeGreaterThan(0);
+    const used = await t.d1
+      .prepare("SELECT count FROM request_counters WHERE scope = 'batch:gemini'")
+      .first<{ count: number }>();
+    expect(used?.count).toBe(2);
+  });
+
   it('never puts document text in an event or a failure row', async () => {
     await seedBatch([{ id: 'doc_junk', bytes: fakePdf(600, 3) }]);
     const { deps, events } = await makeDeps();
     await reconcileBatch(deps, new FakeSteps(), 'bat_1');
     const dump = JSON.stringify(events);
     expect(dump).not.toMatch(/Nitrile|Dash Associates|GSTIN/i);
+  });
+});
+
+describe('reprocessStage (US-11)', () => {
+  it('stores a second extraction under the new prompt version, leaves the first alone, and keeps a correction', async () => {
+    await seedBatch();
+    const { deps } = await makeDeps();
+    await reconcileBatch(deps, new FakeSteps(), 'bat_1');
+    const inv = await t.d1
+      .prepare("SELECT id, doc_id FROM invoices WHERE doc_id = 'doc_classic'")
+      .first<{ id: string; doc_id: string }>();
+    expect(inv).toBeTruthy();
+    const old = await t.d1
+      .prepare(
+        'SELECT id, value_raw, value_norm FROM field_extractions WHERE invoice_id = ?1 ORDER BY id',
+      )
+      .bind(inv?.id)
+      .all();
+    // a person corrected the invoice number before the replay
+    await t.d1
+      .prepare(
+        "INSERT INTO field_extractions (id, invoice_id, line_no, field, value_raw, value_norm, span_ids, confidence, grounded, attempt, prompt_version) VALUES ('fe_manual_1',?1,0,'invoiceNumber','MANUAL-77','MANUAL77','[]',1,1,1,'manual')",
+      )
+      .bind(inv?.id)
+      .run();
+    const invoicesBefore = await count('invoices');
+    const r = await reprocessStage(deps, new FakeSteps(), {
+      stage: 'reprocess',
+      batchId: 'bat_1',
+      invoiceId: inv?.id as string,
+      docId: 'doc_classic',
+      promptVersion: 'extract.invoice@v3',
+    });
+    expect(r).toEqual({});
+    const rows = await t.d1
+      .prepare(
+        'SELECT prompt_version, count(*) AS n FROM field_extractions WHERE invoice_id = ?1 GROUP BY prompt_version ORDER BY prompt_version',
+      )
+      .bind(inv?.id)
+      .all<{ prompt_version: string; n: number }>();
+    expect(rows.results.map((x) => x.prompt_version)).toEqual([
+      'extract.invoice@v3',
+      'extract.invoice@v4',
+      'manual',
+    ]);
+    // the v4 rows are exactly what they were
+    const v4 = await t.d1
+      .prepare(
+        "SELECT id, value_raw, value_norm FROM field_extractions WHERE invoice_id = ?1 AND prompt_version = 'extract.invoice@v4' ORDER BY id",
+      )
+      .bind(inv?.id)
+      .all();
+    expect(v4.results).toEqual(old.results);
+    expect(await count('invoices')).toBe(invoicesBefore);
+    const now = await t.d1
+      .prepare(
+        'SELECT prompt_version, invoice_number, invoice_number_norm FROM invoices WHERE id = ?1',
+      )
+      .bind(inv?.id)
+      .first<{ prompt_version: string; invoice_number: string; invoice_number_norm: string }>();
+    expect(now).toMatchObject({
+      prompt_version: 'extract.invoice@v3',
+      invoice_number: 'MANUAL-77',
+      invoice_number_norm: 'MANUAL77',
+    });
+  });
+
+  it('leaves the invoice as it was when the batch budget refuses the request', async () => {
+    await seedBatch();
+    const { deps } = await makeDeps();
+    await reconcileBatch(deps, new FakeSteps(), 'bat_1');
+    const inv = await t.d1
+      .prepare("SELECT id, status FROM invoices WHERE doc_id = 'doc_classic'")
+      .first<{ id: string; status: string }>();
+    const gate = d1RequestGate(t.d1, 'bat_1', 1);
+    await gate.reserve(); // the cap is already spent
+    const inner = deps.llm.resolve('x')?.model as unknown as {
+      doGenerate: (o: never) => Promise<unknown>;
+    };
+    deps.llm = {
+      ...deps.llm,
+      resolve: () => ({
+        model: {
+          ...inner,
+          doGenerate: async (o: never) => {
+            await gate.reserve();
+            return inner.doGenerate(o);
+          },
+        } as never,
+      }),
+    };
+    const r = await reprocessStage(deps, new FakeSteps(), {
+      stage: 'reprocess',
+      batchId: 'bat_1',
+      invoiceId: inv?.id as string,
+      docId: 'doc_classic',
+      promptVersion: 'extract.invoice@v2',
+    });
+    expect(r).toEqual({ failed: 'PROVIDER_QUOTA' });
+    const after = await t.d1
+      .prepare('SELECT status FROM invoices WHERE id = ?1')
+      .bind(inv?.id)
+      .first<{ status: string }>();
+    expect(after?.status).toBe(inv?.status);
+    expect(await count('invoice_failures')).toBe(0);
   });
 });
 
@@ -355,5 +501,119 @@ describe('sweepHolds', () => {
       .run();
     await seedHold('inv_x', NOW - 60 * day, 'ready');
     expect((await run(pacificDate(NOW))).rerouted).toEqual([]);
+  });
+});
+
+describe('BatchOrchestrator (one Workflow instance per document, group and invoice)', () => {
+  async function setup() {
+    await seedBatch();
+    const { deps, events } = await makeDeps();
+    const launched: Array<{ id: string; params: StageParams }> = [];
+    let rec: OrchestratorRecord | null = null;
+    const orch = new BatchOrchestrator(
+      deps,
+      { launch: async (id, params) => void launched.push({ id, params }) },
+      {
+        load: async () => (rec ? structuredClone(rec) : null),
+        save: async (r) => {
+          rec = structuredClone(r);
+        },
+      },
+    );
+    /** What a Workflow instance does: run the stage body, then tell the orchestrator. */
+    const finish = async (l: { id: string; params: StageParams }, error: string | null = null) => {
+      const steps = new FakeSteps();
+      if (error === null) {
+        if (l.params.stage === 'ingest') await ingestDoc(deps, steps, l.params.docId);
+        else if (l.params.stage === 'match') await matchStage(deps, steps, l.params.key);
+        else await explainStage(deps, steps, l.params);
+      }
+      await orch.onInstanceDone(l.id, error);
+    };
+    return { orch, launched, finish, events, record: () => rec };
+  }
+
+  it('starts one ingest instance per document, with deterministic ids, once', async () => {
+    const { orch, launched } = await setup();
+    await orch.start('bat_1');
+    await orch.start('bat_1');
+    expect(launched.map((l) => l.id)).toEqual(LAYOUTS.map((l) => `ingest-doc_${l}`).sort());
+    expect(launched.every((l) => l.params.stage === 'ingest')).toBe(true);
+  });
+
+  it('starts match only after every ingest finished or failed, then explain, then finalises', async () => {
+    const { orch, launched, finish, events, record } = await setup();
+    await orch.start('bat_1');
+    const ingest = [...launched];
+    const [bad, ...good] = ingest as [(typeof ingest)[number], ...typeof ingest];
+    for (const l of good.slice(0, -1)) await finish(l);
+    expect(launched.filter((l) => l.params.stage !== 'ingest')).toEqual([]);
+    // one instance errored, and one finishes twice: neither blocks nor repeats the next stage
+    await finish(bad, 'boom');
+    await finish(bad, 'boom');
+    const last = good.at(-1) as (typeof ingest)[number];
+    await finish(last);
+    await finish(last);
+    const matches = launched.filter((l) => l.params.stage === 'match');
+    expect(matches.length).toBeGreaterThan(0);
+    expect(new Set(matches.map((m) => m.id)).size).toBe(matches.length);
+    expect(matches.every((m) => /^match-bat_1-[A-Za-z0-9_-]+$/.test(m.id))).toBe(true);
+    expect(Object.keys(record()?.failed ?? {})).toEqual([bad.id]);
+    // the failed document is stored as failed, and the batch is not done yet
+    expect(await count('invoice_failures')).toBe(1);
+    expect((await t.d1.prepare('SELECT status FROM batches').first())?.status).not.toBe('done');
+
+    for (const m of matches) await finish(m);
+    const explains = launched.filter((l) => l.params.stage === 'explain');
+    expect(explains.length).toBeGreaterThan(0);
+    expect(explains.every((e) => /^explain-inv_/.test(e.id))).toBe(true);
+    for (const e of explains) await finish(e);
+
+    expect(record()?.stage).toBe('done');
+    expect(await t.d1.prepare('SELECT status FROM batches').first()).toEqual({ status: 'done' });
+    const done = events.at(-1);
+    expect(done?.type).toBe('batch.done');
+    if (done?.type === 'batch.done') {
+      expect(done.counts.docs).toBe(5);
+      expect(done.counts.failed).toBe(1);
+      expect(done.counts.exception + done.counts.failed + done.counts.ready).toBe(
+        done.counts.invoices,
+      );
+    }
+  });
+
+  it('a batch with no documents goes straight through to done', async () => {
+    await t.d1
+      .prepare(
+        "INSERT INTO batches (id, source, status, created_at) VALUES ('bat_1','upload','processing',?1)",
+      )
+      .bind(NOW)
+      .run();
+    const { deps, events } = await makeDeps();
+    let rec: OrchestratorRecord | null = null;
+    const orch = new BatchOrchestrator(
+      deps,
+      { launch: async () => {} },
+      {
+        load: async () => rec,
+        save: async (r) => {
+          rec = structuredClone(r);
+        },
+      },
+    );
+    await orch.start('bat_1');
+    expect((rec as OrchestratorRecord | null)?.stage).toBe('done');
+    expect(events.at(-1)?.type).toBe('batch.done');
+  });
+
+  it('resume() moves a stage whose advance was lost', async () => {
+    const { orch, launched, finish, record } = await setup();
+    await orch.start('bat_1');
+    for (const l of [...launched]) await finish(l);
+    expect(record()?.stage).not.toBe('ingest');
+    await orch.resume();
+    await orch.resume();
+    const ids = launched.map((l) => l.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });

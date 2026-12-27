@@ -1,4 +1,15 @@
 export type {
+  AgentCitation,
+  AgentEntry,
+  AgentExceptionCtx,
+  AgentResultT,
+  SuggestedAction,
+  VerifyContext,
+} from './agent';
+export { allowedActions, explainTemplate, sourceClause, verifyAgent } from './agent';
+export type { DecideInput, DecideResult, DecisionAction } from './decide';
+export { decide } from './decide';
+export type {
   CitedIn,
   ExtractionIn,
   FieldFailure,
@@ -17,6 +28,7 @@ export {
   HSN_FIELDS,
   isCritical,
   LINE_FIELDS,
+  normaliseField,
   unverifiedFields,
 } from './extraction';
 export type { FlatEntry, FlatIssue, FlatIssueKind } from './flat';

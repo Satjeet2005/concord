@@ -138,3 +138,7 @@ Limits from your AI Studio project (per project, RPD resets at midnight Pacific)
 15 RPM, 250K TPM, 500 RPD; `gemini-3.8-flash` 5 RPM, 250K TPM, 20 RPD. They live in
 `apps/api/config/models.default.json`, not in code. Free-tier content may be used by Google, so only
 synthetic data ever goes through it.
+
+## Node scripts on a slow IPv4-only network
+
+Scripts in `scripts/` import `./net-setup` first. It calls `net.setDefaultAutoSelectFamilyAttemptTimeout(2000)`, because Node's default of about 250 ms per address attempt fails with `ETIMEDOUT` or `ENETUNREACH` on a slow IPv4 path with no IPv6, even when `curl` to the same URL works. Any new script that makes network calls must import it before anything else.

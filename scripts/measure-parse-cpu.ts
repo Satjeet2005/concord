@@ -10,6 +10,7 @@
  * workerd (same V8, no Spectre timer freeze); the real per-step CPU shows in `wrangler tail` as
  * `cpuTime` once the parse step is deployed.
  */
+import './net-setup';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';

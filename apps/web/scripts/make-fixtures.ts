@@ -118,6 +118,7 @@ const out: {
     'detail.lines[*].fields[*].raw/page/bbox/confidence/grounded',
     'detail.lines[*].match.billedToDateMilli/acceptedToDateMilli',
     'detail.pages',
+    'detail.promptVersion/holdReason/holdExpiresOn/failure',
     'detail.decisions',
     'detail.exceptions[*].explanation/suggestedAction/citations',
   ],
@@ -193,12 +194,19 @@ for (const c of evalFx.cases) {
         confidence: 0.99,
         grounded: norm !== null,
         derived: false,
+        correctedBy: null,
       });
       const inv = r.invoice;
       const detail = {
         id,
         batchId: 'bat_fixture',
         docId: `doc_${id}`,
+        filename: r.id,
+        totalPaise: r.invoice.totalPaise,
+        promptVersion: 'extract.invoice@v1',
+        holdReason: routed.status === 'on_hold' ? 'AWAITING_RECEIPT' : null,
+        holdExpiresOn: null,
+        failure: null,
         status: routed.status,
         requiredRole: routed.requiredRole,
         amountAtRiskPaise: item.amountAtRiskPaise,

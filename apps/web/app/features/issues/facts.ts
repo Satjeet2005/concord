@@ -62,15 +62,15 @@ export function factValue(k: string, v: number | string): string {
 export function citationLabel(c: Citation): string {
   switch (c.kind) {
     case 'field':
-      return c.lineNo ? `${c.field} · line ${c.lineNo}` : c.field;
+      return c.lineNo ? `${c.field ?? 'field'} · line ${c.lineNo}` : (c.field ?? 'field');
     case 'clause':
-      return c.clauseId;
+      return c.clauseId ?? 'policy clause';
     case 'po_line':
-      return `${c.poNumber} · line ${c.lineNo}`;
+      return `${c.poNumber ?? 'PO'} · line ${c.lineNo ?? '?'}`;
     case 'grn':
-      return c.grnNumber;
+      return c.grnNumber ?? 'receipt';
     case 'invoice':
-      return c.invoiceId;
+      return c.invoiceId ?? 'invoice';
   }
 }
 

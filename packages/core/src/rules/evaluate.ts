@@ -13,7 +13,7 @@ import {
 } from '../matching/match';
 import { convertToPoUnits } from '../matching/units';
 import { mulDivRoundHalfUp } from '../money';
-import { gstinInvalid, taxMathError, taxTypeMismatch } from './gst';
+import { gstinInvalid, type TotalField, taxMathError, taxTypeMismatch } from './gst';
 import { gstRateChecks } from './implied-rate';
 import type { NormInvoice, NormLine, RuleException } from './types';
 
@@ -35,6 +35,8 @@ export type EvalInvoice = {
   readonly invoice: Omit<NormInvoice, 'lines'> & { readonly lines: readonly EvalLine[] };
   /** Line fields that failed grounding (FIELD_UNVERIFIED); they suppress that line's price and quantity codes. */
   readonly unverified?: ReadonlyArray<{ readonly lineNo: number; readonly field: 'qty' | 'price' }>;
+  /** Header totals that failed grounding; the TAX_MATH_ERROR checks that read them are skipped. */
+  readonly unverifiedTotals?: ReadonlyArray<TotalField>;
   readonly rejected?: boolean;
   /**
    * False when the invoice prints no GST rate per line (the tally layout): the rate rules then work
@@ -88,6 +90,8 @@ export type EvalResult = {
   readonly matches: LineMatch[];
   /** What this invoice adds to the running totals, by PO line, in PO units. */
   readonly billedDelta: Record<number, number>;
+  /** By invoice line number: what had been billed on earlier invoices and accepted on receipts when this line was checked, in PO units. */
+  readonly toDate: Record<number, { readonly billedMilli: number; readonly acceptedMilli: number }>;
   /** Set when a check could not run, e.g. `rate check not evaluated (too many lines)`. */
   readonly notEvaluated?: string;
 };
@@ -180,7 +184,10 @@ export function evaluateInvoice(env: EvalEnv, inv: EvalInvoice, state: EvalState
   }
 
   // arithmetic and tax
-  out.push(...taxMathError(doc, policy.taxRoundingPaise), ...taxTypeMismatch(doc));
+  out.push(
+    ...taxMathError(doc, policy.taxRoundingPaise, new Set(inv.unverifiedTotals ?? [])),
+    ...taxTypeMismatch(doc),
+  );
 
   const dup = findDuplicate(inv, state.earlier, policy.duplicateWindowDays);
   if (dup !== null) {
@@ -196,6 +203,7 @@ export function evaluateInvoice(env: EvalEnv, inv: EvalInvoice, state: EvalState
   // matching and per-line checks
   let matches: LineMatch[] = [];
   const billedDelta: Record<number, number> = {};
+  const toDate: Record<number, { billedMilli: number; acceptedMilli: number }> = {};
   const poRates: Record<number, number> = {};
   if (po !== null) {
     const poLines: readonly PoLine[] = po.lines;
@@ -300,6 +308,7 @@ export function evaluateInvoice(env: EvalEnv, inv: EvalInvoice, state: EvalState
           });
         }
       }
+      toDate[line.lineNo] = { billedMilli: billed, acceptedMilli: accepted };
       running[poLine.lineNo] = total;
       billedDelta[poLine.lineNo] = (billedDelta[poLine.lineNo] ?? 0) + conv.qtyMilli;
     }
@@ -327,6 +336,7 @@ export function evaluateInvoice(env: EvalEnv, inv: EvalInvoice, state: EvalState
     exceptions,
     matches,
     billedDelta,
+    toDate,
     ...(rateChecks.notEvaluated ? { notEvaluated: rateChecks.notEvaluated } : {}),
   };
 }
