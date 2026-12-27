@@ -221,7 +221,8 @@ describe('Issues page (fixtures)', () => {
       .sort((a, b) => b.amountAtRiskPaise - a.amountAtRiskPaise)[0];
     expect(top?.requiredRole).not.toBe('clerk');
     expect(
-      (screen.getByRole('button', { name: 'Approve as billed' }) as HTMLButtonElement).disabled,
+      (screen.getByRole('button', { name: /^Approve (as billed|and waive)$/ }) as HTMLButtonElement)
+        .disabled,
     ).toBe(true);
   });
 

@@ -96,10 +96,6 @@ export function IssuesPage() {
     return typeof id === 'string' ? (all.find((i) => i.id === id) ?? null) : null;
   }, [detail.data, all]);
 
-  const wantsCredit = detail.data?.exceptions.some(
-    (e) => e.status === 'open' && e.suggestedAction === 'request_credit_note',
-  );
-
   const pick = (id: string) => setParams({ invoice: id }, { replace: true });
   const next = (from: InvoiceListItem) => {
     const rest = queue.filter((i) => i.id !== from.id && !skipped.includes(i.id));
@@ -230,18 +226,17 @@ export function IssuesPage() {
       </div>
 
       <DecisionBar
+        // Until the detail is here core cannot tell waive or credit note: nothing is offered.
+        disabled={detail.status !== 'ready'}
         target={{
           id: current.id,
           status: current.status,
           requiredRole: current.requiredRole,
           amountAtRiskPaise: current.amountAtRiskPaise,
+          totalPaise: current.totalPaise,
+          exceptions: detail.data?.exceptions ?? [],
           label: current.vendorName ?? 'Invoice',
         }}
-        wantsCredit={wantsCredit ?? false}
-        waives={
-          detail.data?.exceptions.some((e) => e.status === 'open' && e.severity === 'block') ??
-          false
-        }
         onStale={() => {
           list.reload();
           detail.reload();

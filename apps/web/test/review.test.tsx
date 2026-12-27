@@ -123,7 +123,8 @@ describe('Review (fixtures)', () => {
     renderReview(it.id, 'clerk');
     await screen.findByRole('heading', { name: 'Checks' });
     expect(
-      (screen.getByRole('button', { name: 'Approve as billed' }) as HTMLButtonElement).disabled,
+      (screen.getByRole('button', { name: /^Approve (as billed|and waive)$/ }) as HTMLButtonElement)
+        .disabled,
     ).toBe(true);
   });
 
@@ -140,7 +141,8 @@ describe('Review (fixtures)', () => {
       true,
     );
     expect(
-      (screen.getByRole('button', { name: 'Approve as billed' }) as HTMLButtonElement).disabled,
+      (screen.getByRole('button', { name: /^Approve (as billed|and waive)$/ }) as HTMLButtonElement)
+        .disabled,
     ).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Hold' }));
     const dlg = await screen.findByRole('dialog', { name: 'Hold this invoice?' });
