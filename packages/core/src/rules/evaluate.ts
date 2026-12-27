@@ -90,6 +90,8 @@ export type EvalResult = {
   readonly matches: LineMatch[];
   /** What this invoice adds to the running totals, by PO line, in PO units. */
   readonly billedDelta: Record<number, number>;
+  /** By invoice line number: what had been billed on earlier invoices and accepted on receipts when this line was checked, in PO units. */
+  readonly toDate: Record<number, { readonly billedMilli: number; readonly acceptedMilli: number }>;
   /** Set when a check could not run, e.g. `rate check not evaluated (too many lines)`. */
   readonly notEvaluated?: string;
 };
@@ -201,6 +203,7 @@ export function evaluateInvoice(env: EvalEnv, inv: EvalInvoice, state: EvalState
   // matching and per-line checks
   let matches: LineMatch[] = [];
   const billedDelta: Record<number, number> = {};
+  const toDate: Record<number, { billedMilli: number; acceptedMilli: number }> = {};
   const poRates: Record<number, number> = {};
   if (po !== null) {
     const poLines: readonly PoLine[] = po.lines;
@@ -305,6 +308,7 @@ export function evaluateInvoice(env: EvalEnv, inv: EvalInvoice, state: EvalState
           });
         }
       }
+      toDate[line.lineNo] = { billedMilli: billed, acceptedMilli: accepted };
       running[poLine.lineNo] = total;
       billedDelta[poLine.lineNo] = (billedDelta[poLine.lineNo] ?? 0) + conv.qtyMilli;
     }
@@ -332,6 +336,7 @@ export function evaluateInvoice(env: EvalEnv, inv: EvalInvoice, state: EvalState
     exceptions,
     matches,
     billedDelta,
+    toDate,
     ...(rateChecks.notEvaluated ? { notEvaluated: rateChecks.notEvaluated } : {}),
   };
 }

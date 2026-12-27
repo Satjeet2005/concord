@@ -3,10 +3,12 @@ import { pacificDate } from '@concord/core';
 import { and, eq, inArray } from 'drizzle-orm';
 import { inChunks } from '../db/client';
 import { batches, documents, exceptions, invoiceFailures, invoices } from '../db/schema';
+import type { ExtractPrompt } from '../extract/extract-invoice';
 import { isCpuLimitError } from '../parse/parse-document';
 import { explainInvoice } from './explain';
 import { matchGroup, planMatch } from './match';
-import { classifyStep, extractStep, failStep, parseStep } from './steps';
+import { rerunInvoice } from './rerun';
+import { classifyStep, extractStep, failStep, parseStep, reprocessExtractStep } from './steps';
 import { isFailed, type PipelineDeps, type StepRunner } from './types';
 
 /**
@@ -17,7 +19,15 @@ import { isFailed, type PipelineDeps, type StepRunner } from './types';
 export type StageParams =
   | { stage: 'ingest'; batchId: string; docId: string }
   | { stage: 'match'; batchId: string; key: string }
-  | { stage: 'explain'; batchId: string; invoiceId: string; docId: string; templateOnly?: boolean };
+  | { stage: 'explain'; batchId: string; invoiceId: string; docId: string; templateOnly?: boolean }
+  /** US-11: extract one document again with another prompt version, then evaluate its group. */
+  | {
+      stage: 'reprocess';
+      batchId: string;
+      invoiceId: string;
+      docId: string;
+      promptVersion: ExtractPrompt;
+    };
 
 /** Workflow instance ids allow letters, digits, `_` and `-` only, so `po:x` becomes `po-x`. */
 const safe = (s: string) => s.replace(/[^A-Za-z0-9_-]/g, '-');
@@ -26,7 +36,9 @@ export const instanceId = (p: StageParams): string =>
     ? `ingest-${p.docId}`
     : p.stage === 'match'
       ? `match-${p.batchId}-${safe(p.key)}`
-      : `explain-${p.invoiceId}`;
+      : p.stage === 'reprocess'
+        ? `reprocess-${p.docId}-${safe(p.promptVersion)}`
+        : `explain-${p.invoiceId}`;
 
 const errText = (e: unknown): string => (e instanceof Error ? e.message : 'unknown error');
 
@@ -240,4 +252,26 @@ export async function finalizeBatch(deps: PipelineDeps, batchId: string): Promis
     .where(eq(batches.id, batchId));
   await deps.report({ v: 1, type: 'batch.done', counts: state.counts });
   return state;
+}
+
+/**
+ * `reprocess`: one instance per (document, prompt version). Extract again under the new version,
+ * then validate, match and route that invoice's group. Explanations are not regenerated: facts that
+ * changed lose their stored sentence and the template reads in its place, so a replay costs the
+ * extraction requests only.
+ */
+export async function reprocessStage(
+  deps: PipelineDeps,
+  step: StepRunner,
+  p: Extract<StageParams, { stage: 'reprocess' }>,
+): Promise<{ failed?: string }> {
+  const ex = await step.do(`reprocess-extract:${p.docId}:${p.promptVersion}`, { kind: 'llm' }, () =>
+    reprocessExtractStep(deps, p.docId, p.promptVersion),
+  );
+  if (isFailed(ex)) return { failed: ex.failed };
+  await step.do(`reprocess-match:${p.invoiceId}`, { kind: 'pure' }, async () => {
+    await rerunInvoice(deps, p.invoiceId, pacificDate(deps.now()));
+    return { ok: true };
+  });
+  return {};
 }

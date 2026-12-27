@@ -125,6 +125,29 @@ const SAMPLES: AgentExceptionCtx[] = [
   }),
 ];
 
+describe('NO_RECEIPT after the receipt hold ran out (decision 0021)', () => {
+  const e = ex({
+    id: 'e10x',
+    code: 'NO_RECEIPT',
+    subject: 'line:1',
+    facts: { poLineNo: 1, holdExpiredOn: '2026-12-20' },
+  });
+  it('says the hold ended, on that date, and still verifies', () => {
+    const t = explainTemplate(e);
+    expect(t.summary).toContain('2026-12-20');
+    expect(t.summary).toMatch(/hold/i);
+    const res: AgentResultT = { perException: [{ exceptionId: e.id, ...t }] };
+    expect(verifyAgent(res, ctxFor([e]))).toEqual([]);
+  });
+  it('without the fact it keeps the plain wording', () => {
+    expect(
+      explainTemplate(
+        ex({ id: 'e10', code: 'NO_RECEIPT', subject: 'line:1', facts: { poLineNo: 1 } }),
+      ).summary,
+    ).not.toMatch(/hold/i);
+  });
+});
+
 describe('templates', () => {
   it('every code has a template that passes verification, uses its source clause and an allowed action', () => {
     for (const e of SAMPLES) {

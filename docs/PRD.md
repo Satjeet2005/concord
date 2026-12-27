@@ -689,10 +689,10 @@ This is the boundary the UI phase builds against: versioned under `/v1`, defined
 | GET | `/v1/invoices/:id` | Everything needed to review one invoice | `InvoiceDetail` |
 | PATCH | `/v1/invoices/:id/fields/:name` | Fix a field (`{ lineNo?, value }`); re-runs validate, match, route | `InvoiceDetail` |
 | POST | `/v1/invoices/:id/decision` | `{ action, reason?, reviewMs, expectedStatus }` | 200 `{ status }`, 403, 409 |
-| POST | `/v1/invoices/:id/reprocess` | Re-extract with `{ promptVersion? }` | 202 |
+| POST | `/v1/invoices/:id/reprocess` | Re-extract with `{ promptVersion? }`; one instance per document and version | 202 `{ workflowId, promptVersion }`, 409, 400 |
 | POST | `/v1/masters/import` | Load vendors, POs, GRNs (the ERP seed). Needs the CI token. Any subset of the three lists; parents before children; at most 40 database statements per request, so `scripts/import-masters.ts` sends POs in small groups (decision 0015) | Counts of rows written |
 | GET | `/v1/masters/counts` | Rows now in the master tables. Needs the CI token | Counts |
-| POST | `/v1/grns` | Add a GRN; re-matches `on_hold` invoices on that PO | 201 |
+| POST | `/v1/grns` | `{ grnNumber, poNumber, receivedDate, lines: [{ poLineNo, qtyReceivedMilli, qtyRejectedMilli }] }`; re-evaluates the PO's invoices and the hold sweep | 201 `{ grnId, rematched, changed: invoiceId[] }`, 404, 409 duplicate number |
 | PUT | `/v1/config/policy` and `/v1/config/models` | Replace policy or model config (validated) | 200 |
 | POST | `/v1/policy/reindex` | Re-embed policy and contracts into Vectorize | 202 |
 | POST | `/v1/ask` | `{ question, batchId? }`; streamed answer with citations | AI SDK UI message stream (SSE) |
@@ -704,7 +704,9 @@ This is the boundary the UI phase builds against: versioned under `/v1`, defined
 type CitedValue = { raw: string | null; norm: string | number | null; page: number | null;
                     bbox: [number, number, number, number] | null; confidence: number; grounded: boolean;
                     /** true when core summed it from other cited fields (an invoice-level tax total from HSN rows) */
-                    derived: boolean };
+                    derived: boolean;
+                    /** role of the person who corrected it (T-22), else null */
+                    correctedBy: Role | null };
 
 type InvoiceListItem = {
   id: string; docId: string; filename: string; invoiceNumber: string | null;
@@ -714,7 +716,10 @@ type InvoiceListItem = {
 };
 
 type InvoiceDetail = {
-  id: string; batchId: string; docId: string; status: InvoiceStatus;
+  id: string; batchId: string; docId: string; filename: string | null; status: InvoiceStatus;
+  totalPaise: number | null; promptVersion: string | null;
+  holdReason: 'AWAITING_RECEIPT' | 'MANUAL' | 'CREDIT_NOTE_REQUESTED' | null; holdExpiresOn: string | null;
+  failure: { reason: string; detail: string | null } | null;
   requiredRole: Role | null; amountAtRiskPaise: number;
   vendor: { id: string; name: string; gstin: string } | null;
   po: { id: string; poNumber: string } | null;
@@ -734,7 +739,12 @@ type InvoiceDetail = {
 **Decision rules (enforced server-side)**
 
 - `approve` from `ready`, or from `exception` when no `block` exception is open; a manager or above may waive a `block` exception with a reason.
-- `reject` from `ready`, `exception` or `on_hold`; `hold` from `ready` or `exception`.
+- `reject` from `ready`, `exception` or `on_hold`; `hold` from `ready` or `exception`. Everything but a plain `approve` needs a `reason` (400 `VALIDATION_FAILED`).
+- `request_credit_note` (decided 2026-12-27, decision 0037) only from `exception`, and only while an open exception allows it (`allowedActions`: price, quantity and tax codes; not `BANK_CHANGED` or `DUPLICATE_INVOICE`), with the actor's role meeting `required_role`. Effect: the invoice moves to `on_hold` with hold reason `CREDIT_NOTE_REQUESTED`. It is never an approval. From `on_hold` the only decision left is `reject`.
+- A hold a person placed (`hold` or `request_credit_note`) is theirs to release: the hold-expiry sweep and re-evaluation of the PO group never move it. `InvoiceDetail.holdReason` is `AWAITING_RECEIPT` (routing waited for a receipt), `MANUAL` or `CREDIT_NOTE_REQUESTED`, derived from the latest decision, so no column was added.
+- `reject`, and an `approve` that waives a block exception, evaluate the invoice's PO group again; a rejected invoice adds nothing to the running totals (so rejecting a duplicate clears the `QTY_OVER_RECEIVED` it caused on a later invoice).
+- Field fixes (`PATCH /v1/invoices/:id/fields/:name`, any signed-in role, only from `ready`, `exception` or `on_hold`): the value is normalised like an extracted one (400 if it is not valid), a `corrections` row records old and new value and the actor, and a `field_extractions` row with `prompt_version = 'manual'` (grounded, confidence 1) replaces the extracted value for that field; the old row stays. The normalised invoice or line value is updated, then validate, match and route run again for the invoice's group. A corrected field never raises `FIELD_UNVERIFIED`; `CitedValue.correctedBy` carries the actor's role.
+- `POST /v1/invoices/:id/reprocess` (any signed-in role) starts one Workflow instance per document and prompt version, id `reprocess-<docId>-<version with . and @ as ->`. Only flat-schema prompts (`extract.invoice@v2` to `@v4`) can be replayed; a version the invoice already has rows for, or an approved or rejected invoice, is 409. The new rows are stored under the new version and the invoice follows them; corrections are applied again on top; the old version's rows are never touched. Replays count against the batch's provider-request budget, and a refused request leaves the invoice as it was.
 - The actor’s role must meet `required_role` and the actor’s approval limit must cover the invoice total, else 403 `FORBIDDEN_ROLE`.
 - `expectedStatus` must match the current status, else 409 `INVALID_STATE` (two reviewers on one invoice).
 

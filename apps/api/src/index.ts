@@ -4,6 +4,7 @@ import { app } from './app';
 import { userForToken } from './auth';
 import type { Env } from './env';
 import { setBatchStarter } from './routes/batches';
+import { setReprocessStarter } from './routes/invoices';
 import { ReconcileWorkflow } from './workflow/reconcile-workflow';
 
 export { BatchAgent, ReconcileWorkflow };
@@ -12,6 +13,12 @@ export { BatchAgent, ReconcileWorkflow };
 setBatchStarter(async (env, batchId) => {
   const agent = await getAgentByName<typeof env, BatchAgent>(env.BATCH_AGENT, batchId);
   await agent.start(batchId);
+});
+
+// A reprocess runs as an instance of its batch's BatchAgent, so progress reaches that batch's clients.
+setReprocessStarter(async (env, params) => {
+  const agent = await getAgentByName<typeof env, BatchAgent>(env.BATCH_AGENT, params.batchId);
+  return agent.reprocess(params);
 });
 
 const WS_PROTOCOL = 'concord.v1';

@@ -14,7 +14,13 @@ import { UnpdfExtractor } from '../src/parse/unpdf-extractor';
 import { classifyHeuristic } from '../src/pipeline/classify';
 import { BatchOrchestrator, type OrchestratorRecord } from '../src/pipeline/orchestrator';
 import { reconcileBatch } from '../src/pipeline/runner';
-import { explainStage, ingestDoc, matchStage, type StageParams } from '../src/pipeline/stages';
+import {
+  explainStage,
+  ingestDoc,
+  matchStage,
+  reprocessStage,
+  type StageParams,
+} from '../src/pipeline/stages';
 import { sweepHolds } from '../src/pipeline/steps';
 import type { PipelineDeps } from '../src/pipeline/types';
 import { sha256HexBytes } from '../src/security';
@@ -328,6 +334,111 @@ describe('reconcileBatch', () => {
     await reconcileBatch(deps, new FakeSteps(), 'bat_1');
     const dump = JSON.stringify(events);
     expect(dump).not.toMatch(/Nitrile|Dash Associates|GSTIN/i);
+  });
+});
+
+describe('reprocessStage (US-11)', () => {
+  it('stores a second extraction under the new prompt version, leaves the first alone, and keeps a correction', async () => {
+    await seedBatch();
+    const { deps } = await makeDeps();
+    await reconcileBatch(deps, new FakeSteps(), 'bat_1');
+    const inv = await t.d1
+      .prepare("SELECT id, doc_id FROM invoices WHERE doc_id = 'doc_classic'")
+      .first<{ id: string; doc_id: string }>();
+    expect(inv).toBeTruthy();
+    const old = await t.d1
+      .prepare(
+        'SELECT id, value_raw, value_norm FROM field_extractions WHERE invoice_id = ?1 ORDER BY id',
+      )
+      .bind(inv?.id)
+      .all();
+    // a person corrected the invoice number before the replay
+    await t.d1
+      .prepare(
+        "INSERT INTO field_extractions (id, invoice_id, line_no, field, value_raw, value_norm, span_ids, confidence, grounded, attempt, prompt_version) VALUES ('fe_manual_1',?1,0,'invoiceNumber','MANUAL-77','MANUAL77','[]',1,1,1,'manual')",
+      )
+      .bind(inv?.id)
+      .run();
+    const invoicesBefore = await count('invoices');
+    const r = await reprocessStage(deps, new FakeSteps(), {
+      stage: 'reprocess',
+      batchId: 'bat_1',
+      invoiceId: inv?.id as string,
+      docId: 'doc_classic',
+      promptVersion: 'extract.invoice@v3',
+    });
+    expect(r).toEqual({});
+    const rows = await t.d1
+      .prepare(
+        'SELECT prompt_version, count(*) AS n FROM field_extractions WHERE invoice_id = ?1 GROUP BY prompt_version ORDER BY prompt_version',
+      )
+      .bind(inv?.id)
+      .all<{ prompt_version: string; n: number }>();
+    expect(rows.results.map((x) => x.prompt_version)).toEqual([
+      'extract.invoice@v3',
+      'extract.invoice@v4',
+      'manual',
+    ]);
+    // the v4 rows are exactly what they were
+    const v4 = await t.d1
+      .prepare(
+        "SELECT id, value_raw, value_norm FROM field_extractions WHERE invoice_id = ?1 AND prompt_version = 'extract.invoice@v4' ORDER BY id",
+      )
+      .bind(inv?.id)
+      .all();
+    expect(v4.results).toEqual(old.results);
+    expect(await count('invoices')).toBe(invoicesBefore);
+    const now = await t.d1
+      .prepare(
+        'SELECT prompt_version, invoice_number, invoice_number_norm FROM invoices WHERE id = ?1',
+      )
+      .bind(inv?.id)
+      .first<{ prompt_version: string; invoice_number: string; invoice_number_norm: string }>();
+    expect(now).toMatchObject({
+      prompt_version: 'extract.invoice@v3',
+      invoice_number: 'MANUAL-77',
+      invoice_number_norm: 'MANUAL77',
+    });
+  });
+
+  it('leaves the invoice as it was when the batch budget refuses the request', async () => {
+    await seedBatch();
+    const { deps } = await makeDeps();
+    await reconcileBatch(deps, new FakeSteps(), 'bat_1');
+    const inv = await t.d1
+      .prepare("SELECT id, status FROM invoices WHERE doc_id = 'doc_classic'")
+      .first<{ id: string; status: string }>();
+    const gate = d1RequestGate(t.d1, 'bat_1', 1);
+    await gate.reserve(); // the cap is already spent
+    const inner = deps.llm.resolve('x')?.model as unknown as {
+      doGenerate: (o: never) => Promise<unknown>;
+    };
+    deps.llm = {
+      ...deps.llm,
+      resolve: () => ({
+        model: {
+          ...inner,
+          doGenerate: async (o: never) => {
+            await gate.reserve();
+            return inner.doGenerate(o);
+          },
+        } as never,
+      }),
+    };
+    const r = await reprocessStage(deps, new FakeSteps(), {
+      stage: 'reprocess',
+      batchId: 'bat_1',
+      invoiceId: inv?.id as string,
+      docId: 'doc_classic',
+      promptVersion: 'extract.invoice@v2',
+    });
+    expect(r).toEqual({ failed: 'PROVIDER_QUOTA' });
+    const after = await t.d1
+      .prepare('SELECT status FROM invoices WHERE id = ?1')
+      .bind(inv?.id)
+      .first<{ status: string }>();
+    expect(after?.status).toBe(inv?.status);
+    expect(await count('invoice_failures')).toBe(0);
   });
 });
 

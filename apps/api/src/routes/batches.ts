@@ -1,20 +1,25 @@
 import {
   type Batch,
   CreateBatchBody,
+  type InvoiceListItem,
+  InvoiceListQuery,
   InvoiceStatus,
   MAX_BLOB_BYTES,
   MAX_FILES_PER_BATCH,
 } from '@concord/contracts';
-import { and, count, eq, like } from 'drizzle-orm';
+import { pacificDate } from '@concord/core';
+import { and, count, eq, inArray, like, type SQL, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { requireUser, type UserVars } from '../auth';
-import { makeDb } from '../db/client';
+import { inChunks, makeDb } from '../db/client';
 import { detId } from '../db/ids';
-import { batches, blobs, documents, invoices } from '../db/schema';
+import { batches, blobs, documents, exceptions, invoices, vendors } from '../db/schema';
 import { sampleIpLimit, takeDailySample } from '../limits';
+import { sweepHolds } from '../pipeline/steps';
 import { problem } from '../problem';
 import { sha256HexBytes } from '../security';
 import { D1BlobStore, readLimited } from '../storage';
+import { reviewDeps } from './invoices';
 
 /** Key prefix of the pre-loaded sample files in `blobs` (loaded by PUT /v1/samples). */
 export const SAMPLE_PREFIX = 'samples/';
@@ -276,4 +281,98 @@ export const batchRoutes = new Hono<UserVars>()
       counts: { documents: docs, invoices: byStatus },
     };
     return c.json(body);
+  })
+
+  .get('/:id/invoices', requireUser, async (c) => {
+    const q = InvoiceListQuery.safeParse(c.req.query());
+    if (!q.success)
+      return problem(c, 400, 'VALIDATION_FAILED', 'Bad status, sort, cursor or limit.');
+    const { status, sort, cursor, limit } = q.data;
+    const deps = reviewDeps(c.env);
+    const { db } = deps;
+    const batchId = c.req.param('id');
+    const [b] = await db.select().from(batches).where(eq(batches.id, batchId));
+    if (!b) return problem(c, 404, 'NOT_FOUND', 'No such batch.');
+    // Listing the held invoices first routes the ones whose receipt hold has run out (decision 0021).
+    if (status === 'on_hold') await sweepHolds(deps, pacificDate(deps.now()), { batchId });
+
+    const desc = sort.startsWith('-');
+    const key = sort.replace('-', '') as 'amountAtRisk' | 'updatedAt' | 'total' | 'invoiceDate';
+    // Null sort values count as the lowest, so the keyset comparison below is total.
+    const expr = {
+      amountAtRisk: sql`coalesce(${invoices.amountAtRiskPaise}, 0)`,
+      updatedAt: sql`${invoices.updatedAt}`,
+      total: sql`coalesce(${invoices.totalPaise}, -1)`,
+      invoiceDate: sql`coalesce(${invoices.invoiceDate}, '')`,
+    }[key];
+    let after: SQL | undefined;
+    if (cursor) {
+      let parsedCursor = null as [string | number, string] | null;
+      try {
+        const v = JSON.parse(atob(cursor.replace(/-/g, '+').replace(/_/g, '/')));
+        if (Array.isArray(v) && v.length === 2 && typeof v[1] === 'string')
+          parsedCursor = v as never;
+      } catch {
+        // falls through to the 400 below
+      }
+      if (!parsedCursor) return problem(c, 400, 'VALIDATION_FAILED', 'The cursor is not valid.');
+      const [val, id] = parsedCursor;
+      after = desc
+        ? sql`(${expr} < ${val} OR (${expr} = ${val} AND ${invoices.id} < ${id}))`
+        : sql`(${expr} > ${val} OR (${expr} = ${val} AND ${invoices.id} > ${id}))`;
+    }
+    const rows = await db
+      .select({
+        inv: invoices,
+        filename: documents.filename,
+        vendorName: vendors.name,
+        sortValue: sql<string | number>`${expr}`,
+      })
+      .from(invoices)
+      .leftJoin(documents, eq(documents.id, invoices.docId))
+      .leftJoin(vendors, eq(vendors.id, invoices.vendorId))
+      .where(
+        and(
+          eq(invoices.batchId, batchId),
+          ...(status ? [eq(invoices.status, status)] : []),
+          ...(after ? [after] : []),
+        ),
+      )
+      .orderBy(desc ? sql`${expr} DESC, ${invoices.id} DESC` : sql`${expr} ASC, ${invoices.id} ASC`)
+      .limit(limit + 1);
+    const page = rows.slice(0, limit);
+    const open = page.length
+      ? await inChunks(
+          page.map((r) => r.inv.id),
+          (slice) =>
+            db
+              .select({ id: exceptions.invoiceId, code: exceptions.code })
+              .from(exceptions)
+              .where(and(inArray(exceptions.invoiceId, slice), eq(exceptions.status, 'open'))),
+        )
+      : [];
+    const items = page.map((r) => ({
+      id: r.inv.id,
+      docId: r.inv.docId ?? '',
+      filename: r.filename ?? '',
+      invoiceNumber: r.inv.invoiceNumber,
+      vendorName: r.vendorName,
+      invoiceDate: r.inv.invoiceDate,
+      totalPaise: r.inv.totalPaise,
+      status: r.inv.status as InvoiceListItem['status'],
+      amountAtRiskPaise: r.inv.amountAtRiskPaise ?? 0,
+      exceptionCodes: [
+        ...new Set(open.filter((e) => e.id === r.inv.id).map((e) => e.code ?? '')),
+      ].sort(),
+      requiredRole: (r.inv.requiredRole as InvoiceListItem['requiredRole']) ?? null,
+      updatedAt: r.inv.updatedAt,
+    }));
+    const last = page.at(-1);
+    const nextCursor =
+      rows.length > limit && last
+        ? btoa(JSON.stringify([last.sortValue, last.inv.id]))
+            .replace(/\+/g, '-')
+            .replace(/\//g, '_')
+        : null;
+    return c.json({ items, nextCursor });
   });
