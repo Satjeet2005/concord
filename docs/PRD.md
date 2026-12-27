@@ -500,7 +500,7 @@ For each invoice, score every (invoice line, PO line) pair on its PO, solve the 
 
 Routing is a deterministic function of exceptions, amounts and the approval matrix; retrieval only supplies the citations that explain a decision. The rules engine never waits on a vector search to decide anything.
 
-**Two forms of the same policy.** The generator writes `ap_policy.md` for people and retrieval, and `ap_policy.json` for code. Every JSON rule carries the clause id it comes from, so a rule-based exception cites its clause exactly without a search. `PUT /v1/config/policy` validates the JSON with zod and stores it in KV.
+**Two forms of the same policy.** The generator writes `ap_policy.md` for people and retrieval, and `ap_policy.json` for code. Every JSON rule carries the clause id it comes from, so a rule-based exception cites its clause exactly without a search. `scripts/push-config.ts` validates the JSON with zod and stores it in KV (decision 0040).
 
 ```json
 {
@@ -693,7 +693,6 @@ This is the boundary the UI phase builds against: versioned under `/v1`, defined
 | POST | `/v1/masters/import` | Load vendors, POs, GRNs (the ERP seed). Needs the CI token. Any subset of the three lists; parents before children; at most 40 database statements per request, so `scripts/import-masters.ts` sends POs in small groups (decision 0015) | Counts of rows written |
 | GET | `/v1/masters/counts` | Rows now in the master tables. Needs the CI token | Counts |
 | POST | `/v1/grns` | `{ grnNumber, poNumber, receivedDate, lines: [{ poLineNo, qtyReceivedMilli, qtyRejectedMilli }] }`; re-evaluates the PO's invoices and the hold sweep | 201 `{ grnId, rematched, changed: invoiceId[] }`, 404, 409 duplicate number |
-| PUT | `/v1/config/policy` and `/v1/config/models` | Replace policy or model config (validated) | 200 |
 | POST | `/v1/policy/reindex` | Re-embed policy and contracts into Vectorize | 202 |
 | POST | `/v1/ask` | `{ question, batchId? }`; the answer is checked (`verifyAsk`) before it is streamed: every figure must be in a cited tool result, else it is withheld and `data-citations.verified` is false. 6 questions per IP per minute (`config:limits.ask`) | AI SDK UI message stream: `text-*` parts, then `data-citations` `{ verified, links: [{ resultId, kind, id, href }] }` |
 | GET | `/v1/metrics/summary` | Impact metrics by `batchId`, or `from` and `to` (Pacific dates, `YYYY-MM-DD`); no filter means everything | `MetricsSummary` |
