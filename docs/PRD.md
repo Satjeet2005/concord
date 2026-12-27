@@ -786,7 +786,8 @@ The security model assumes every invoice is hostile: no text inside a document c
 
 | Key | Contents |
 | --- | --- |
-| `config:limits` | Caps on the public sample route: calls per IP per minute and sample batches per Pacific day. Seed file `apps/api/config/limits.default.json`; schema in `packages/contracts` (decision 0023) |
+| `config:explain_limit` | Optional integer: the most invoices the exception agent explains in one batch; the rest get the deterministic template. Absent means no cap. It bounds Gemini requests on a demo run (decision 0035, 0036) |
+| `config:limits` | Caps on the public sample route: calls per IP per minute and sample batches per Pacific day. Also `batch.geminiRequests`, a hard per-batch cap on provider requests (default 80, decision 0036). Seed file `apps/api/config/limits.default.json`; schema in `packages/contracts` (decision 0023) |
 | `config:models` | Model entries with their free-tier limits (RPM, TPM, RPD, throttle %), a fallback chain per purpose (`classify`, `extract`, `agent`, `ask`), the embedding model and the daily-usage table (`model_usage`). Defaults: Flash-Lite for classify, extract, agent; Flash for ask; Workers AI `gpt-oss-20b` last. Seed file `apps/api/config/models.default.json`; schema in `packages/contracts` (decisions 0001, 0006) |
 | `config:policy` | The policy JSON from the Routing section |
 | `config:prices` | Billed price per model (0 on free tiers), dated paid-equivalent reference prices in micro-USD (pick by call date), and the INR exchange rate (decision 0011) |
