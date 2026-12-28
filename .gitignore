@@ -19,3 +19,6 @@ evals/reports/
 coverage/
 .DS_Store
 .cache/
+
+# 1.7 MB design prototype, kept out of git on purpose
+docs/design/landing-prototype.html

@@ -1,0 +1,87 @@
+import { ROLE_ORDER } from '@concord/contracts';
+import { Check, KeyRound, UserRound } from 'lucide-react';
+import { type FormEvent, useState } from 'react';
+import { useSession } from '../../lib/session';
+import type { Role } from '../../lib/types';
+import { Button } from '../ui/Button';
+import { Popover } from '../ui/Popover';
+
+const LABEL: Record<Role, string> = { clerk: 'Clerk', manager: 'Manager', cfo: 'CFO' };
+
+/**
+ * Demo role switcher. It decides which bearer token the client sends; the server still enforces
+ * `required_role` and the approval limit. A role without a token asks for one to be pasted.
+ */
+export function RoleSwitcher() {
+  const { role, setRole, tokenFor, setToken, hasToken } = useSession();
+  const [draft, setDraft] = useState('');
+
+  function save(e: FormEvent) {
+    e.preventDefault();
+    if (draft.trim()) setToken(role, draft);
+    setDraft('');
+  }
+
+  return (
+    <Popover
+      label="Switch demo role"
+      align="right"
+      className="w-72"
+      trigger={({ props }) => (
+        <Button {...props} icon={<UserRound aria-hidden="true" className="size-4" />}>
+          {LABEL[role]}
+          {!hasToken && (
+            <span className="rounded-full bg-variance-wash px-2 py-0.5 text-[11px] text-variance-ink">
+              no token
+            </span>
+          )}
+        </Button>
+      )}
+    >
+      <div role="radiogroup" aria-label="Role" className="flex flex-col">
+        {ROLE_ORDER.map((r) => (
+          // biome-ignore lint/a11y/useSemanticElements: menu-style radio rows
+          <button
+            key={r}
+            type="button"
+            role="radio"
+            aria-checked={r === role}
+            onClick={() => setRole(r)}
+            className="flex items-center justify-between rounded-[10px] px-3 py-2 text-left text-[13.5px] hover:bg-surface-subtle"
+          >
+            <span className="text-ink">
+              {LABEL[r]}
+              {tokenFor(r) === null && (
+                <span className="ml-2 text-[12px] text-ink-muted">no token</span>
+              )}
+            </span>
+            {r === role && <Check aria-hidden="true" className="size-4 text-proven" />}
+          </button>
+        ))}
+      </div>
+      {!hasToken && (
+        <form onSubmit={save} className="mt-2 flex flex-col gap-2 border-t border-border p-2 pt-3">
+          <label htmlFor="role-token" className="text-[12px] text-ink-secondary">
+            Paste the {LABEL[role]} demo token
+          </label>
+          <input
+            id="role-token"
+            type="password"
+            autoComplete="off"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            className="h-9 rounded-[10px] border border-card-border px-3 font-mono text-[12px]"
+          />
+          <Button
+            type="submit"
+            size="sm"
+            variant="cta"
+            icon={<KeyRound aria-hidden="true" className="size-3.5" />}
+          >
+            Use token
+          </Button>
+        </form>
+      )}
+    </Popover>
+  );
+}

@@ -1,0 +1,20 @@
+{
+  "split": "dev",
+  "source": "evals/baseline/dev.json",
+  "invoices": 160,
+  "metrics": {
+    "exceptionRecall": 1
+  },
+  "falseApprovals": 0,
+  "gatesPassed": true,
+  "sample": {
+    "cases": 12,
+    "files": 40
+  },
+  "timing": {
+    "source": "docs/evals/timing-sample-runs-2026-12-27.md",
+    "perInvoiceSeconds": 14.1,
+    "sampleBatchSeconds": 81
+  },
+  "codes": 13
+}

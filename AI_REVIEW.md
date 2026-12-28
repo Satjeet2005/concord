@@ -251,6 +251,12 @@ Copy this block to the top of the list below.
 - how it was caught: the user's review of the downstream report.
 - tests added: `downstream.test.ts` (a printed `line.taxAmount` that is wrong raises the code; an absent one falls back to the header check), `extract-accuracy.test.ts` (an optional field is scored when given, left out when null).
 
+## 2026-12-26 · U-06 · fixture module shipped in the production bundle · status: draft
+
+- **What the code did:** `hooks.ts` loaded fixtures with `import('./fixtures')` behind `USE_FIXTURES`, a constant exported from another module. The bundler still emitted the fixtures chunk, with `CONCORD_FIXTURE_DATA` and vendor names, in `build/client`.
+- **How it was caught:** the new production-build test (`apps/web/test/prod-build.test.tsx`) greps the built output.
+- **Fix and test:** the import is now guarded by a literal `import.meta.env.DEV` at the call site; the same test passes.
+
 ### 2026-12-26 · T-19 · awaiting a Drizzle query builder ran it, then `db.batch` failed
 
 - status: draft
@@ -298,6 +304,20 @@ Copy this block to the top of the list below.
 - what the code did: with prompt v1 the real model gave citations with `kind` but no `clauseId`/`invoiceId`, cited a duplicate invoice id the verifier did not allow, and called tools for facts already in the prompt (12 agent calls cost about 56 requests). 3 of 11 invoices fell back (27%, gate under 10%).
 - how it was caught: the first real-model run on staging; the mock model had always followed the format.
 - fix: prompt v2 (explicit citation shapes), `duplicateOf` ids citable, then v3 with the context assembled by code and at most 3 steps. Real-model result for v3 still to be measured.
+
+## 2026-12-27 · T-24 · Ask and Impact sent the fixture batch id to the API
+
+- status: draft
+- What the code did: `AskPanel` and `ImpactPage` passed `useCurrentBatchId().batchId` to `POST /v1/ask` and `GET /v1/metrics/summary`. In dev on fixtures that id is `bat_fixture`, which means nothing to the API.
+- How it was caught: the Ask test asserted the exact request body and saw an extra `batchId: "bat_fixture"`.
+- Test added: `test/t24-screens.test.tsx` ("streams a verified answer…") asserts the body is `{ question }` when the batch is a fixture; both screens now drop the id when `isFixture`.
+
+## 2026-12-27 · T-24 · DocumentViewer cleanup threw and took the route down after Hold
+
+- status: draft
+- What the code did: the viewer's effect cleanup called `loaded?.destroy()` on whatever `getDocumentProxy` returned, assuming a `PDFDocumentProxy`. Live it was not (`loaded?.destroy is not a function`), so moving Issues to the next invoice after Hold threw inside the cleanup and hit the root error boundary. I first blamed the stale detail data and wrote a fixture test that passed, because its unpdf stub always had `destroy()`.
+- How it was caught: the stack from a live staging session.
+- Test added: `test/viewer-lifecycle.test.tsx` (a late load after the id changed is freed unused, a loaded document is freed on id change and unmount, a wrapper without `destroy()` does not throw). The viewer now frees through a guarded `release()`.
 
 ### 2026-12-28 · T-21 · agent replies that were not JSON (prompt v3)
 

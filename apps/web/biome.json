@@ -1,0 +1,7 @@
+{
+  "root": false,
+  "extends": "//",
+  "files": { "includes": ["**", "!build", "!.react-router", "!app/fonts"] },
+  "css": { "parser": { "tailwindDirectives": true } },
+  "linter": { "rules": { "complexity": { "noImportantStyles": "off" } } }
+}
