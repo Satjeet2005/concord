@@ -22,6 +22,8 @@ export interface OrchestratorRecord {
   pending: string[];
   /** Instances that ended in an error, by id, with the stage they belonged to. */
   failed: Record<string, string>;
+  /** The parameters of the pending instances, so a lost start can be repeated (absent in older records). */
+  params?: Record<string, StageParams>;
 }
 
 export interface OrchestratorStore {
@@ -66,7 +68,13 @@ export class BatchOrchestrator {
   /** An instance ended. `error` is set when it errored; null when it completed. */
   async onInstanceDone(id: string, error: string | null): Promise<void> {
     const rec = await this.store.load();
-    if (!rec || rec.stage === 'done' || !rec.pending.includes(id)) return;
+    if (!rec || rec.stage === 'done') return;
+    if (!rec.pending.includes(id)) {
+      // A report the orchestrator has already counted. When the work it triggered threw (the next
+      // stage's planning or a launch), the Workflow repeats this report: finish that work.
+      await this.redrive(rec);
+      return;
+    }
     rec.pending = rec.pending.filter((p) => p !== id);
     if (error !== null) {
       rec.failed[id] = error.slice(0, 200);
@@ -74,6 +82,15 @@ export class BatchOrchestrator {
     }
     await this.store.save(rec);
     if (rec.pending.length === 0) await this.advance(rec);
+  }
+
+  /** Repeats what a stage change may have left undone: the advance, or the start of pending instances. */
+  private async redrive(rec: OrchestratorRecord): Promise<void> {
+    if (rec.pending.length === 0) return this.advance(rec);
+    for (const id of rec.pending) {
+      const params = rec.params?.[id];
+      if (params) await this.launcher.launch(id, params);
+    }
   }
 
   private async recordFailure(rec: OrchestratorRecord, id: string): Promise<void> {
@@ -112,6 +129,7 @@ export class BatchOrchestrator {
   private async enter(rec: OrchestratorRecord, stage: Stage, params: StageParams[]): Promise<void> {
     rec.stage = stage;
     rec.pending = params.map(instanceId);
+    rec.params = Object.fromEntries(params.map((p) => [instanceId(p), p]));
     await this.store.save(rec);
     for (const p of params) await this.launcher.launch(instanceId(p), p);
     if (params.length === 0) await this.advance(rec);

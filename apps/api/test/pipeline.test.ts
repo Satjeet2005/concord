@@ -589,7 +589,12 @@ describe('BatchOrchestrator (one Workflow instance per document, group and invoi
     let rec: OrchestratorRecord | null = null;
     const orch = new BatchOrchestrator(
       deps,
-      { launch: async (id, params) => void launched.push({ id, params }) },
+      {
+        // As the real launcher: starting an id that already exists is harmless.
+        launch: async (id, params) => {
+          if (!launched.some((l) => l.id === id)) launched.push({ id, params });
+        },
+      },
       {
         load: async () => (rec ? structuredClone(rec) : null),
         save: async (r) => {
@@ -681,6 +686,47 @@ describe('BatchOrchestrator (one Workflow instance per document, group and invoi
     await orch.start('bat_1');
     expect((rec as OrchestratorRecord | null)?.stage).toBe('done');
     expect(events.at(-1)?.type).toBe('batch.done');
+  });
+
+  it('a repeated report of the last instance re-runs an advance that threw', async () => {
+    await seedBatch();
+    const { deps } = await makeDeps();
+    const launched: string[] = [];
+    let failNext = false;
+    let rec: OrchestratorRecord | null = null;
+    const orch = new BatchOrchestrator(
+      deps,
+      {
+        launch: async (id) => {
+          if (failNext && !id.startsWith('ingest-')) {
+            failNext = false;
+            throw new Error('launch failed');
+          }
+          launched.push(id);
+        },
+      },
+      {
+        load: async () => (rec ? structuredClone(rec) : null),
+        save: async (r) => {
+          rec = structuredClone(r);
+        },
+      },
+    );
+    await orch.start('bat_1');
+    const ingest = [...launched];
+    for (const id of ingest) {
+      const docId = id.slice('ingest-'.length);
+      await ingestDoc(deps, new FakeSteps(), docId);
+    }
+    failNext = true;
+    for (const id of ingest.slice(0, -1)) await orch.onInstanceDone(id, null);
+    const last = ingest.at(-1) as string;
+    // The advance throws after the last instance is already off the pending list...
+    await expect(orch.onInstanceDone(last, null)).rejects.toThrow('launch failed');
+    expect(rec).not.toBeNull();
+    // ...so the Workflow's retry of the same report must move the batch on, not return early.
+    await orch.onInstanceDone(last, null);
+    expect(launched.some((id) => id.startsWith('match-'))).toBe(true);
   });
 
   it('resume() moves a stage whose advance was lost', async () => {
