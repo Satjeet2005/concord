@@ -51,6 +51,7 @@
   --color-ink: #0e1116;
   --color-brand-dark: #16191f;
   --color-ink-body: #4a4e57;
+  --color-ink-raised: #23272f; /* the primary button's hover */
   --color-ink-secondary: #52565e;
   --color-ink-muted: #6b6f76;
   --color-ink-faint: #8e95a0;
