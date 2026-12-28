@@ -70,10 +70,8 @@ describe('numbers come from landing-stats.json', () => {
     };
     expect(stats.invoices).toBe(b.invoices);
     expect(stats.falseApprovals).toBe(b.counts.false_approvals);
-    expect(stats.metrics.fieldAccuracy).toBe(b.metrics.field_accuracy);
     expect(stats.metrics.exceptionRecall).toBe(b.metrics.exception_recall);
     expect(stats.metrics.routeAccuracy).toBe(b.metrics.route_accuracy);
-    expect(stats.metrics.groundedRate).toBe(b.metrics.grounded_rate);
     expect(stats.split).toBe('dev');
   });
 
@@ -134,10 +132,24 @@ describe('numbers come from landing-stats.json', () => {
     expect(pct(0.99375)).toBe('99.3%');
   });
 
-  it('the version pill reads package.json', () => {
-    const v = (JSON.parse(read('../package.json')) as { version: string }).version;
+  it('removed decoration stays removed: eyebrow, version pill, nav modals, status pills, motion toggle', () => {
     renderAt(<LandingPage />);
-    expect(screen.getByText(`v${v}`)).toBeTruthy();
+    const v = (JSON.parse(read('../package.json')) as { version: string }).version;
+    expect(screen.queryByText(`v${v}`)).toBeNull();
+    expect(screen.queryByText(/AI three-way match/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Eval gate' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Architecture' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Turn motion/ })).toBeNull();
+    expect(
+      screen.queryByText(`${stats.falseApprovals} false approvals · ${splitLabel()}`),
+    ).toBeNull();
+    expect(screen.queryByText(new RegExp(`· ${splitLabel()}$`))).toBeNull();
+  });
+  it('the subhead says what Concord is', () => {
+    renderAt(<LandingPage />);
+    expect(
+      screen.getByText(/^Three-way matching for Indian accounts payable\. The model reads each PO/),
+    ).toBeTruthy();
   });
 });
 
@@ -251,23 +263,12 @@ describe('motion', () => {
     expect(screen.getByTestId('atmosphere')).toBeTruthy();
     expect(screen.getByTestId('cursor')).toBeTruthy();
   });
-  it('prefers-reduced-motion removes the canvas and cursor and disables the toggle', () => {
+  it('prefers-reduced-motion removes the canvas, the cursor and the motion classes', () => {
     reduceMotion(true);
     renderAt(<LandingPage />);
     expect(screen.queryByTestId('atmosphere')).toBeNull();
     expect(screen.queryByTestId('cursor')).toBeNull();
-    expect(
-      (screen.getByRole('button', { name: /Turn motion/ }) as HTMLButtonElement).disabled,
-    ).toBe(true);
     expect(document.querySelector('.motion-on')).toBeNull();
-  });
-  it('the motion toggle turns the canvas off and on', () => {
-    renderAt(<LandingPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Turn motion off' }));
-    expect(screen.queryByTestId('atmosphere')).toBeNull();
-    expect(document.querySelector('.motion-on')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Turn motion on' }));
-    expect(screen.getByTestId('atmosphere')).toBeTruthy();
   });
   it('trace mode locks the match without a pointer when motion is off', async () => {
     reduceMotion(true);
@@ -287,19 +288,12 @@ describe('motion', () => {
 });
 
 describe('modals and accessibility', () => {
-  it('Eval gate shows the stats and the PR gate line', async () => {
+  it('only the demo hotspot is a button; the other two are hover callouts', () => {
     renderAt(<LandingPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Eval gate' }));
-    const dlg = await screen.findByRole('dialog');
-    expect(within(dlg).getByText(pct(stats.metrics.fieldAccuracy))).toBeTruthy();
-    expect(within(dlg).getByText(/blocks it on any false approval/)).toBeTruthy();
-  });
-  it('Architecture lists the real stack', async () => {
-    renderAt(<LandingPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Architecture' }));
-    const dlg = await screen.findByRole('dialog');
-    for (const t of ['Workflows', 'D1', 'KV', 'Vectorize', 'AI Gateway', 'packages/core'])
-      expect(within(dlg).getAllByText(new RegExp(t)).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Inspect the 3-way match' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Inspect the eval gate' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Inspect how a rupee is checked' })).toBeNull();
+    expect(screen.getByText('Integer paise, never a float')).toBeTruthy();
   });
   it('keeps the Assay attribution', () => {
     renderAt(<LandingPage />);

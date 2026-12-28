@@ -3,11 +3,8 @@
   "source": "evals/baseline/dev.json",
   "invoices": 160,
   "metrics": {
-    "fieldAccuracy": 0.9984977466199298,
-    "groundedRate": 0.997888198757764,
     "routeAccuracy": 0.99375,
-    "exceptionRecall": 1,
-    "exceptionPrecision": 1
+    "exceptionRecall": 1
   },
   "falseApprovals": 0,
   "gatesPassed": true,
