@@ -137,3 +137,15 @@ export function route(
   }
   return { status: 'ready', requiredRole: tier };
 }
+
+/**
+ * Whether an invoice waits for a failed document of its batch (decision 0045). A failed document
+ * attributed to a vendor holds that vendor's invoices; one with no identifiable vendor
+ * (`vendorGstin: null`) could be what any invoice duplicates, so it holds all of them.
+ */
+export function awaitsDocument(
+  supplierGstin: string | null,
+  failed: readonly { vendorGstin: string | null }[],
+): boolean {
+  return failed.some((f) => f.vendorGstin === null || f.vendorGstin === supplierGstin);
+}

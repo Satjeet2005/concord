@@ -1018,15 +1018,42 @@ describe('AWAITING_DOCUMENT: a failed document of the vendor holds the batch’s
     expect(audit?.actor_id).toBe('usr_manager');
   });
 
-  it('a failed document nobody can tie to the vendor holds nothing, and neither does another batch’s', async () => {
+  it('a failed document of another vendor, or of another batch, holds nothing', async () => {
+    await run(
+      "INSERT INTO batches (id, source, status, created_at) VALUES ('b2','upload','done',?1)",
+      NOW,
+    );
+    await failedDoc('inv_other', `GSTIN ${VENDOR_GSTIN}`, 'b2');
+    await seed({ id: 'inv_ok', number: 'INV-1', date: '2026-12-01' });
+    await settle('inv_ok');
+    expect(await status('inv_ok')).toBe('ready');
+  });
+
+  it('a failed document with no identifiable vendor holds every undecided invoice of its batch, and clears and releases the same way', async () => {
     await run(
       "INSERT INTO batches (id, source, status, created_at) VALUES ('b2','upload','done',?1)",
       NOW,
     );
     await failedDoc('inv_noise', 'unreadable scan with no gstin at all');
-    await failedDoc('inv_other', `GSTIN ${VENDOR_GSTIN}`, 'b2');
     await seed({ id: 'inv_ok', number: 'INV-1', date: '2026-12-01' });
     await settle('inv_ok');
+    expect(await status('inv_ok')).toBe('on_hold');
+    expect((await detail('inv_ok')).holdReason).toBe('AWAITING_DOCUMENT');
+    // Released by a manager: final.
+    expect((await release('inv_ok', 'clerk')).status).toBe(403);
+    expect((await release('inv_ok', 'manager')).status).toBe(200);
+    await settle('inv_ok');
+    expect(await status('inv_ok')).toBe('ready');
+  });
+
+  it('an unattributable failed document clears when it is resolved', async () => {
+    await failedDoc('inv_noise', 'unreadable scan with no gstin at all');
+    await seed({ id: 'inv_ok', number: 'INV-1', date: '2026-12-01' });
+    await settle('inv_ok');
+    expect(await status('inv_ok')).toBe('on_hold');
+    await run("UPDATE invoices SET status = 'extracted' WHERE id = 'inv_noise'");
+    await run("DELETE FROM invoice_failures WHERE invoice_id = 'inv_noise'");
+    await settle('inv_noise');
     expect(await status('inv_ok')).toBe('ready');
   });
 

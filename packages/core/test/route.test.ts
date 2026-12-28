@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   addDays,
   amountAtRisk,
+  awaitsDocument,
   type ExceptionView,
   maxRole,
   type RoutePolicy,
@@ -492,5 +493,24 @@ describe('route: a document of the vendor failed in this batch (AWAITING_DOCUMEN
     expect(route({ ...inv(5_000_000), awaitingDocument: false }, [], POLICY, AS_OF)).toEqual(
       route(inv(5_000_000), [], POLICY, AS_OF),
     );
+  });
+});
+
+describe('awaitsDocument: which invoices a failed document holds (decision 0045)', () => {
+  const failedOf = (...g: (string | null)[]) => g.map((gstin) => ({ vendorGstin: gstin }));
+  it('holds only the vendor of an attributed failed document', () => {
+    expect(awaitsDocument('29AAA', failedOf('29AAA'))).toBe(true);
+    expect(awaitsDocument('29BBB', failedOf('29AAA'))).toBe(false);
+  });
+  it('an unattributable failed document holds every invoice, with or without a supplier', () => {
+    expect(awaitsDocument('29BBB', failedOf(null))).toBe(true);
+    expect(awaitsDocument(null, failedOf(null))).toBe(true);
+  });
+  it('nothing failed holds nothing', () => {
+    expect(awaitsDocument('29AAA', [])).toBe(false);
+    expect(awaitsDocument(null, [])).toBe(false);
+  });
+  it('an invoice with no supplier is not held by an attributed failure of someone else', () => {
+    expect(awaitsDocument(null, failedOf('29AAA'))).toBe(false);
   });
 });

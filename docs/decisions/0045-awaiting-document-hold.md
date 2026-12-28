@@ -12,10 +12,10 @@ T-26 v1: invoice 2 of c_0073 was a planted duplicate whose original failed with 
 
 ## Decision
 - New system hold reason `AWAITING_DOCUMENT`; core `route()` returns `on_hold` with `awaitingDocument: true` when the flag is set and no exception is open.
-- Vendor attribution: `supplierGstin`, else master-vendor GSTIN found in the parsed text. Unattributable failed documents hold nothing.
+- Vendor attribution: `supplierGstin`, else master-vendor GSTIN found in the parsed text. A failed document with no identifiable vendor holds every undecided invoice in its batch (amended same day at the user's request); the rule is `awaitsDocument()` in core. Clears and releases the same way.
 - No expiry; the sweep skips it. Clears when the failed document is reprocessed and the group is evaluated again.
 - Release: manager or above, reason required; the invoice then stays `ready`, never touchless.
 - Contracts 1.2.0 (additive enum value), OpenAPI regenerated.
 
 ## Consequences
-A document that fails and cannot be attributed to a vendor still allows a false approval; reprocessing is the remedy. Shown in the UI as an on_hold reason.
+One unreadable file now holds a whole batch until it is reprocessed or each invoice is released by a manager; safer, but noisier. Shown in the UI as an on_hold reason.
