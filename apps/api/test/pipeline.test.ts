@@ -729,6 +729,80 @@ describe('BatchOrchestrator (one Workflow instance per document, group and invoi
     expect(launched.some((id) => id.startsWith('match-'))).toBe(true);
   });
 
+  describe('watchdog (decision 0046)', () => {
+    async function harness(
+      status?: (id: string) => 'running' | 'complete' | 'errored' | 'unknown',
+    ) {
+      await seedBatch();
+      const { deps } = await makeDeps();
+      const launched: string[] = [];
+      let rec: OrchestratorRecord | null = null;
+      const orch = new BatchOrchestrator(
+        deps,
+        {
+          launch: async (id) => void launched.push(id),
+          ...(status ? { status } : {}),
+        },
+        {
+          load: async () => (rec ? structuredClone(rec) : null),
+          save: async (r) => {
+            rec = structuredClone(r);
+          },
+        },
+      );
+      return {
+        orch,
+        launched,
+        record: () => rec,
+        set: (r: OrchestratorRecord) => {
+          rec = r;
+        },
+      };
+    }
+
+    it('resume() settles instances the Workflow says ended although their report was lost', async () => {
+      const { orch, record } = await harness(() => 'complete');
+      await orch.start('bat_1');
+      let done = false;
+      for (let i = 0; i < 5 && !done; i++) done = await orch.resume();
+      expect(done).toBe(true);
+      expect(record()?.stage).toBe('done');
+    });
+
+    it('resume() leaves running instances alone and says the batch is not done', async () => {
+      const { orch, record } = await harness(() => 'running');
+      await orch.start('bat_1');
+      expect(await orch.resume()).toBe(false);
+      expect(record()?.stage).toBe('ingest');
+    });
+
+    it('abandon() fails the waiting documents with the reason and the batch, once', async () => {
+      const { orch, record } = await harness();
+      await orch.start('bat_1');
+      expect(await orch.abandon('did not finish in time')).toBe('failed');
+      expect((await t.d1.prepare('SELECT status FROM batches').first())?.status).toBe('failed');
+      const rows = (
+        await t.d1
+          .prepare('SELECT reason, detail FROM invoice_failures')
+          .all<{ reason: string; detail: string }>()
+      ).results;
+      expect(rows).toHaveLength(LAYOUTS.length);
+      expect(
+        rows.every((r) => r.reason === 'WATCHDOG_TIMEOUT' && r.detail.includes('in time')),
+      ).toBe(true);
+      expect(record()?.stage).toBe('done');
+      expect(await orch.abandon('again')).toBe('none');
+    });
+
+    it('abandon() after routing finishes a batch that only lacks explanations as done', async () => {
+      const { orch, set } = await harness();
+      set({ batchId: 'bat_1', stage: 'explain', pending: ['explain-inv_x'], failed: {} });
+      expect(await orch.abandon('did not finish in time')).toBe('done');
+      expect((await t.d1.prepare('SELECT status FROM batches').first())?.status).toBe('done');
+      expect(await count('invoice_failures')).toBe(0);
+    });
+  });
+
   it('resume() moves a stage whose advance was lost', async () => {
     const { orch, launched, finish, record } = await setup();
     await orch.start('bat_1');

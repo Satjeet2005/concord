@@ -11,6 +11,9 @@ import {
 import { buildBatchState, instanceId, type StageParams } from '../pipeline/stages';
 
 const ORCH_KEY = 'orchestrator';
+/** Seconds a sample batch may be in processing before the watchdog looks, and again before it fails it. */
+const SAMPLE_WATCH_SECONDS = 300;
+const UPLOAD_WATCH_SECONDS = 900;
 
 /**
  * One BatchAgent per batch: it owns the live state and the WebSocket clients and orders the stages
@@ -38,6 +41,16 @@ export class BatchAgent extends Agent<Env, BatchState> {
           if (!this.getWorkflow(id)) throw e;
         }
       },
+      status: (id) => {
+        const st = this.getWorkflow(id)?.status;
+        return st === 'complete'
+          ? 'complete'
+          : st === 'errored'
+            ? 'errored'
+            : st
+              ? 'running'
+              : 'unknown';
+      },
     };
     const store: OrchestratorStore = {
       load: async () => (await this.ctx.storage.get<OrchestratorRecord>(ORCH_KEY)) ?? null,
@@ -58,7 +71,43 @@ export class BatchAgent extends Agent<Env, BatchState> {
     this.setState({ ...this.state, batchId, status: 'processing' });
     await (await this.orchestrator()).start(batchId);
     await this.refresh('processing');
+    await this.schedule(await this.watchSeconds(batchId), 'watchdog', { batchId, attempt: 1 });
     return { workflowId: batchId };
+  }
+
+  /** How long a batch may stay in processing before the watchdog looks (decision 0046). */
+  private async watchSeconds(batchId: string): Promise<number> {
+    const row = await this.env.DB.prepare('SELECT source FROM batches WHERE id = ?1')
+      .bind(batchId)
+      .first<{ source: string }>();
+    return row?.source === 'sample' ? SAMPLE_WATCH_SECONDS : UPLOAD_WATCH_SECONDS;
+  }
+
+  /**
+   * A batch still processing after the first wait gets one resume; if it is still not done after
+   * the second wait it is failed with a reason, so it never stays in processing for good.
+   */
+  async watchdog(p: { batchId: string; attempt: number }): Promise<void> {
+    const orch = await this.orchestrator();
+    if (await orch.resume()) {
+      await this.refresh('done');
+      return;
+    }
+    const row = await this.env.DB.prepare('SELECT status FROM batches WHERE id = ?1')
+      .bind(p.batchId)
+      .first<{ status: string | null }>();
+    if (row?.status === 'done' || row?.status === 'failed') return;
+    if (p.attempt === 1) {
+      await this.schedule(await this.watchSeconds(p.batchId), 'watchdog', {
+        batchId: p.batchId,
+        attempt: 2,
+      });
+      return;
+    }
+    const outcome = await orch.abandon(
+      'The batch did not finish in time; a resume did not help. Upload the files again.',
+    );
+    await this.refresh(outcome === 'done' ? 'done' : 'failed');
   }
 
   /** Starts a reprocess instance (US-11). The id is deterministic, so asking twice finds the first run. */

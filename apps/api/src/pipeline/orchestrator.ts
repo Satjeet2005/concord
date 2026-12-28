@@ -1,8 +1,9 @@
 import { pacificDate } from '@concord/core';
-import { eq } from 'drizzle-orm';
-import { documents } from '../db/schema';
+import { and, eq, inArray } from 'drizzle-orm';
+import { documents, invoices } from '../db/schema';
 import {
   type ExplainItem,
+  failBatch,
   finalizeBatch,
   instanceId,
   planExplainStage,
@@ -34,6 +35,8 @@ export interface OrchestratorStore {
 export interface Launcher {
   /** Starts one Workflow instance. Starting an id that already exists must be harmless. */
   launch(id: string, params: StageParams): Promise<void>;
+  /** The Workflow's own view of an instance, when it can be asked: a report may have been lost. */
+  status?(id: string): 'running' | 'complete' | 'errored' | 'unknown';
 }
 
 /**
@@ -59,10 +62,59 @@ export class BatchOrchestrator {
     await this.enter({ batchId, stage: 'ingest', pending: [], failed: {} }, 'ingest', params);
   }
 
-  /** Moves on when a stage has nothing pending (an advance that threw can be retried by calling this). */
-  async resume(): Promise<void> {
+  /**
+   * Moves on when a stage has nothing pending (an advance that threw can be retried by calling
+   * this). It also settles instances the Workflow says have ended whose report never arrived, and
+   * starts pending ones again (starting an existing id is harmless). Returns whether the batch is done.
+   */
+  async resume(): Promise<boolean> {
+    let rec = await this.store.load();
+    if (!rec) return false;
+    for (const id of [...rec.pending]) {
+      const st = this.launcher.status?.(id);
+      if (st === 'complete') await this.onInstanceDone(id, null);
+      else if (st === 'errored') await this.onInstanceDone(id, 'workflow ended in error');
+    }
+    rec = await this.store.load();
+    if (rec && rec.stage !== 'done') await this.redrive(rec);
+    return ((await this.store.load())?.stage ?? 'ingest') === 'done';
+  }
+
+  /**
+   * The watchdog's last resort (decision 0046): the batch did not finish and a resume did not help.
+   * Documents still waiting at ingest or match fail with `reason`, which the UI shows on the
+   * document; the batch is `failed`. A batch that only lacks explanations is finished as `done`:
+   * the template sentence reads in their place (decision 0037), so nothing is wrong with its routing.
+   */
+  async abandon(reason: string): Promise<'failed' | 'done' | 'none'> {
     const rec = await this.store.load();
-    if (rec && rec.stage !== 'done' && rec.pending.length === 0) await this.advance(rec);
+    if (!rec || rec.stage === 'done') return 'none';
+    const detail = reason.slice(0, 300);
+    if (rec.stage === 'explain') {
+      rec.stage = 'done';
+      await this.store.save(rec);
+      await finalizeBatch(this.deps, rec.batchId);
+      return 'done';
+    }
+    let docIds: string[];
+    if (rec.stage === 'ingest') {
+      docIds = rec.pending
+        .filter((p) => p.startsWith('ingest-'))
+        .map((p) => p.slice('ingest-'.length));
+    } else {
+      const rows = await this.deps.db
+        .select({ docId: invoices.docId })
+        .from(invoices)
+        .where(and(eq(invoices.batchId, rec.batchId), inArray(invoices.status, ['extracted'])));
+      docIds = rows.map((r) => r.docId ?? '').filter(Boolean);
+    }
+    for (const docId of docIds)
+      await failStep(this.deps, docId, 'WATCHDOG_TIMEOUT', rec.stage, detail);
+    rec.stage = 'done';
+    rec.pending = [];
+    await this.store.save(rec);
+    await failBatch(this.deps, rec.batchId);
+    return 'failed';
   }
 
   /** An instance ended. `error` is set when it errored; null when it completed. */
