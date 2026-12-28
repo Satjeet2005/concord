@@ -57,6 +57,7 @@ def run(
     *,
     base_url: str,
     ci_token: str | None = None,
+    user_token: str | None = None,
     slice_n: int | None = None,
     max_requests: int = 250,
     requests_per_case: int = REQUESTS_PER_CASE,
@@ -77,7 +78,9 @@ def run(
             "raise the flag to confirm"
         )
     by_name = {lab.key: lab for lab in labels}
-    headers = {"authorization": f"Bearer {ci_token}"} if ci_token else {}
+    # Batch and invoice routes take a user token; the CI token only opens the machine routes.
+    bearer = user_token or ci_token
+    headers = {"authorization": f"Bearer {bearer}"} if bearer else {}
     results: dict[str, InvoiceOutcome] = {}
     submitted: set[str] = set()
     start_count = request_probe() if request_probe else 0

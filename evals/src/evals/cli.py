@@ -78,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
             split_dir,
             base_url=url,
             ci_token=token,
+            user_token=os.environ.get("CONCORD_TOKEN_CLERK"),
             slice_n=args.slice,
             max_requests=args.max_requests,
             batch_size=args.batch_size,
