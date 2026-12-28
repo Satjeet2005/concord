@@ -1,0 +1,38 @@
+{
+  "invoices": 107,
+  "metrics": {
+    "field_accuracy": 0.9312416555407209,
+    "grounded_rate": 1.0,
+    "route_accuracy": 0.897196261682243,
+    "exception_recall": 0.9397590361445783,
+    "exception_precision": 0.9629629629629629,
+    "min_recall_by_code": 0.75,
+    "min_precision_by_code": 0.0
+  },
+  "counts": {
+    "false_approvals": 1,
+    "ready_ungrounded_fields": 0,
+    "failed_provider_quota": 8
+  },
+  "gates": {
+    "false_approvals": false,
+    "exception_recall": false,
+    "min_recall_by_code": false,
+    "exception_precision": true,
+    "field_accuracy": false
+  },
+  "source": "end-to-end run against staging (evals --split test), prompts extract.invoice@v4 agent.exception@v4; not comparable with dev.json, which is the offline extraction + core path",
+  "completedOnly": {
+    "invoices": 99,
+    "problem_invoices": 47,
+    "false_approval_rate": 0.0213,
+    "false_approvals_per_invoice": 0.0101,
+    "exception_recall": 0.975,
+    "exception_precision": 0.963,
+    "min_recall_by_code": 0.8333,
+    "route_accuracy": 0.9697,
+    "field_accuracy": 0.9964,
+    "line_match_f1": 1.0,
+    "grounded_rate": 1.0
+  }
+}
