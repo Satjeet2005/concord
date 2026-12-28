@@ -111,47 +111,32 @@ export class BatchAgent extends Agent<Env, BatchState> {
     this.broadcast(JSON.stringify(e));
   }
 
+  // An instance's report is queued, not handled in the callback: replayed instances end within a
+  // second, and handling each report in the request that delivered it nested the next stage's
+  // launches inside it until the runtime refused ("Subrequest depth limit exceeded"). The queue runs
+  // each report from its own invocation, one at a time, and retries a failed one.
   override async onWorkflowComplete(_name: string, id: string): Promise<void> {
-    await this.finished(id, null);
+    await this.queueReport(id, null);
   }
 
   override async onWorkflowError(_name: string, id: string, error: string): Promise<void> {
     console.log(`batch ${this.state.batchId}: instance ${id} errored: ${error.slice(0, 200)}`);
-    await this.finished(id, error);
+    await this.queueReport(id, error);
   }
 
-  /** Callbacks run one at a time: a burst of replayed instances ends within a second. */
-  private callbacks: Promise<unknown> = Promise.resolve();
-
-  private finished(id: string, error: string | null): Promise<void> {
-    const run = this.callbacks.then(() => this.finishedOnce(id, error));
-    this.callbacks = run.catch(() => undefined);
-    return run;
+  private async queueReport(id: string, error: string | null): Promise<void> {
+    await this.queue<{ id: string; error: string | null }>(
+      'processReport',
+      { id, error },
+      { id: `report:${id}`, retry: { maxAttempts: 6, baseDelayMs: 500, maxDelayMs: 10_000 } },
+    );
   }
 
-  private async finishedOnce(id: string, error: string | null): Promise<void> {
-    for (let attempt = 1; ; attempt++) {
-      try {
-        const orch = await this.orchestrator();
-        await orch.onInstanceDone(id, error);
-        const rec = await this.ctx.storage.get<OrchestratorRecord>(ORCH_KEY);
-        await this.refresh(rec?.stage === 'done' ? 'done' : 'processing');
-        return;
-      } catch (e) {
-        // The Workflow's own error text drops the cause of a failed query; keep it.
-        const cause = e instanceof Error && e.cause instanceof Error ? e.cause : e;
-        console.log(
-          JSON.stringify({
-            ev: 'agent_callback_failed',
-            id,
-            attempt,
-            name: cause instanceof Error ? cause.name : typeof cause,
-            message: String(cause instanceof Error ? cause.message : cause).slice(0, 500),
-          }),
-        );
-        if (attempt >= 3) throw e;
-        await new Promise((r) => setTimeout(r, 500 * attempt));
-      }
-    }
+  /** Runs from the queue. */
+  async processReport(p: { id: string; error: string | null }): Promise<void> {
+    const orch = await this.orchestrator();
+    await orch.onInstanceDone(p.id, p.error);
+    const rec = await this.ctx.storage.get<OrchestratorRecord>(ORCH_KEY);
+    await this.refresh(rec?.stage === 'done' ? 'done' : 'processing');
   }
 }
