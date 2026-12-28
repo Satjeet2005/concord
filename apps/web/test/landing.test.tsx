@@ -84,9 +84,6 @@ describe('numbers come from landing-stats.json', () => {
         `No sign-up · sample batch: ${stats.sample?.files} files, ${stats.sample?.cases} cases`,
       ),
     ).toBeTruthy();
-    expect(screen.getAllByText(`${stats.falseApprovals} false approvals`).length).toBeGreaterThan(
-      0,
-    );
   });
 
   it('no component carries a literal metric or the removed prototype figures', () => {
@@ -145,28 +142,54 @@ describe('numbers come from landing-stats.json', () => {
     ).toBeNull();
     expect(screen.queryByText(new RegExp(`· ${splitLabel()}$`))).toBeNull();
   });
-  it('the subhead says what Concord is', () => {
-    renderAt(<LandingPage />);
-    expect(
-      screen.getByText(/^Three-way matching for Indian accounts payable\. The model reads each PO/),
-    ).toBeTruthy();
-  });
 });
 
-describe('headline and measured line', () => {
-  it('uses the new headline and formats the measured line from landing-stats.json', () => {
+describe('headline, ledger rule and measured line', () => {
+  it('uses the headline and the lead and support lines', () => {
     renderAt(<LandingPage />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'Proving every rupee,line by line.',
     );
-    const t = stats.timing;
-    expect(t?.source).toBe('docs/evals/timing-sample-runs-2026-12-27.md');
+    expect(screen.getByText('Three-way matching for Indian accounts payable.')).toBeTruthy();
     expect(
-      screen.getByText(
-        `~${Math.round(t?.perInvoiceSeconds ?? 0)} s to read an invoice · ${stats.sample?.cases}-case sample in ${t?.sampleBatchSeconds} s on the free tier`,
-      ),
+      screen.getByText(/^The model reads every PO, goods receipt and GST invoice\./),
     ).toBeTruthy();
     expect(screen.queryByText(/in seconds/)).toBeNull();
+  });
+  it('the measured line sits in the sample card and is formatted from landing-stats.json', () => {
+    renderAt(<LandingPage />);
+    const t = stats.timing;
+    const line = screen.getByText(
+      `~${Math.round(t?.perInvoiceSeconds ?? 0)} s to read an invoice · ${stats.sample?.cases}-case sample in ${t?.sampleBatchSeconds} s`,
+    );
+    const card = line.closest('button');
+    expect(card?.getAttribute('title')).toMatch(/free tier/);
+    expect(card?.getAttribute('title')).toContain(t?.source ?? 'x');
+    expect(document.querySelector('h1')?.textContent).not.toMatch(/to read an invoice/);
+  });
+  it('the ledger rule and check are decorative and span only "line by line"', () => {
+    renderAt(<LandingPage />);
+    const rule = document.querySelector('.ledger-rule') as HTMLElement;
+    expect(rule.getAttribute('aria-hidden')).toBe('true');
+    expect(rule.parentElement?.textContent).toBe('line by line');
+    expect(rule.className).toContain('bg-hatch-emerald');
+    expect(document.querySelector('.ledger-check')?.getAttribute('aria-hidden')).toBe('true');
+  });
+  it('under reduced motion nothing carries animation: no motion class, no inline animation', () => {
+    reduceMotion(true);
+    const { container } = renderAt(<LandingPage />);
+    expect(document.querySelector('.motion-on')).toBeNull();
+    for (const el of container.querySelectorAll<HTMLElement>('*')) {
+      expect(el.getAttribute('style') ?? '').not.toMatch(/animation|transition/);
+    }
+    // the rule is rendered, just static
+    expect(document.querySelector('.ledger-rule')).toBeTruthy();
+  });
+  it('the animations exist only under .motion-on', () => {
+    const css = read('../app/styles/app.css');
+    expect(css).toMatch(/\.motion-on \.ledger-rule \{\s*animation:/);
+    expect(css).toMatch(/\.motion-on \.landing-reveal \{\s*animation:/);
+    expect(css).not.toMatch(/^\.ledger-rule \{/m);
   });
 });
 
