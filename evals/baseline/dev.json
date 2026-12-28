@@ -20,5 +20,10 @@
     "min_recall_by_code": true,
     "exception_precision": true,
     "field_accuracy": true
+  },
+  "policyRag": {
+    "recallAt3": 0.9666666666666667,
+    "questions": 30,
+    "source": "evals/baseline/policy-recall.json"
   }
 }

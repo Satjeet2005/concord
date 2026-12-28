@@ -38,6 +38,27 @@ def build_parser() -> argparse.ArgumentParser:
         help="A report from main: exit 1 when any metric is worse by more than 2 points (T-25).",
     )
     p.add_argument("--comment-file", help="Write the PR comment (Markdown) here.")
+    p.add_argument(
+        "--batch-size",
+        type=int,
+        default=50,
+        help="Invoices per batch (max 50). Batches run one after another; small ones pace a run "
+        "under the provider's requests-per-minute limit.",
+    )
+    p.add_argument(
+        "--no-probe",
+        action="store_true",
+        help="Do not read the staging request count (the cap is then only the planning estimate).",
+    )
+    p.add_argument(
+        "--score-batches",
+        help="Comma-separated batch ids an earlier run finished: score them, send nothing.",
+    )
+    p.add_argument(
+        "--resume",
+        action="store_true",
+        help="Skip invoices already scored in the state file and add to it.",
+    )
     p.add_argument("--slice", type=int, default=None, help="Run only the first N cases.")
     return p
 
@@ -53,7 +74,7 @@ def validate(args: argparse.Namespace) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     from .compare import comment, regressions
-    from .runner import REQUESTS_PER_CASE, markdown, post_report, run
+    from .runner import REQUESTS_PER_CASE, d1_request_probe, markdown, post_report, run
     from .stub import serve_stub
 
     args = build_parser().parse_args(argv)
@@ -66,10 +87,16 @@ def main(argv: list[str] | None = None) -> int:
             split_dir,
             base_url=url,
             ci_token=token,
+            user_token=os.environ.get("CONCORD_TOKEN_CLERK"),
             slice_n=args.slice,
             max_requests=args.max_requests,
+            batch_size=args.batch_size,
+            state_path=Path(args.out_dir) / f"state_{args.split}.json",
+            resume=args.resume or bool(args.score_batches),
+            existing_batches=args.score_batches.split(",") if args.score_batches else None,
             requests_per_case=0 if args.stub else REQUESTS_PER_CASE,
             placeholder_pdfs=args.stub,
+            request_probe=None if args.stub or args.no_probe else d1_request_probe(),
         )
 
     if args.stub:

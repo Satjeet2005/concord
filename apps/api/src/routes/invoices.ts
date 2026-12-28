@@ -197,7 +197,16 @@ export const invoiceRoutes = new Hono<UserVars>()
       result.nextStatus === 'reroute' ||
       result.waive.length > 0
     ) {
-      await rerunInvoice(deps, id, pacificDate(deps.now()));
+      // The decision route publishes the decided invoice's own event below; the re-evaluation
+      // speaks only for the other invoices it changes.
+      await rerunInvoice(
+        {
+          ...deps,
+          report: (e) => ('invoiceId' in e && e.invoiceId === id ? undefined : deps.report(e)),
+        },
+        id,
+        pacificDate(deps.now()),
+      );
     }
     const [after] = await db.select().from(invoices).where(eq(invoices.id, id));
     const finalStatus =

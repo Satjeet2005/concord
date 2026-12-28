@@ -1,0 +1,217 @@
+{
+  "source": "scripts/policy-rag.ts eval on the 30 questions in apps/api/test/fixtures/policy-questions.json, staging Vectorize index, Workers AI bge-base-en-v1.5 embeddings (decision 0033); measured 2026-12-26. Re-measure needs remote calls (30 question embeddings, no Gemini); record the new file here.",
+  "questions": 30,
+  "recallAt3": 0.9666666666666667,
+  "rows": [
+    {
+      "id": "q01",
+      "question": "How much can the unit price differ from the PO before it is flagged?",
+      "want": "AP-4.2",
+      "got": ["AP-4.2@0.754", "AP-4.4@0.693", "AP-5.1@0.683"],
+      "hit": true
+    },
+    {
+      "id": "q02",
+      "question": "What happens if we are billed for more units than we received?",
+      "want": "AP-4.3",
+      "got": ["AP-4.3@0.710", "AP-4.4@0.688", "AP-1.2@0.643"],
+      "hit": true
+    },
+    {
+      "id": "q03",
+      "question": "Can an invoice be paid when goods were ordered in a smaller number than billed?",
+      "want": "AP-4.4",
+      "got": ["AP-1.2@0.706", "AP-5.2@0.703", "AP-6.1@0.701"],
+      "hit": false
+    },
+    {
+      "id": "q04",
+      "question": "How are two invoice numbers judged to be the same?",
+      "want": "AP-2.2",
+      "got": ["AP-2.2@0.829", "AP-6.1@0.787", "AP-5.2@0.714"],
+      "hit": true
+    },
+    {
+      "id": "q05",
+      "question": "What do we do when the total on an invoice cannot be read from the PDF?",
+      "want": "AP-2.3",
+      "got": ["AP-2.3@0.710", "AP-3.3@0.685", "AP-6.1@0.675"],
+      "hit": true
+    },
+    {
+      "id": "q06",
+      "question": "Who has to sign off an invoice of 5 lakh rupees?",
+      "want": "AP-7.1",
+      "got": ["AP-7.1@0.737", "AP-5.3@0.697", "AP-1.2@0.667"],
+      "hit": true
+    },
+    {
+      "id": "q07",
+      "question": "Which exceptions can a clerk approve with a written reason?",
+      "want": "AP-7.2",
+      "got": ["AP-7.2@0.752", "AP-7.1@0.706", "AP-8.2@0.660"],
+      "hit": true
+    },
+    {
+      "id": "q08",
+      "question": "How long can an invoice wait for a missing goods receipt?",
+      "want": "AP-7.3",
+      "got": ["AP-7.3@0.833", "AP-6.1@0.698", "AP-3.3@0.692"],
+      "hit": true
+    },
+    {
+      "id": "q09",
+      "question": "Are any invoices paid without a human approving them?",
+      "want": "AP-7.4",
+      "got": ["AP-7.4@0.755", "AP-3.3@0.721", "AP-7.1@0.719"],
+      "hit": true
+    },
+    {
+      "id": "q10",
+      "question": "The bank account on the invoice differs from the one on file. What is the process?",
+      "want": "AP-8.2",
+      "got": ["AP-8.2@0.784", "AP-8.1@0.772", "AP-6.1@0.722"],
+      "hit": true
+    },
+    {
+      "id": "q11",
+      "question": "Which bank account does the payment go to?",
+      "want": "AP-8.1",
+      "got": ["AP-8.1@0.724", "AP-8.2@0.682", "AP-1.2@0.633"],
+      "hit": true
+    },
+    {
+      "id": "q12",
+      "question": "When is an invoice considered a duplicate of an earlier one?",
+      "want": "AP-6.1",
+      "got": ["AP-6.1@0.842", "AP-2.2@0.739", "AP-8.2@0.703"],
+      "hit": true
+    },
+    {
+      "id": "q13",
+      "question": "How much rounding difference is allowed in invoice arithmetic?",
+      "want": "AP-5.1",
+      "got": ["AP-5.1@0.745", "AP-7.1@0.716", "AP-2.2@0.715"],
+      "hit": true
+    },
+    {
+      "id": "q14",
+      "question": "When should an invoice charge IGST rather than CGST and SGST?",
+      "want": "AP-5.2",
+      "got": ["AP-5.2@0.823", "AP-5.3@0.720", "AP-5.1@0.706"],
+      "hit": true
+    },
+    {
+      "id": "q15",
+      "question": "Which GST rates were valid after 22 September 2025?",
+      "want": "AP-5.3",
+      "got": ["AP-5.3@0.775", "AP-7.2@0.652", "AP-5.1@0.642"],
+      "hit": true
+    },
+    {
+      "id": "q16",
+      "question": "What makes a GSTIN valid?",
+      "want": "AP-3.2",
+      "got": ["AP-3.2@0.819", "AP-7.2@0.708", "AP-3.1@0.697"],
+      "hit": true
+    },
+    {
+      "id": "q17",
+      "question": "What if the supplier on the invoice is not the vendor on the PO?",
+      "want": "AP-3.1",
+      "got": ["AP-3.1@0.809", "AP-3.3@0.735", "AP-5.2@0.710"],
+      "hit": true
+    },
+    {
+      "id": "q18",
+      "question": "What is done with an invoice that quotes no purchase order number?",
+      "want": "AP-3.3",
+      "got": ["AP-3.3@0.754", "AP-7.3@0.667", "AP-6.1@0.660"],
+      "hit": true
+    },
+    {
+      "id": "q19",
+      "question": "How do we convert boxes into pieces when matching an invoice line to a PO line?",
+      "want": "AP-4.1",
+      "got": ["AP-4.1@0.815", "AP-2.2@0.713", "AP-5.3@0.695"],
+      "hit": true
+    },
+    {
+      "id": "q20",
+      "question": "Which three documents are needed before a payment is made?",
+      "want": "AP-2.1",
+      "got": ["AP-2.1@0.794", "AP-1.2@0.666", "AP-3.3@0.660"],
+      "hit": true
+    },
+    {
+      "id": "q21",
+      "question": "What are the payment terms for this supplier?",
+      "want": "CT-5.1",
+      "got": ["CT-1.1@0.710", "CT-3.3@0.695", "CT-5.1@0.684"],
+      "hit": true
+    },
+    {
+      "id": "q22",
+      "question": "Can the supplier bill at a price that is not on the purchase order?",
+      "want": "CT-2.2",
+      "got": ["CT-2.2@0.745", "CT-4.2@0.684", "CT-3.3@0.684"],
+      "hit": true
+    },
+    {
+      "id": "q23",
+      "question": "What is the agreed price of an A4 paper ream?",
+      "want": "CT-3.2",
+      "got": ["CT-3.2@0.714", "CT-3.5@0.668", "CT-3.4@0.657"],
+      "hit": true
+    },
+    {
+      "id": "q24",
+      "question": "What does the supplier charge for a Cat6 cable roll?",
+      "want": "CT-3.1",
+      "got": ["CT-3.3@0.705", "CT-3.1@0.681", "CT-3.5@0.669"],
+      "hit": true
+    },
+    {
+      "id": "q25",
+      "question": "What is the rate for an ergonomic chair?",
+      "want": "CT-3.4",
+      "got": ["CT-3.4@0.707", "CT-3.5@0.622", "CT-3.1@0.616"],
+      "hit": true
+    },
+    {
+      "id": "q26",
+      "question": "Is GST included in the contract prices?",
+      "want": "CT-2.1",
+      "got": ["CT-2.1@0.730", "CT-3.3@0.665", "CT-3.5@0.658"],
+      "hit": true
+    },
+    {
+      "id": "q27",
+      "question": "What is the contract price of an LED tube 18W?",
+      "want": "CT-3.3",
+      "got": ["CT-3.3@0.720", "CT-3.1@0.643", "CT-1.2@0.635"],
+      "hit": true
+    },
+    {
+      "id": "q28",
+      "question": "How long does this supplier agreement run?",
+      "want": "CT-1.2",
+      "got": ["CT-1.2@0.684", "CT-5.1@0.664", "CT-1.1@0.655"],
+      "hit": true
+    },
+    {
+      "id": "q29",
+      "question": "What must an invoice quote, and what happens when the supplier changes bank?",
+      "want": "CT-4.2",
+      "got": ["CT-4.2@0.804", "CT-2.2@0.760", "CT-3.3@0.647"],
+      "hit": true
+    },
+    {
+      "id": "q30",
+      "question": "Are rejected goods payable under this agreement?",
+      "want": "CT-4.1",
+      "got": ["CT-4.1@0.729", "CT-1.2@0.637", "CT-3.4@0.635"],
+      "hit": true
+    }
+  ]
+}

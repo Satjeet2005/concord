@@ -11,6 +11,7 @@ import {
   APICallError,
   generateText,
   type LanguageModel,
+  NoObjectGeneratedError,
   Output,
   stepCountIs,
   type ToolSet,
@@ -138,11 +139,21 @@ function parseJsonText<T>(text: string, schema: ZodType<T>): T {
     .trim()
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/, '');
+  if (body === '') throw new ModelOutputError('the reply is empty');
   let raw: unknown;
   try {
     raw = JSON.parse(body);
   } catch {
-    throw new ModelOutputError('the reply is not JSON');
+    // A model sometimes wraps the object in a sentence. Take the outermost braces; the schema
+    // still decides whether what is inside is valid.
+    const from = body.indexOf('{');
+    const to = body.lastIndexOf('}');
+    try {
+      raw = from >= 0 && to > from ? JSON.parse(body.slice(from, to + 1)) : undefined;
+    } catch {
+      raw = undefined;
+    }
+    if (raw === undefined) throw new ModelOutputError('the reply is not JSON');
   }
   const r = schema.safeParse(raw);
   if (!r.success)
@@ -191,6 +202,7 @@ export async function callLlm<T>(deps: LlmDeps, req: LlmRequest<T>): Promise<Llm
   deps.throttle ??= new Throttle(now, sleep);
   const throttle = deps.throttle;
   const retries = deps.retries ?? 2;
+  const maxSteps = req.maxSteps ?? 6;
   const chain = deps.models.purposes[req.purpose];
   const skipped: string[] = [];
   let attempt = 0;
@@ -228,7 +240,16 @@ export async function callLlm<T>(deps: LlmDeps, req: LlmRequest<T>): Promise<Llm
           ...(plain ? {} : { output: Output.object({ schema: req.schema }) }),
           system: req.system,
           prompt: req.prompt,
-          ...(req.tools ? { tools: req.tools, stopWhen: stepCountIs(req.maxSteps ?? 6) } : {}),
+          ...(req.tools
+            ? {
+                tools: req.tools,
+                stopWhen: stepCountIs(maxSteps),
+                // The last step may not call a tool: a model that spends every step on tools
+                // never writes the answer, and the reply is empty.
+                prepareStep: ({ stepNumber }: { stepNumber: number }) =>
+                  stepNumber >= maxSteps - 1 ? { toolChoice: 'none' as const } : undefined,
+              }
+            : {}),
           ...(req.maxOutputTokens ? { maxOutputTokens: req.maxOutputTokens } : {}),
           ...(req.abortSignal ? { abortSignal: req.abortSignal } : {}),
           ...(req.onStep
@@ -247,6 +268,15 @@ export async function callLlm<T>(deps: LlmDeps, req: LlmRequest<T>): Promise<Llm
         // A request that reached the provider counts against its quota whatever came back (4xx,
         // 5xx, 429, a body that did not parse) and keeps its RPM slot. Only a gateway cache hit is free.
         await deps.sink.recordRequest(key, now(), { input: 0, output: 0 });
+        // Structured output the SDK could not parse or validate is a failed answer, like a plain
+        // reply that is not JSON: the caller decides whether to repair it.
+        if (NoObjectGeneratedError.isInstance(e)) {
+          throw new ModelOutputError(
+            e.text === undefined || e.text.trim() === ''
+              ? 'the reply is empty'
+              : 'the reply does not fit the schema',
+          );
+        }
         // 429 and 5xx are transient (a 503 "high demand" is common on the free tier): back off and retry.
         const status = APICallError.isInstance(e) ? (e.statusCode ?? 0) : 0;
         if (!APICallError.isInstance(e) || !(status === 429 || (status >= 500 && status <= 599)))

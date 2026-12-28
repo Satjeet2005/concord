@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -49,6 +50,48 @@ class InvoiceOutcome:
     cited: int = 0
     invoice_id: str | None = None
     prompt_version: str | None = None
+
+
+# API header key -> label key. The API names are camelCase and its values are normalised; the labels
+# carry the snake_case names and the text as printed on the invoice.
+API_TO_LABEL_FIELD = {
+    "invoiceNumber": "invoice_number",
+    "invoiceDate": "invoice_date",
+    "poNumber": "po_number",
+    "supplierName": "supplier_name",
+    "supplierGstin": "supplier_gstin",
+    "buyerGstin": "buyer_gstin",
+    "placeOfSupply": "place_of_supply",
+    "bankAccount": "bank_account",
+    "ifsc": "ifsc",
+    "taxableTotal": "taxable_paise",
+    "cgstTotal": "cgst_paise",
+    "sgstTotal": "sgst_paise",
+    "igstTotal": "igst_paise",
+    "grandTotal": "total_paise",
+}
+_TAX_FIELDS = {"cgst_paise", "sgst_paise", "igst_paise"}
+
+
+def canon_field(key: str, value: Any) -> Any:
+    """One comparable form per field: the invoice-number rule of core, upper case without spaces,
+    integer paise. A tax head that is absent on the invoice counts as 0."""
+    if value is None:
+        return 0 if key in _TAX_FIELDS else None
+    if key.endswith("_paise"):
+        return int(value)
+    text = "".join(str(value).split()).upper()
+    if key == "invoice_number":
+        tokens = re.findall(r"[A-Z]+|\d+", text)
+        out, prev_digits = "", False
+        for t in tokens:
+            digits = t[0].isdigit()
+            if digits and prev_digits:
+                out += "-"
+            out += re.sub(r"^0+(?=\d)", "", t) if digits else t
+            prev_digits = digits
+        return out
+    return text
 
 
 def load_labels(split_dir: Path) -> list[CaseLabel]:
@@ -108,7 +151,10 @@ def score(labels: Sequence[CaseLabel], results: Mapping[str, InvoiceOutcome]) ->
 
     field_total = sum(len(lab.fields) for lab in labels)
     field_ok = sum(
-        1 for lab in labels for k, v in lab.fields.items() if got[lab.key].fields.get(k) == v
+        1
+        for lab in labels
+        for k, v in lab.fields.items()
+        if canon_field(k, got[lab.key].fields.get(k)) == canon_field(k, v)
     )
 
     tp = sum(len(lab.line_matches & got[lab.key].line_matches) for lab in labels)

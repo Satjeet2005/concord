@@ -76,7 +76,18 @@ const gates: Record<string, boolean> = {
   exception_precision: metrics.exception_precision >= 0.85,
   field_accuracy: metrics.field_accuracy >= 0.97,
 };
-const now = { invoices: ds.invoices as number, metrics, counts, gates };
+// Policy retrieval (recall@3 on 30 labelled questions) is measured against Vectorize, which CI cannot
+// reach, so the committed measurement is carried into the baseline and compared like a metric.
+const rag = JSON.parse(readFileSync('evals/baseline/policy-recall.json', 'utf8')) as {
+  recallAt3: number;
+  questions: number;
+};
+const policyRag = {
+  recallAt3: rag.recallAt3,
+  questions: rag.questions,
+  source: 'evals/baseline/policy-recall.json',
+};
+const now = { invoices: ds.invoices as number, metrics, counts, gates, policyRag };
 
 if (process.argv.includes('--write-baseline')) {
   writeFileSync(BASELINE, `${JSON.stringify(now, null, 2)}\n`);
@@ -95,6 +106,15 @@ for (const [name, v] of Object.entries(metrics) as [keyof typeof metrics, number
   const g = gates[name];
   rows.push(
     `| ${name} | ${v.toFixed(3)} | ${was.toFixed(3)} | ${((v - was) * 100).toFixed(1)} pts${bad ? ' **REGRESSION**' : ''} | ${g === undefined ? '' : g ? 'pass' : 'FAIL'} |`,
+  );
+}
+{
+  const was = base.policyRag?.recallAt3;
+  const bad = was !== undefined && was - policyRag.recallAt3 > MAX_DROP + 1e-12;
+  if (bad)
+    problems.push(`policy recall@3 fell ${((was - policyRag.recallAt3) * 100).toFixed(1)} points`);
+  rows.push(
+    `| policy_recall_at_3 (committed, ${policyRag.questions} questions) | ${policyRag.recallAt3.toFixed(3)} | ${was === undefined ? 'n/a' : was.toFixed(3)} | ${was === undefined ? '' : `${((policyRag.recallAt3 - was) * 100).toFixed(1)} pts`}${bad ? ' **REGRESSION**' : ''} |  |`,
   );
 }
 for (const [name, v] of Object.entries(counts) as [keyof typeof counts, number][]) {
