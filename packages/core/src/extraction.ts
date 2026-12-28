@@ -11,6 +11,7 @@ import {
   type FieldKind,
   type GroundFailure,
   ground,
+  type NullBut,
 } from './ground';
 import {
   normaliseAmount,
@@ -22,7 +23,7 @@ import {
   normaliseRate,
 } from './normalise';
 import { impliedSingleRate } from './rules/implied-rate';
-import type { ParsedDocument, Span } from './spans';
+import { LINE_TOLERANCE_PT, type ParsedDocument, type Span } from './spans';
 
 export const HEADER_FIELDS = [
   'invoiceNumber',
@@ -96,7 +97,7 @@ export type ExtractionIn = Record<HeaderField, CitedIn> & {
 };
 
 export type FieldFailure =
-  GroundFailure | 'LOW_CONFIDENCE' | 'DERIVED_ROW_UNGROUNDED' | 'PAYEE_MISSING';
+  GroundFailure | NullBut | 'LOW_CONFIDENCE' | 'DERIVED_ROW_UNGROUNDED' | 'PAYEE_MISSING';
 
 export interface GroundedField {
   /** `header.invoiceNumber`, `line.2.quantity`, `hsn.1.cgst` (lines and rows count from 1). */
@@ -282,6 +283,42 @@ export interface FinishPolicy {
 
 const PAYEE_FIELDS = new Set(['bankAccount', 'ifsc']);
 
+/** Labels that name a critical total on the page. The label must be a whole word. */
+const TOTAL_LABELS: Record<string, RegExp> = {
+  cgstTotal: /\bcgst\b/i,
+  sgstTotal: /\bsgst\b/i,
+  igstTotal: /\bigst\b/i,
+  grandTotal: /\b(?:grand total|invoice total|net payable|total payable)\b/i,
+};
+const PRINTED_AMOUNT = /^\s*(?:₹|Rs\.?|INR)?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:\/-|INR|only)?\s*$/i;
+
+/**
+ * True when the text prints a non-zero amount for `field` on the label's own row: in the label's
+ * span after a colon ("Output CGST: Rs.152.10") or in a span to its right. A column heading with
+ * its amounts on later rows, and a printed zero, do not count.
+ */
+function printedAmount(doc: ParsedDocument, field: string): boolean {
+  const label = TOTAL_LABELS[field];
+  if (!label) return false;
+  const nonZero = (text: string): boolean => {
+    const m = PRINTED_AMOUNT.exec(text);
+    return m?.[1] !== undefined && /[1-9]/.test(m[1]);
+  };
+  return doc.spans.some((l) => {
+    if (!label.test(l.text)) return false;
+    const colon = l.text.lastIndexOf(':');
+    if (colon >= 0 && nonZero(l.text.slice(colon + 1))) return true;
+    return doc.spans.some(
+      (a) =>
+        a.id !== l.id &&
+        a.page === l.page &&
+        a.x > l.x &&
+        Math.abs(a.y + a.h - (l.y + l.h)) <= LINE_TOLERANCE_PT &&
+        nonZero(a.text),
+    );
+  });
+}
+
 /**
  * An invoice that prints no GST rate on any line (the tally layout) gets one from its tax total:
  * if Sigma tax / Sigma taxable is exactly one valid slab on the invoice date, every line's rate is
@@ -346,6 +383,16 @@ export function finishExtraction(
     const f = isPayee ? { ...g, critical: true } : g;
     if (isPayee && f.grounded && f.norm === null) {
       return { ...f, grounded: false, reason: 'PAYEE_MISSING' as const };
+    }
+    if (
+      f.grounded &&
+      f.critical &&
+      f.scope === 'header' &&
+      f.norm === null &&
+      f.spanIds.length === 0 &&
+      printedAmount(doc, f.field)
+    ) {
+      return { ...f, grounded: false, reason: 'NULL_BUT_PRINTED' as const };
     }
     if (f.grounded && f.critical && f.confidence < CRITICAL_CONFIDENCE) {
       return { ...f, grounded: false, reason: 'LOW_CONFIDENCE' as const };
