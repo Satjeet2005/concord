@@ -298,3 +298,11 @@ Copy this block to the top of the list below.
 - what the code did: with prompt v1 the real model gave citations with `kind` but no `clauseId`/`invoiceId`, cited a duplicate invoice id the verifier did not allow, and called tools for facts already in the prompt (12 agent calls cost about 56 requests). 3 of 11 invoices fell back (27%, gate under 10%).
 - how it was caught: the first real-model run on staging; the mock model had always followed the format.
 - fix: prompt v2 (explicit citation shapes), `duplicateOf` ids citable, then v3 with the context assembled by code and at most 3 steps. Real-model result for v3 still to be measured.
+
+### 2026-12-28 · T-21 · agent replies that were not JSON (prompt v3)
+
+- status: draft
+- ticket: T-21
+- what the code did: the explain step ran the tool loop in plain JSON mode with `stopWhen: stepCountIs(3)` and nothing stopped the model from calling a tool on the last step. A reply with no text (or prose) then failed with "the reply is not JSON". The retry sent the same kind of request, so at temperature 0 it failed the same way; 2 of 19 explained invoices on staging (both `FIELD_UNVERIFIED` + `TAX_MATH_ERROR`) fell back to the template, 10.5% against a gate of under 10%.
+- how it was caught: the 2026-12-27 sample runs (`agent_unverified` log lines). The raw replies were not stored (`call.ts` threw the text away), so the cause above is inferred from the error text and the step limit, not read from the replies.
+- fix: the last step of a tool loop may not call a tool (`prepareStep` toolChoice none); JSON is read out of a sentence or a fence; a format failure is repaired once with structured output and no tools (counted against the batch budget), a citation failure is retried as before; the SDK's `NoObjectGeneratedError` becomes a `ModelOutputError`; prompt `agent.exception@v4` (one sentence on the answer step). Tests: `llm-call.test.ts` (last step, wrapped and fenced JSON, empty reply) and `explain.test.ts` (repair mode, citation retry, two empty replies). Real-model result to be measured in T-26.

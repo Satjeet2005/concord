@@ -757,6 +757,25 @@ describe('invoice.status events from the REST routes', () => {
     expect(statusEvents('inv_d1').length).toBeLessThanOrEqual(1);
   });
 
+  it('re-evaluating an unchanged invoice leaves updated_at alone; a real change moves it', async () => {
+    await seed({ id: 'inv_u1', number: 'INV-U1', date: '2026-12-01' });
+    await seed({ id: 'inv_u2', number: 'INV-U2', date: '2026-12-02', qty: 5000 });
+    await settle('inv_u1');
+    await run('UPDATE invoices SET updated_at = 1000');
+    await settle('inv_u1');
+    const at = async (id: string) =>
+      (
+        await t.d1
+          .prepare('SELECT updated_at FROM invoices WHERE id = ?1')
+          .bind(id)
+          .first<{ updated_at: number }>()
+      )?.updated_at;
+    expect(await at('inv_u1')).toBe(1000);
+    expect(await at('inv_u2')).toBe(1000);
+    await decide('inv_u1', 'clerk', { action: 'hold', reason: 'x', expectedStatus: 'ready' });
+    expect(await at('inv_u1')).toBeGreaterThan(1000);
+  });
+
   it('a field fix publishes the re-routed status', async () => {
     await seed({ id: 'inv_f', number: 'INV-F', date: '2026-12-01', ungroundedQty: true });
     await settle('inv_f');

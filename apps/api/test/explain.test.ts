@@ -97,13 +97,20 @@ const bad = {
 function depsWith(
   answers: Array<() => unknown>,
   extra: Partial<PipelineDeps> = {},
-): { deps: PipelineDeps; prompts: string[]; events: unknown[] } {
+): {
+  deps: PipelineDeps;
+  prompts: string[];
+  events: unknown[];
+  calls: Array<{ tools: number; responseFormat: string | undefined }>;
+} {
+  const calls: Array<{ tools: number; responseFormat: string | undefined }> = [];
   const prompts: string[] = [];
   const events: unknown[] = [];
   let n = 0;
   const model = new MockLanguageModelV4({
     doGenerate: async (o) => {
       prompts.push(JSON.stringify(o.prompt));
+      calls.push({ tools: o.tools?.length ?? 0, responseFormat: o.responseFormat?.type });
       const a = answers[Math.min(n++, answers.length - 1)];
       return a?.() as never;
     },
@@ -121,7 +128,7 @@ function depsWith(
     report: (e: unknown) => void events.push(e),
     ...extra,
   } as unknown as PipelineDeps;
-  return { deps, prompts, events };
+  return { deps, prompts, events, calls };
 }
 
 const row = async () =>
@@ -179,6 +186,45 @@ describe('explainInvoice', () => {
     const r = await explainInvoice(deps, 'inv_1');
     expect(r.fallback).toBe(true);
     expect((await row())?.explanation).toContain('₹105');
+  });
+
+  it('repairs a reply that is not JSON with structured output and no tools, then verifies it', async () => {
+    const junk = () => ({ ...text({}), content: [{ type: 'text' as const, text: '' }] });
+    const { deps, calls } = depsWith([junk, () => text(good)]);
+    const r = await explainInvoice(deps, 'inv_1');
+    expect(r).toMatchObject({ verified: true, fallback: false, attempts: 2 });
+    // first attempt: the tool loop in plain JSON mode; the repair: no tools, a response schema
+    expect(calls[0]?.tools).toBeGreaterThan(0);
+    expect(calls[0]?.responseFormat).not.toBe('json');
+    expect(calls[1]).toEqual({ tools: 0, responseFormat: 'json' });
+    expect(await markers()).toBe(0);
+  });
+
+  it('a wrong citation is retried the same way as before: tools stay, no structured switch', async () => {
+    const { deps, calls } = depsWith([() => text(bad), () => text(good)]);
+    await explainInvoice(deps, 'inv_1');
+    expect(calls[1]?.tools).toBeGreaterThan(0);
+  });
+
+  it('two empty replies still end in the template and the marker, never in a crash', async () => {
+    const junk = () => ({ ...text({}), content: [{ type: 'text' as const, text: '' }] });
+    const { deps } = depsWith([junk]);
+    expect((await explainInvoice(deps, 'inv_1')).fallback).toBe(true);
+    expect(await markers()).toBe(1);
+  });
+
+  it('a verified answer wrapped in a sentence is accepted on the first try', async () => {
+    const wrapped = () => ({
+      ...text({}),
+      content: [
+        {
+          type: 'text' as const,
+          text: `Here is the explanation: ${JSON.stringify(good)}\nLet me know if you need more.`,
+        },
+      ],
+    });
+    const { deps } = depsWith([wrapped]);
+    expect(await explainInvoice(deps, 'inv_1')).toMatchObject({ verified: true, attempts: 1 });
   });
 
   it('a citation to a clause nobody returned fails; one a search tool returned passes', async () => {
