@@ -358,3 +358,19 @@ Copy this block to the top of the list below.
 - what the code did: c_0008/1 `FIELD_UNVERIFIED` (the model cited the label span "Invoice total" instead of the value span after a repair), c_0122/1 `GST_RATE_INVALID` + `TAX_MATH_ERROR` (the model returned `igstTotal` null although "Output IGST Rs.304.20" is printed; a null without spans is legal, so grounding passed), c_0078/2 `QTY_OVER_RECEIVED` missed (invoice 1 of the same PO had failed with `PROVIDER_QUOTA`, so its quantity was never consumed).
 - how it was caught: T-26 v1 on the test split. These causes were read from staging rows and the test split's labels, i.e. by looking at the test split; no code was tuned on them.
 - fix: c_0078/2 is closed by AWAITING_DOCUMENT (decision 0045). The other two are model output errors, not code bugs; no code change made. Options are in the report.
+
+### 2026-12-28 · T-34 · a null tax total passed grounding although the page printed it
+
+- status: draft
+- ticket: T-34 (hardening after T-26)
+- what the code did: `ground()` accepts a null value with no cited spans, so when the model returned `igstTotal` null for c_0122/1 while "Output IGST Rs.304.20" was printed, the field counted as verified and TAX_MATH_ERROR and GST_RATE_INVALID fired on a wrong total.
+- how it was caught: reading the old test split's misses (T-26). This change therefore came from looking at the test split; the fresh split in T-26b is the clean measurement. The dev split was only used to check that nothing got worse (eval gate and downstream check: unchanged, precision and recall 100% per code, 0 false approvals).
+- fix: `finishExtraction` marks a critical header total (CGST, SGST, IGST, grand total) `NULL_BUT_PRINTED` when it is null with no spans and the text prints a non-zero amount on the label's own row (to its right, or after a colon in the label span). Tests in `packages/core/test/extraction.test.ts` (fire, one-span form, zero, read, column heading, other row, amount left of label); two mutants of the position check were found alive first and killed by added tests.
+
+### 2026-12-28 · tooling · deploys failed on network errors
+
+- status: draft
+- ticket: T-27 to T-32 (staging deploys)
+- what the code did: nothing wrong in the code. 3 of about 8 `deploy:staging` runs failed with "auth token expired and could not be refreshed" or "fetch failed" and passed on a plain retry. No partial deploy was left live (the version id was checked each time).
+- how it was caught: the deploy command's exit code. Logged because it keeps happening (3 of 8).
+- fix: none in code. Retry once; if it fails twice, stop and report.

@@ -699,3 +699,65 @@ describe('normaliseField (a value a person typed)', () => {
     expect(normaliseField('header', 'poNumber', '   ')).toBeNull();
   });
 });
+
+describe('finishExtraction: a null tax total while the text prints a labelled amount (c_0122)', () => {
+  const get1 = (f: ReturnType<typeof finishExtraction>, key: string) =>
+    f.find((x) => x.key === key);
+  const run = (rows: string[][], ext: ExtractionIn) => {
+    const doc = grid(rows);
+    return finishExtraction(groundExtraction(ext, doc), doc);
+  };
+
+  it('raises FIELD_UNVERIFIED for igstTotal null when "Output IGST | Rs.304.20" is printed', () => {
+    const f = run([['Output IGST', 'Rs.304.20']], blank());
+    expect(get1(f, 'header.igstTotal')).toMatchObject({
+      grounded: false,
+      reason: 'NULL_BUT_PRINTED',
+      critical: true,
+    });
+    expect(unverifiedFields(f).map((x) => x.key)).toContain('header.igstTotal');
+  });
+
+  it('also reads a label and amount in one span', () => {
+    const f = run([['Output CGST: Rs.152.10']], blank());
+    expect(get1(f, 'header.cgstTotal')?.reason).toBe('NULL_BUT_PRINTED');
+  });
+
+  it('does not fire when the printed amount is zero', () => {
+    const f = run([['Output IGST', 'Rs.0.00']], blank());
+    expect(get1(f, 'header.igstTotal')?.grounded).toBe(true);
+  });
+
+  it('does not fire when the total was read', () => {
+    const ext = { ...blank(), igstTotal: c('304.20', [2]) };
+    const f = run([['Output IGST', 'Rs.304.20']], ext);
+    expect(get1(f, 'header.igstTotal')).toMatchObject({ grounded: true, norm: 30420 });
+  });
+
+  it('does not fire on a column heading with no amount beside it', () => {
+    const f = run(
+      [
+        ['CGST', 'SGST', 'IGST'],
+        ['', '', ''],
+      ].map((r) => r.filter(Boolean)),
+      blank(),
+    );
+    for (const k of ['cgstTotal', 'sgstTotal', 'igstTotal']) {
+      expect(get1(f, `header.${k}`)?.grounded).toBe(true);
+    }
+  });
+
+  it('does not fire when the label is on another row than the amount', () => {
+    const f = run([['Output IGST'], ['Rs.304.20']], blank());
+    expect(get1(f, 'header.igstTotal')?.grounded).toBe(true);
+  });
+
+  it('does not fire for an amount to the left of the label, or one on a lower row to the right', () => {
+    expect(get1(run([['Rs.304.20', 'Output IGST']], blank()), 'header.igstTotal')?.grounded).toBe(
+      true,
+    );
+    expect(
+      get1(run([['Output IGST'], ['', 'Rs.304.20']], blank()), 'header.igstTotal')?.grounded,
+    ).toBe(true);
+  });
+});
