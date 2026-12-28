@@ -19,6 +19,8 @@ export type LandingStats = {
   gatesPassed: boolean;
   sample: { cases: number; files: number } | null;
   codes: number | null;
+  /** Measured on staging, free tier; see `source`. */
+  timing: { source: string; perInvoiceSeconds: number; sampleBatchSeconds: number } | null;
 };
 
 export type LandingTrace = NonNullable<

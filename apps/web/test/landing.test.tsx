@@ -141,6 +141,23 @@ describe('numbers come from landing-stats.json', () => {
   });
 });
 
+describe('headline and measured line', () => {
+  it('uses the new headline and formats the measured line from landing-stats.json', () => {
+    renderAt(<LandingPage />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Proving every rupee,line by line.',
+    );
+    const t = stats.timing;
+    expect(t?.source).toBe('docs/evals/timing-sample-runs-2026-12-27.md');
+    expect(
+      screen.getByText(
+        `~${Math.round(t?.perInvoiceSeconds ?? 0)} s to read an invoice · ${stats.sample?.cases}-case sample in ${t?.sampleBatchSeconds} s on the free tier`,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/in seconds/)).toBeNull();
+  });
+});
+
 describe('the trace case is real and valid', () => {
   it('the supplier GSTIN passes core', () => {
     expect(checkGstin(trace.gstin).valid).toBe(true);
