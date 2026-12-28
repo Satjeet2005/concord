@@ -19,3 +19,5 @@ evals/reports/
 coverage/
 .DS_Store
 .cache/
+apps/web/build/
+apps/web/.react-router/
