@@ -118,3 +118,49 @@ def test_batch_size_splits_a_run_into_sequential_batches(tmp_path, monkeypatch):
     assert posts.count("/v1/batches") == 3
     assert report["metrics"]["invoices"] == 5
     assert report["metrics"]["missing_results"] == 0
+
+
+def test_cap_is_enforced_from_the_probe_and_a_partial_report_lists_what_was_scored(tmp_path):
+    split = make_split(tmp_path, n_problem=2, n_clean=4)
+    calls = {"n": 0}
+
+    def probe():
+        calls["n"] += 1
+        return 100 + (calls["n"] - 1) * 6  # six requests per batch of two
+
+    with serve_stub() as url:
+        report = run(
+            split,
+            base_url=url,
+            ci_token="t",
+            poll_seconds=0.01,
+            timeout_seconds=10,
+            batch_size=2,
+            max_requests=14,
+            requests_per_case=0,
+            request_probe=probe,
+            worst_per_invoice=3,
+        )
+    r = report["requests"]
+    assert r["stopped"] and "above --max-requests 14" in r["stopped"]
+    assert len(r["scored_invoices"]) == 2 and len(r["skipped_invoices"]) == 4
+    assert report["metrics"]["invoices"] == 2
+    assert r["used"] is not None
+
+
+def test_a_run_inside_the_cap_is_complete(tmp_path):
+    split = make_split(tmp_path, n_problem=1, n_clean=3)
+    with serve_stub() as url:
+        report = run(
+            split,
+            base_url=url,
+            ci_token="t",
+            poll_seconds=0.01,
+            timeout_seconds=10,
+            batch_size=2,
+            max_requests=100,
+            requests_per_case=0,
+            request_probe=lambda: 5,
+        )
+    assert report["requests"]["stopped"] is None
+    assert report["requests"]["skipped_invoices"] == []

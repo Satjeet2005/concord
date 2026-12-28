@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,9 @@ import httpx
 from .metrics import CaseLabel, InvoiceOutcome, case_results, load_labels, score
 
 MAX_FILES_PER_BATCH = 50  # PRD upload limit
+WORST_REQUESTS_PER_INVOICE = (
+    5  # worst case used to admit a batch (the server's own per-batch cap is 80)
+)
 REQUESTS_PER_CASE = 3  # classify, extract, agent: the planning estimate for the request budget
 
 
@@ -60,6 +64,8 @@ def run(
     timeout_seconds: float = 15 * 60,
     batch_size: int = MAX_FILES_PER_BATCH,
     placeholder_pdfs: bool = False,
+    request_probe: Callable[[], int] | None = None,
+    worst_per_invoice: int = WORST_REQUESTS_PER_INVOICE,
 ) -> dict[str, Any]:
     labels: list[CaseLabel] = load_labels(split_dir)
     if slice_n is not None:
@@ -73,15 +79,30 @@ def run(
     by_name = {lab.key: lab for lab in labels}
     headers = {"authorization": f"Bearer {ci_token}"} if ci_token else {}
     results: dict[str, InvoiceOutcome] = {}
+    submitted: set[str] = set()
+    start_count = request_probe() if request_probe else 0
+    used = 0
+    stopped: str | None = None
     with httpx.Client(base_url=base_url, headers=headers, timeout=60) as http:
         names = list(by_name)
         # Small batches, one after another, keep a fresh run under the provider's per-minute limit.
         size = max(1, min(batch_size, MAX_FILES_PER_BATCH))
         for i in range(0, len(names), size):
+            group = names[i : i + size]
+            if request_probe:
+                used = request_probe() - start_count
+                if used + len(group) * worst_per_invoice > max_requests:
+                    stopped = (
+                        f"stopped before batch {i // size + 1}: {used} requests used and the batch "
+                        f"could need {len(group) * worst_per_invoice}, above --max-requests "
+                        f"{max_requests}"
+                    )
+                    break
+            submitted.update(group)
             # The timeout is per batch, so a long run is not cut off.
             batch_started = time.monotonic()
             batch_id = http.post("/v1/batches").raise_for_status().json()["batchId"]
-            for name in names[i : i + size]:
+            for name in group:
                 lab = by_name[name]
                 pdf = split_dir / "docs" / lab.case_id / (lab.doc_file or "invoice_1.pdf")
                 body = (
@@ -105,6 +126,10 @@ def run(
                 lab = by_name.get(item["filename"])
                 if lab:
                     results[lab.key] = _outcome(detail)
+    if request_probe:
+        used = request_probe() - start_count
+    if stopped:
+        labels = [lab for lab in labels if lab.key in submitted]
     metrics = score(labels, results)
     versions = [r.prompt_version for r in results.values() if r.prompt_version]
     gates = [v for v in metrics["gates"].values() if v is not None]
@@ -114,6 +139,15 @@ def run(
         "at": datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ"),
         "cases": len(labels),
         "prompt_version": max(set(versions), key=versions.count) if versions else None,
+        "requests": {
+            "probe": request_probe is not None,
+            "used": used if request_probe else None,
+            "cap": max_requests,
+            "estimate": estimate,
+            "stopped": stopped,
+            "scored_invoices": sorted(x.key for x in labels),
+            "skipped_invoices": sorted(set(by_name) - {x.key for x in labels}),
+        },
         "case_results": case_results(labels, results),
         "metrics": metrics,
         "gates_passed": all(gates) and len(gates) == len(metrics["gates"]),
@@ -181,3 +215,43 @@ def post_report(report: dict[str, Any], base_url: str, ci_token: str) -> str:
     )
     r.raise_for_status()
     return r.json()["id"]
+
+
+def d1_request_probe(db: str = "concord-staging-db", env: str = "staging") -> Callable[[], int]:
+    """Provider requests counted today (Pacific), by a read-only remote SELECT."""
+    import json
+    from zoneinfo import ZoneInfo
+
+    def probe() -> int:
+        day = datetime.now(ZoneInfo("America/Los_Angeles")).strftime("%Y-%m-%d")
+        sql = (
+            f"SELECT COALESCE(SUM(requests), 0) AS n FROM model_usage WHERE pacific_date = '{day}'"
+        )
+        last = ""
+        for _ in range(4):  # the query occasionally fails on the network; never guess a count
+            out = subprocess.run(
+                [
+                    "npx",
+                    "wrangler",
+                    "d1",
+                    "execute",
+                    db,
+                    "--env",
+                    env,
+                    "--remote",
+                    "--json",
+                    "--command",
+                    sql,
+                ],
+                cwd="apps/api",
+                capture_output=True,
+                text=True,
+            )
+            try:
+                return int(json.loads(out.stdout)[0]["results"][0]["n"])
+            except (ValueError, KeyError, IndexError, TypeError):
+                last = (out.stdout or out.stderr)[:200]
+                time.sleep(3)
+        raise SystemExit(f"cannot read the request count, so the cap cannot be enforced: {last}")
+
+    return probe

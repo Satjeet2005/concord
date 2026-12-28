@@ -45,6 +45,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Invoices per batch (max 50). Batches run one after another; small ones pace a run "
         "under the provider's requests-per-minute limit.",
     )
+    p.add_argument(
+        "--no-probe",
+        action="store_true",
+        help="Do not read the staging request count (the cap is then only the planning estimate).",
+    )
     p.add_argument("--slice", type=int, default=None, help="Run only the first N cases.")
     return p
 
@@ -60,7 +65,7 @@ def validate(args: argparse.Namespace) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     from .compare import comment, regressions
-    from .runner import REQUESTS_PER_CASE, markdown, post_report, run
+    from .runner import REQUESTS_PER_CASE, d1_request_probe, markdown, post_report, run
     from .stub import serve_stub
 
     args = build_parser().parse_args(argv)
@@ -78,6 +83,7 @@ def main(argv: list[str] | None = None) -> int:
             batch_size=args.batch_size,
             requests_per_case=0 if args.stub else REQUESTS_PER_CASE,
             placeholder_pdfs=args.stub,
+            request_probe=None if args.stub or args.no_probe else d1_request_probe(),
         )
 
     if args.stub:
