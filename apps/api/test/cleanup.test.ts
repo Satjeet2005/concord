@@ -12,7 +12,12 @@ describe('cleanupSamples (the daily cron, decision 0043)', () => {
   const NOW = Date.UTC(2026, 11, 28, 21, 0, 0);
   const n = async (sql: string) => (await t.d1.prepare(sql).first<{ n: number }>())?.n ?? -1;
 
-  async function seed(batch: string, source: 'sample' | 'upload', createdAt: number) {
+  async function seed(
+    batch: string,
+    source: 'sample' | 'upload',
+    createdAt: number,
+    status: 'done' | 'processing' | 'failed' = 'done',
+  ) {
     const q = (sql: string, ...v: unknown[]) =>
       t.d1
         .prepare(sql)
@@ -22,7 +27,7 @@ describe('cleanupSamples (the daily cron, decision 0043)', () => {
       'INSERT INTO batches (id, source, status, created_at) VALUES (?1,?2,?3,?4)',
       batch,
       source,
-      'done',
+      status,
       createdAt,
     );
     await q(
@@ -78,6 +83,15 @@ describe('cleanupSamples (the daily cron, decision 0043)', () => {
       createdAt,
     );
   }
+
+  it('removes a sample batch stuck in processing (or failed) once it is older than 24 h, and keeps a young one', async () => {
+    await seed('stuck_old', 'sample', NOW - SAMPLE_TTL_MS - 1000, 'processing');
+    await seed('failed_old', 'sample', NOW - SAMPLE_TTL_MS - 1000, 'failed');
+    await seed('stuck_young', 'sample', NOW - 60_000, 'processing');
+    expect((await cleanupSamples({ DB: t.d1 }, NOW)).batches).toBe(2);
+    expect(await n("SELECT COUNT(*) AS n FROM batches WHERE id = 'stuck_young'")).toBe(1);
+    expect(await n("SELECT COUNT(*) AS n FROM batches WHERE id LIKE '%_old'")).toBe(0);
+  });
 
   it('deletes sample batches older than 24 h with their rows, and nothing else', async () => {
     await t.d1

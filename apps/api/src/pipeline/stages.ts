@@ -256,6 +256,17 @@ export async function buildBatchState(
   return { batchId, status, docs, counts: recount(docs, statuses) };
 }
 
+/** The batch ended without finishing its stages (the watchdog): status `failed`, counts as they stand. */
+export async function failBatch(deps: PipelineDeps, batchId: string): Promise<BatchState> {
+  const state = await buildBatchState(deps, batchId, 'failed');
+  await deps.db
+    .update(batches)
+    .set({ status: 'failed', completedAt: deps.now() })
+    .where(eq(batches.id, batchId));
+  await deps.report({ v: 1, type: 'batch.done', counts: state.counts });
+  return state;
+}
+
 export async function finalizeBatch(deps: PipelineDeps, batchId: string): Promise<BatchState> {
   const state = await buildBatchState(deps, batchId, 'done');
   await deps.db
