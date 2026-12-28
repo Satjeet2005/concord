@@ -121,9 +121,23 @@ export class BatchAgent extends Agent<Env, BatchState> {
   }
 
   private async finished(id: string, error: string | null): Promise<void> {
-    const orch = await this.orchestrator();
-    await orch.onInstanceDone(id, error);
-    const rec = await this.ctx.storage.get<OrchestratorRecord>(ORCH_KEY);
-    await this.refresh(rec?.stage === 'done' ? 'done' : 'processing');
+    try {
+      const orch = await this.orchestrator();
+      await orch.onInstanceDone(id, error);
+      const rec = await this.ctx.storage.get<OrchestratorRecord>(ORCH_KEY);
+      await this.refresh(rec?.stage === 'done' ? 'done' : 'processing');
+    } catch (e) {
+      // The Workflow's own error text drops the cause of a failed query; keep it.
+      const cause = e instanceof Error && e.cause instanceof Error ? e.cause : e;
+      console.log(
+        JSON.stringify({
+          ev: 'agent_callback_failed',
+          id,
+          name: cause instanceof Error ? cause.name : typeof cause,
+          message: String(cause instanceof Error ? cause.message : cause).slice(0, 500),
+        }),
+      );
+      throw e;
+    }
   }
 }
