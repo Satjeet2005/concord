@@ -8,7 +8,7 @@ import { IndexOverlay } from '../app/features/landing/IndexOverlay';
 import { LandingPage } from '../app/features/landing/LandingPage';
 import trace from '../app/features/landing/landing-trace.json';
 import { SCREENS } from '../app/features/landing/screens';
-import { pct, routesCorrect, splitLabel, stats } from '../app/features/landing/stats';
+import { pct, splitLabel, stats } from '../app/features/landing/stats';
 import { SessionProvider } from '../app/lib/session';
 import { axeViolations } from './axe';
 
@@ -71,19 +71,21 @@ describe('numbers come from landing-stats.json', () => {
     expect(stats.invoices).toBe(b.invoices);
     expect(stats.falseApprovals).toBe(b.counts.false_approvals);
     expect(stats.metrics.exceptionRecall).toBe(b.metrics.exception_recall);
-    expect(stats.metrics.routeAccuracy).toBe(b.metrics.route_accuracy);
     expect(stats.split).toBe('dev');
   });
 
-  it('shows the split and the sample batch size it was given', () => {
+  it('the line under the CTA is formatted from landing-stats.json; the old card is gone', () => {
     renderAt(<LandingPage />);
-    expect(screen.getAllByText(new RegExp(splitLabel())).length).toBeGreaterThan(0);
-    expect(splitLabel()).toBe('dev split, 160 invoices');
-    expect(
-      screen.getByText(
-        `No sign-up · sample batch: ${stats.sample?.files} files, ${stats.sample?.cases} cases`,
-      ),
-    ).toBeTruthy();
+    const secs = Math.round((stats.timing?.sampleBatchSeconds ?? 0) / 10) * 10;
+    const line = screen.getByText(
+      `No sign-up · ${stats.sample?.files} sample PDFs · runs in about ${secs} s`,
+    );
+    expect(line.className).toMatch(/font-mono/);
+    expect(line.className).toMatch(/text-ink-muted/);
+    expect(line.getAttribute('title')).toMatch(/free tier/);
+    expect(screen.queryByText(/Concord's routing/)).toBeNull();
+    expect(screen.queryByText(/correct/)).toBeNull();
+    expect(screen.queryByRole('img')).toBeNull();
   });
 
   it('no component carries a literal metric or the removed prototype figures', () => {
@@ -111,16 +113,6 @@ describe('numbers come from landing-stats.json', () => {
         .join('\n');
       for (const re of banned) expect(src, `${f} matches ${re}`).not.toMatch(re);
     }
-  });
-
-  it("shows Concord's routing from the baseline, 159/160, not the expected labels", () => {
-    renderAt(<LandingPage />);
-    expect(routesCorrect()).toBe(159);
-    expect(screen.getByText(/159\/160 correct/)).toBeTruthy();
-    expect(screen.getByText(/dev split · Concord's routing/)).toBeTruthy();
-    expect(
-      screen.getByRole('img', { name: "Concord's routing on the dev split: 159 of 160 correct" }),
-    ).toBeTruthy();
   });
 
   it('pct never rounds a figure up past what it is', () => {
@@ -156,17 +148,6 @@ describe('headline, ledger rule and measured line', () => {
     ).toBeTruthy();
     expect(screen.queryByText(/in seconds/)).toBeNull();
   });
-  it('the measured line sits in the sample card and is formatted from landing-stats.json', () => {
-    renderAt(<LandingPage />);
-    const t = stats.timing;
-    const line = screen.getByText(
-      `~${Math.round(t?.perInvoiceSeconds ?? 0)} s to read an invoice · ${stats.sample?.cases}-case sample in ${t?.sampleBatchSeconds} s`,
-    );
-    const card = line.closest('button');
-    expect(card?.getAttribute('title')).toMatch(/free tier/);
-    expect(card?.getAttribute('title')).toContain(t?.source ?? 'x');
-    expect(document.querySelector('h1')?.textContent).not.toMatch(/to read an invoice/);
-  });
   it('the ledger rule and check are decorative and span only "line by line"', () => {
     renderAt(<LandingPage />);
     const rule = document.querySelector('.ledger-rule') as HTMLElement;
@@ -199,15 +180,39 @@ describe('the trace case is real and valid', () => {
   });
   it('trace mode shows that case, not the prototype one', async () => {
     renderAt(<LandingPage />);
-    fireEvent.click(screen.getByRole('button', { name: /Inspect 3-way trace/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'How matching works' }));
     expect(await screen.findByText(trace.po.number)).toBeTruthy();
     expect(screen.getByText(trace.grn.number)).toBeTruthy();
     expect(screen.getByText(trace.invoice.number)).toBeTruthy();
     expect(screen.getByText(`GSTIN ${trace.gstin}`)).toBeTruthy();
+  });
+  const open = async () => {
+    renderAt(<LandingPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'How matching works' }));
+    await screen.findByRole('button', { name: '← Back' });
+  };
+  const inTrace = () => screen.queryByRole('button', { name: '← Back' }) !== null;
+  it('Esc returns to the hero', async () => {
+    await open();
+    expect(inTrace()).toBe(true);
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.getByRole('button', { name: '3-Way Trace' }).getAttribute('aria-pressed')).toBe(
-      'false',
-    );
+    expect(inTrace()).toBe(false);
+  });
+  it('Back returns to the hero', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: '← Back' }));
+    expect(inTrace()).toBe(false);
+  });
+  it('the logo returns to the hero', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: /Concord/ }));
+    expect(inTrace()).toBe(false);
+  });
+  it('the removed entries stay removed: switcher and the trace button', () => {
+    renderAt(<LandingPage />);
+    expect(screen.queryByRole('button', { name: '3-Way Trace' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Overview' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Inspect 3-way trace/ })).toBeNull();
   });
 });
 
@@ -237,7 +242,7 @@ describe('the index lists exactly the app routes', () => {
   });
 });
 
-describe('Load sample batch', () => {
+describe('Run the sample batch', () => {
   it('calls the sample endpoint, then goes to Live', async () => {
     const calls: string[] = [];
     vi.stubGlobal('fetch', async (u: string, init?: RequestInit) => {
@@ -245,7 +250,7 @@ describe('Load sample batch', () => {
       return Response.json({ batchId: 'bat_1', workflowId: 'wf', files: 3 }, { status: 201 });
     });
     renderAt(<LandingPage />);
-    fireEvent.click(screen.getByRole('button', { name: /Load sample batch/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Run the sample batch/ }));
     await screen.findByRole('heading', { name: 'live page' });
     expect(calls).toEqual(['POST /v1/batches/sample']);
   });
@@ -264,7 +269,7 @@ describe('Load sample batch', () => {
       ),
     );
     renderAt(<LandingPage />);
-    fireEvent.click(screen.getByRole('button', { name: /Load sample batch/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Run the sample batch/ }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/daily limit/);
   });
@@ -296,7 +301,7 @@ describe('motion', () => {
   it('trace mode locks the match without a pointer when motion is off', async () => {
     reduceMotion(true);
     renderAt(<LandingPage />);
-    fireEvent.click(screen.getByRole('button', { name: /Inspect 3-way trace/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'How matching works' }));
     expect(await screen.findByText(/3-way match locked/)).toBeTruthy();
   });
   it('the animation loop stops while the tab is hidden', async () => {
@@ -326,11 +331,26 @@ describe('modals and accessibility', () => {
     renderAt(<LandingPage />);
     expect(await axeViolations()).toEqual([]);
   });
-  it('below md there is no trace button and the pill is hidden', () => {
+  it('below md the nav link is hidden (trace mode is desktop only)', () => {
     renderAt(<LandingPage />);
-    expect(screen.getByRole('button', { name: /Inspect 3-way trace/ }).className).toMatch(
-      /hidden[^"]*md:inline-flex/,
+    expect(screen.getByRole('button', { name: 'How matching works' }).className).toMatch(
+      /hidden[^"]*md:inline-block/,
     );
+  });
+  it('the primary button is flat: ink fill, no glow, no keycap, no magnetic pull', () => {
+    renderAt(<LandingPage />);
+    const b = screen.getByRole('button', { name: /Run the sample batch/ });
+    expect(b.className).toMatch(/\bbg-ink\b/);
+    expect(b.className).toMatch(/\bh-11\b/);
+    expect(b.className).not.toMatch(/shadow-cta|bg-action-cta/);
+    expect(b.textContent).not.toMatch(/↵/);
+  });
+  it('the footer keeps only PO · GRN · GST / ©2026 and the attribution', () => {
+    renderAt(<LandingPage />);
+    const f = document.querySelector('footer') as HTMLElement;
+    expect(f.querySelectorAll('button').length).toBe(0);
+    expect(f.textContent).toContain('PO · GRN · GST');
+    expect(f.textContent).toContain('©2026');
   });
 });
 

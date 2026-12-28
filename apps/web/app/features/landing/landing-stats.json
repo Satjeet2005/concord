@@ -3,7 +3,6 @@
   "source": "evals/baseline/dev.json",
   "invoices": 160,
   "metrics": {
-    "routeAccuracy": 0.99375,
     "exceptionRecall": 1
   },
   "falseApprovals": 0,

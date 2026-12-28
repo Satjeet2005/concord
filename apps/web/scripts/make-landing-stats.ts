@@ -42,7 +42,6 @@ const out: Record<string, unknown> = {
   source: 'evals/baseline/dev.json',
   invoices: baseline.invoices,
   metrics: {
-    routeAccuracy: baseline.metrics.route_accuracy,
     exceptionRecall: baseline.metrics.exception_recall,
   },
   falseApprovals: baseline.counts.false_approvals,

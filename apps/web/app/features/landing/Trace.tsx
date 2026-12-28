@@ -8,10 +8,12 @@ export function Trace({
   scene,
   motion,
   active,
+  onBack,
 }: {
   scene: Scene;
   motion: boolean;
   active: boolean;
+  onBack: () => void;
 }) {
   const [t, setT] = useState<LandingTrace | null>(null);
   useEffect(() => {
@@ -59,7 +61,16 @@ export function Trace({
       aria-hidden={!active}
       className={`pointer-events-none fixed inset-0 z-[18] flex flex-col items-center justify-center px-6 transition-opacity duration-500 ${active ? 'opacity-100' : 'invisible opacity-0'}`}
     >
-      <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-card-border bg-surface/95 px-3.5 py-1.5 shadow-pill">
+      <div className="relative mb-6 inline-flex items-center gap-2 rounded-full border border-card-border bg-surface/95 px-3.5 py-1.5 shadow-pill">
+        {active && (
+          <button
+            type="button"
+            onClick={onBack}
+            className="pointer-events-auto absolute top-1/2 right-full mr-4 -translate-y-1/2 cursor-pointer border-0 bg-transparent text-[13.5px] whitespace-nowrap text-ink-body transition-colors hover:text-ink"
+          >
+            ← Back
+          </button>
+        )}
         <span className="size-2 rounded-full bg-proven" />
         <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-ink-secondary">
           3-way evidence trace{motion ? ' · move the cursor to the centre to align' : ''}

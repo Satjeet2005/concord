@@ -1,4 +1,4 @@
-import { ArrowUpRight, Check } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { useSampleBatch } from '../drop/useSampleBatch';
 import { Brand } from './Brand';
@@ -7,7 +7,7 @@ import { Hotspots } from './Hotspots';
 import { IndexOverlay } from './IndexOverlay';
 import { InfoModal } from './InfoModal';
 import { Stage } from './Stage';
-import { pct, routesCorrect, stats } from './stats';
+import { stats } from './stats';
 import { Trace } from './Trace';
 import { usePrefersReducedMotion, useScene } from './useScene';
 
@@ -78,8 +78,6 @@ export function LandingPage() {
   }, [scene, motion]);
 
   const trace = mode === 'trace';
-  const right = routesCorrect();
-  const wrong = stats.invoices - right;
 
   return (
     <div
@@ -87,7 +85,7 @@ export function LandingPage() {
     >
       <Stage scene={scene} motion={motion} />
       <Hotspots visible={!trace} onOpen={() => setModal('demo')} />
-      <Trace scene={scene} motion={motion} active={trace} />
+      <Trace scene={scene} motion={motion} active={trace} onBack={() => setMode('overview')} />
       {motion && <Cursor scene={scene} kind={trace ? 'ring' : 'lens'} />}
 
       <div className="pointer-events-none relative z-20 flex min-h-dvh flex-col justify-between px-6 py-6 sm:px-10 sm:py-8 md:fixed md:inset-0">
@@ -100,6 +98,13 @@ export function LandingPage() {
               className="hidden cursor-pointer border-0 bg-transparent text-[13.5px] text-ink/80 transition-colors hover:text-ink sm:inline-block"
             >
               Live demo
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('trace')}
+              className="hidden cursor-pointer border-0 bg-transparent text-[13.5px] text-ink-body transition-colors hover:text-ink md:inline-block"
+            >
+              How matching works
             </button>
             <button
               ref={magnet}
@@ -164,37 +169,18 @@ export function LandingPage() {
               </p>
             </div>
 
-            <div
-              className="landing-reveal mt-8 flex flex-wrap items-center justify-center gap-3"
-              style={delay(0.32)}
-            >
+            <div className="landing-reveal mt-8 flex justify-center" style={delay(0.32)}>
               <button
-                ref={magnet}
                 type="button"
                 disabled={cta.sampling}
                 onClick={() => void cta.sample()}
-                className="inline-flex h-[46px] cursor-pointer items-center gap-2.5 rounded-full border-0 bg-action-cta px-6 text-[13.5px] font-medium tracking-[-0.01em] text-ink-inverse shadow-cta transition-[transform,background] hover:bg-action-cta-hover disabled:opacity-70"
+                className="group inline-flex h-11 cursor-pointer items-center gap-2 rounded-[10px] border-0 bg-ink px-5 text-[14px] font-medium text-ink-inverse shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors hover:bg-ink-raised active:translate-y-px disabled:opacity-70"
               >
-                <span>{cta.sampling ? 'Loading the sample…' : 'Load sample batch'}</span>
-                {/* Decoration: Enter works here only because the button has focus. */}
-                <span
+                <span>{cta.sampling ? 'Loading the sample…' : 'Run the sample batch'}</span>
+                <ArrowRight
                   aria-hidden="true"
-                  className="inline-flex size-[22px] items-center justify-center rounded-[6px] border border-white/25 bg-white/15 font-mono text-[11px]"
-                >
-                  ↵
-                </span>
-              </button>
-              <button
-                ref={magnet}
-                type="button"
-                onClick={() => setMode('trace')}
-                className="hidden h-[46px] cursor-pointer items-center gap-2 rounded-full border-0 bg-surface/95 px-5 text-[13.5px] font-medium tracking-[-0.01em] text-ink transition-[transform,background] hover:bg-surface md:inline-flex"
-              >
-                <span>Inspect 3-way trace</span>
-                <ArrowUpRight
-                  aria-hidden="true"
-                  className="size-4 text-ink-muted"
-                  strokeWidth={1.7}
+                  className="size-4 transition-transform group-hover:translate-x-0.5"
+                  strokeWidth={2}
                 />
               </button>
             </div>
@@ -207,72 +193,21 @@ export function LandingPage() {
               </p>
             )}
 
-            <button
-              type="button"
-              onClick={() => setModal('demo')}
-              title={`Measured on the free tier; ${stats.timing?.source ?? ''}`}
-              className="landing-reveal mx-auto mt-7 block w-full max-w-[412px] cursor-pointer rounded-[18px] border-0 bg-surface/92 px-4 py-3 text-left shadow-sticky backdrop-blur-md transition-colors hover:bg-surface"
-              style={delay(0.38)}
-            >
-              <div className="mb-2 flex items-center justify-between gap-3 text-[11.5px]">
-                <span className="font-mono text-[10px] tracking-[0.07em] text-ink-muted uppercase">
-                  {stats.split} split · Concord's routing
-                </span>
-                <span className="font-medium text-proven-ink tabular-nums">
-                  {right}/{stats.invoices} correct · {pct(stats.metrics.routeAccuracy)}
-                </span>
-              </div>
-              <div
-                className="flex h-[14px] items-center gap-[2.5px]"
-                role="img"
-                aria-label={`Concord's routing on the ${stats.split} split: ${right} of ${stats.invoices} correct`}
+            {stats.sample && stats.timing && (
+              <p
+                className="landing-reveal mt-7 font-mono text-[11px] text-ink-muted tabular-nums"
+                style={delay(0.38)}
+                title={`Measured on the free tier; ${stats.timing.source}`}
               >
-                <span className="h-full rounded-[2.5px] bg-proven-block" style={{ flex: right }} />
-                {wrong > 0 && (
-                  <span className="h-full rounded-[2.5px] bg-variance" style={{ flex: wrong }} />
-                )}
-              </div>
-              <div className="mt-2.5 border-t border-border pt-2 text-[11px]">
-                <span className="block text-ink-muted">
-                  No sign-up
-                  {stats.sample &&
-                    ` · sample batch: ${stats.sample.files} files, ${stats.sample.cases} cases`}
-                </span>
-                {stats.timing && (
-                  <span className="mt-0.5 block font-mono text-[11px] tabular-nums text-ink-muted">
-                    ~{Math.round(stats.timing.perInvoiceSeconds)} s to read an invoice ·{' '}
-                    {stats.sample ? `${stats.sample.cases}-case sample` : 'sample batch'} in{' '}
-                    {stats.timing.sampleBatchSeconds} s
-                  </span>
-                )}
-              </div>
-            </button>
+                No sign-up · {stats.sample.files} sample PDFs · runs in about{' '}
+                {Math.round(stats.timing.sampleBatchSeconds / 10) * 10} s
+              </p>
+            )}
           </div>
         </main>
 
         <footer className="pointer-events-auto flex items-center justify-between gap-3">
-          {/* Balances the right-hand text so the view toggle stays centred. */}
-          <div aria-hidden="true" className="hidden flex-1 md:block" />
-          <div className="hidden items-center gap-1 rounded-full bg-surface/90 p-1 shadow-sticky backdrop-blur-md md:flex">
-            {(
-              [
-                ['overview', 'Overview'],
-                ['trace', '3-Way Trace'],
-              ] as const
-            ).map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={mode === k}
-                onClick={() => setMode(k)}
-                className={`h-8 cursor-pointer rounded-full border-0 px-4 text-[12px] font-medium transition-colors ${mode === k ? 'bg-ink text-ink-inverse' : 'bg-transparent text-ink-secondary hover:text-ink'}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <div className="ml-auto hidden flex-1 items-center justify-end gap-2 font-mono text-[11px] tracking-[0.06em] text-ink-secondary sm:flex">
+          <div className="ml-auto hidden items-center justify-end gap-2 font-mono text-[11px] tracking-[0.06em] text-ink-secondary sm:flex">
             <span>PO · GRN · GST</span>
             <span className="opacity-40">/</span>
             <span>©2026</span>

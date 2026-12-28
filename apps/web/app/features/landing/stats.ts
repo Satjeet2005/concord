@@ -9,7 +9,6 @@ export type LandingStats = {
   source: string;
   invoices: number;
   metrics: {
-    routeAccuracy: number;
     exceptionRecall: number;
   };
   falseApprovals: number;
@@ -45,7 +44,3 @@ export const pct = (r: number): string => {
 /** The split, said plainly next to every figure: "dev split, 160 invoices". */
 export const splitLabel = (s: LandingStats = stats): string =>
   `${s.split} split, ${s.invoices} invoices`;
-
-/** Routes Concord got right on the eval run, from the baseline's route accuracy: "159/160". */
-export const routesCorrect = (s: LandingStats = stats): number =>
-  Math.round(s.metrics.routeAccuracy * s.invoices);
