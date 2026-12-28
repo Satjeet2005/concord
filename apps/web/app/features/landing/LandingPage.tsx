@@ -7,21 +7,9 @@ import { Hotspots } from './Hotspots';
 import { IndexOverlay } from './IndexOverlay';
 import { InfoModal, type ModalKey } from './InfoModal';
 import { Stage } from './Stage';
-import { apportion, splitLabel, stats } from './stats';
+import { pct, routesCorrect, splitLabel, stats } from './stats';
 import { Trace } from './Trace';
 import { usePrefersReducedMotion, useScene } from './useScene';
-
-const BLOCKS = 40;
-const BLOCK_CLS: Record<string, string> = {
-  ready: 'bg-proven-block',
-  exception: 'bg-variance',
-  on_hold: 'bg-waffle-held-live',
-};
-const ROUTE_LABEL: Record<string, string> = {
-  ready: 'ready',
-  exception: 'exception',
-  on_hold: 'on hold',
-};
 
 const delay = (s: number) => ({ '--reveal-delay': `${s}s` }) as CSSProperties;
 
@@ -89,12 +77,9 @@ export function LandingPage() {
     });
   }, [scene, motion]);
 
-  const routes = stats.routes;
-  const blocks = routes ? apportion(routes, BLOCKS) : null;
   const trace = mode === 'trace';
-  const strip = Object.entries(blocks ?? {}).flatMap(([route, n]) =>
-    Array.from({ length: n }, (_, i) => ({ id: `${route}-${i}`, route })),
-  );
+  const right = routesCorrect();
+  const wrong = stats.invoices - right;
 
   return (
     <div
@@ -220,33 +205,22 @@ export function LandingPage() {
             >
               <div className="mb-2 flex items-center justify-between gap-3 text-[11.5px]">
                 <span className="font-mono text-[10px] tracking-[0.07em] text-ink-muted uppercase">
-                  {splitLabel()}
+                  {stats.split} split · Concord's routing
                 </span>
-                {routes && (
-                  <span className="font-medium text-proven-ink tabular-nums">
-                    {routes.ready} ready · {(routes.exception ?? 0) + (routes.on_hold ?? 0)} need a
-                    person
-                  </span>
+                <span className="font-medium text-proven-ink tabular-nums">
+                  {right}/{stats.invoices} correct · {pct(stats.metrics.routeAccuracy)}
+                </span>
+              </div>
+              <div
+                className="flex h-[14px] items-center gap-[2.5px]"
+                role="img"
+                aria-label={`Concord's routing on the ${stats.split} split: ${right} of ${stats.invoices} correct`}
+              >
+                <span className="h-full rounded-[2.5px] bg-proven-block" style={{ flex: right }} />
+                {wrong > 0 && (
+                  <span className="h-full rounded-[2.5px] bg-variance" style={{ flex: wrong }} />
                 )}
               </div>
-              {blocks && (
-                <div
-                  className="flex items-center gap-[2.5px]"
-                  role="img"
-                  aria-label={`Expected routes of the ${splitLabel()}: ${Object.entries(
-                    routes ?? {},
-                  )
-                    .map(([k, v]) => `${v} ${ROUTE_LABEL[k] ?? k}`)
-                    .join(', ')}`}
-                >
-                  {strip.map((b) => (
-                    <span
-                      key={b.id}
-                      className={`h-[14px] flex-1 rounded-[2.5px] ${BLOCK_CLS[b.route] ?? 'bg-waffle-held'}`}
-                    />
-                  ))}
-                </div>
-              )}
               <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-border pt-2 text-[11px] tabular-nums">
                 <span className="text-ink-muted">
                   No sign-up

@@ -15,33 +15,5 @@
     "cases": 12,
     "files": 40
   },
-  "codes": 13,
-  "routes": {
-    "exception": 75,
-    "ready": 82,
-    "on_hold": 3
-  },
-  "trace": {
-    "caseId": "c_0010",
-    "variancePct": 3.83,
-    "supplier": "Lalla Distributors Pvt Ltd",
-    "gstin": "19IITCL6460H1Z6",
-    "po": {
-      "number": "PO/26-27/0010",
-      "lineNo": 1,
-      "qtyMilli": 38000,
-      "unitPricePaise": 7600,
-      "uom": "PCS"
-    },
-    "grn": {
-      "number": "GRN-0010-1",
-      "receivedMilli": 38000,
-      "orderedMilli": 38000
-    },
-    "invoice": {
-      "number": "LAL/0038",
-      "qtyMilli": 33000,
-      "unitPricePaise": 7891
-    }
-  }
+  "codes": 13
 }

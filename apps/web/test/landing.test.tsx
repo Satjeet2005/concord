@@ -6,8 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../app/components/ui/Toast';
 import { IndexOverlay } from '../app/features/landing/IndexOverlay';
 import { LandingPage } from '../app/features/landing/LandingPage';
+import trace from '../app/features/landing/landing-trace.json';
 import { SCREENS } from '../app/features/landing/screens';
-import { apportion, pct, splitLabel, stats } from '../app/features/landing/stats';
+import { pct, routesCorrect, splitLabel, stats } from '../app/features/landing/stats';
 import { SessionProvider } from '../app/lib/session';
 import { axeViolations } from './axe';
 
@@ -117,10 +118,14 @@ describe('numbers come from landing-stats.json', () => {
     }
   });
 
-  it('largest-remainder apportionment keeps the strip at its length', () => {
-    const a = apportion({ ready: 82, exception: 75, on_hold: 3 }, 40);
-    expect(Object.values(a).reduce((x, y) => x + y, 0)).toBe(40);
-    expect(apportion({ a: 1, b: 1, c: 1 }, 40)).toEqual({ a: 14, b: 13, c: 13 });
+  it("shows Concord's routing from the baseline, 159/160, not the expected labels", () => {
+    renderAt(<LandingPage />);
+    expect(routesCorrect()).toBe(159);
+    expect(screen.getByText(/159\/160 correct/)).toBeTruthy();
+    expect(screen.getByText(/dev split · Concord's routing/)).toBeTruthy();
+    expect(
+      screen.getByRole('img', { name: "Concord's routing on the dev split: 159 of 160 correct" }),
+    ).toBeTruthy();
   });
 
   it('pct never rounds a figure up past what it is', () => {
@@ -138,16 +143,15 @@ describe('numbers come from landing-stats.json', () => {
 
 describe('the trace case is real and valid', () => {
   it('the supplier GSTIN passes core', () => {
-    expect(stats.trace).not.toBeNull();
-    expect(checkGstin(stats.trace?.gstin ?? '').valid).toBe(true);
+    expect(checkGstin(trace.gstin).valid).toBe(true);
   });
-  it('trace mode shows that case, not the prototype one', () => {
+  it('trace mode shows that case, not the prototype one', async () => {
     renderAt(<LandingPage />);
     fireEvent.click(screen.getByRole('button', { name: /Inspect 3-way trace/ }));
-    expect(screen.getByText(stats.trace?.po.number ?? '')).toBeTruthy();
-    expect(screen.getByText(stats.trace?.grn.number ?? '')).toBeTruthy();
-    expect(screen.getByText(stats.trace?.invoice.number ?? '')).toBeTruthy();
-    expect(screen.getByText(`GSTIN ${stats.trace?.gstin}`)).toBeTruthy();
+    expect(await screen.findByText(trace.po.number)).toBeTruthy();
+    expect(screen.getByText(trace.grn.number)).toBeTruthy();
+    expect(screen.getByText(trace.invoice.number)).toBeTruthy();
+    expect(screen.getByText(`GSTIN ${trace.gstin}`)).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.getByRole('button', { name: '3-Way Trace' }).getAttribute('aria-pressed')).toBe(
       'false',
@@ -248,11 +252,11 @@ describe('motion', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Turn motion on' }));
     expect(screen.getByTestId('atmosphere')).toBeTruthy();
   });
-  it('trace mode locks the match without a pointer when motion is off', () => {
+  it('trace mode locks the match without a pointer when motion is off', async () => {
     reduceMotion(true);
     renderAt(<LandingPage />);
     fireEvent.click(screen.getByRole('button', { name: /Inspect 3-way trace/ }));
-    expect(screen.getByText(/3-way match locked/)).toBeTruthy();
+    expect(await screen.findByText(/3-way match locked/)).toBeTruthy();
   });
   it('the animation loop stops while the tab is hidden', async () => {
     const raf = vi.spyOn(window, 'requestAnimationFrame');
@@ -298,13 +302,14 @@ describe('modals and accessibility', () => {
 
 describe('backdrop assets', () => {
   const dir = `${process.cwd()}/app/assets/landing/`;
-  it('AVIF is at most 120 KB and WebP at most 180 KB, at 2560 and 1440', () => {
+  it('AVIF is at most 120 KB and WebP at most 180 KB, at 1344 and 720', () => {
     const sizes = Object.fromEntries(readdirSync(dir).map((f) => [f, statSync(`${dir}${f}`).size]));
-    for (const w of [2560, 1440]) {
+    for (const w of [1344, 720]) {
       expect(sizes[`stage-${w}.avif`]).toBeLessThanOrEqual(120 * 1024);
       expect(sizes[`stage-${w}.webp`]).toBeLessThanOrEqual(180 * 1024);
     }
     expect(readdirSync(dir).some((f) => f.endsWith('.png'))).toBe(false);
+    expect(readdirSync(dir).some((f) => f.includes('2560'))).toBe(false); // no upscaled variant
   });
 });
 

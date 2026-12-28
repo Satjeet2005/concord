@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatInr, formatQty } from '../../lib/money';
-import { type LandingStats, stats } from './stats';
+import type { LandingTrace } from './stats';
 import type { Scene } from './useScene';
 
-/** The three documents of one real price-variance case; see `trace` in landing-stats.json. */
+/** The three documents of one real price-variance case; see landing-trace.json (loaded as its own chunk). */
 export function Trace({
   scene,
   motion,
@@ -13,7 +13,14 @@ export function Trace({
   motion: boolean;
   active: boolean;
 }) {
-  const t: LandingStats['trace'] = stats.trace;
+  const [t, setT] = useState<LandingTrace | null>(null);
+  useEffect(() => {
+    let live = true;
+    import('./landing-trace.json').then((m) => live && setT(m.default as LandingTrace));
+    return () => {
+      live = false;
+    };
+  }, []);
   const po = useRef<HTMLDivElement>(null);
   const grn = useRef<HTMLDivElement>(null);
   const inv = useRef<HTMLDivElement>(null);
