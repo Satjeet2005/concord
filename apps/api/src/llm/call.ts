@@ -18,7 +18,7 @@ import {
 } from 'ai';
 import type { ZodType } from 'zod';
 import { asBudgetError } from './budget';
-import { Throttle } from './throttle';
+import { type RpmGate, Throttle } from './throttle';
 
 /** One row of `llm_calls`. Ids are deterministic from the step key and attempt (PRD). */
 export interface LlmLogRow {
@@ -66,7 +66,7 @@ export interface LlmDeps {
   /** The model for a config key, or null when this runtime cannot build it (the chain skips it). */
   resolve: (key: string) => ModelHandle | null;
   sink: LlmSink;
-  throttle?: Throttle;
+  throttle?: RpmGate;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
@@ -169,11 +169,25 @@ function parseJsonText<T>(text: string, schema: ZodType<T>): T {
 /** Every model in the chain is over its daily quota or kept answering 429. Stop and tell the person. */
 export class QuotaExhaustedError extends Error {
   readonly code = 'QUOTA_EXHAUSTED';
+  /**
+   * True when the cause is a 429 that may pass in a minute or two (not a spent daily quota, a missing
+   * model or a spent batch budget): the caller may try the same document again later.
+   */
+  readonly transient: boolean;
   constructor(readonly detail: string) {
     super(`No model has quota left: ${detail}`);
     this.name = 'QuotaExhaustedError';
+    this.transient = detail.includes('still rate limited');
   }
 }
+
+/** A transient quota failure, also after a Workflow step rethrew it (the class may not survive; the text does). */
+export const isTransientQuota = (e: unknown): boolean =>
+  e instanceof QuotaExhaustedError
+    ? e.transient
+    : e instanceof Error &&
+      e.message.startsWith('No model has quota left') &&
+      e.message.includes('still rate limited');
 
 const sleepReal = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -295,7 +309,7 @@ export async function callLlm<T>(deps: LlmDeps, req: LlmRequest<T>): Promise<Llm
         continue;
       }
       const cacheHit = handle.cacheHit?.() ?? false;
-      if (cacheHit) throttle.refund(ticket);
+      if (cacheHit) await throttle.refund(ticket);
       const input = res.usage.inputTokens ?? 0;
       const output = res.usage.outputTokens ?? 0;
       const at = now();

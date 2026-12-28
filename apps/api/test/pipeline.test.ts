@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ConcordEvent } from '@concord/contracts';
 import { type ParsedDocument, pacificDate, type RoutePolicy } from '@concord/core';
+import { APICallError } from 'ai';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import policy from '../config/policy/ap_policy.json';
 import { makeDb } from '../src/db/client';
@@ -43,6 +44,16 @@ afterAll(async () => {
 const dir = join(import.meta.dirname, 'fixtures/parse');
 const LAYOUTS = ['classic', 'landscape_hsn', 'minimal', 'tally', 'two_page'] as const;
 const NOW = Date.UTC(2026, 11, 20, 6, 0, 0);
+
+const rateLimited = () =>
+  new APICallError({
+    message: 'quota',
+    url: 'https://example.test',
+    requestBodyValues: {},
+    statusCode: 429,
+    responseHeaders: {},
+    isRetryable: true,
+  });
 
 const clear = async () => {
   for (const table of [
@@ -326,6 +337,71 @@ describe('reconcileBatch', () => {
       .prepare("SELECT count FROM request_counters WHERE scope = 'batch:gemini'")
       .first<{ count: number }>();
     expect(used?.count).toBe(2);
+  });
+
+  it('waits out a 429: the document is retried by its step and extracted, not failed', async () => {
+    await seedBatch();
+    const { deps } = await makeDeps();
+    const inner = deps.llm.resolve('x')?.model as unknown as {
+      doGenerate: (o: never) => Promise<unknown>;
+    };
+    let calls = 0;
+    deps.llm = {
+      ...deps.llm,
+      retries: 0,
+      resolve: () => ({
+        model: {
+          ...inner,
+          doGenerate: async (o: never) => {
+            // The first two extraction requests (their prompt carries `sha256:`) get a 429, then the
+            // model recovers.
+            if (JSON.stringify(o).includes('sha256:') && calls++ < 2) throw rateLimited();
+            return inner.doGenerate(o);
+          },
+        } as never,
+      }),
+    };
+    const steps = new FakeSteps();
+    const state = await reconcileBatch(deps, steps, 'bat_1');
+    expect(state.status).toBe('done');
+    expect(await count('invoice_failures')).toBe(0);
+    expect(await count('field_extractions')).toBeGreaterThan(0);
+    // At least one extract step ran twice or more: the retry, not a fresh failure.
+    expect([...steps.attempts.entries()].some(([n, a]) => n.startsWith('extract:') && a > 1)).toBe(
+      true,
+    );
+  });
+
+  it('records PROVIDER_QUOTA only after every retry of a persistent 429, with the reason in full', async () => {
+    await seedBatch();
+    const { deps } = await makeDeps();
+    const inner = deps.llm.resolve('x')?.model as unknown as {
+      doGenerate: (o: never) => Promise<unknown>;
+    };
+    deps.llm = {
+      ...deps.llm,
+      retries: 0,
+      resolve: () => ({
+        model: {
+          ...inner,
+          doGenerate: async () => {
+            throw rateLimited();
+          },
+        } as never,
+      }),
+    };
+    const steps = new FakeSteps();
+    const state = await reconcileBatch(deps, steps, 'bat_1');
+    expect(state.status).toBe('done');
+    const f = await t.d1
+      .prepare('SELECT reason, step, detail FROM invoice_failures')
+      .all<{ reason: string; step: string; detail: string }>();
+    expect(f.results).toHaveLength(LAYOUTS.length);
+    for (const r of f.results) {
+      expect(r.reason).toBe('PROVIDER_QUOTA');
+      expect(r.detail).toContain('still rate limited');
+    }
+    expect(steps.attempts.get('extract:doc_classic')).toBe(4); // the first try and three retries
   });
 
   it('never puts document text in an event or a failure row', async () => {

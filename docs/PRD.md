@@ -653,7 +653,7 @@ Keep `BatchState` small: it syncs to every client on each change, so spans and f
 
 **Progress.** After each step the Workflow calls `this.reportProgress({ docId, step, status, ms })`. The Agent’s `onWorkflowProgress` sets that document’s entry (set, never increment, because non-durable calls can repeat on retry), recomputes `counts`, and calls `setState`, which persists and broadcasts.
 
-**Retries and failures.** LLM steps use `{ retries: { limit: 3, delay: '5 seconds', backoff: 'exponential' }, timeout: '2 minutes' }`; pure steps retry once. An expected failure (no text layer, schema still invalid after repair) returns `{ failed: reason }` instead of throwing, so one bad PDF never stops the batch.
+**Retries and failures.** LLM steps use `{ retries: { limit: 5, delay: '15 seconds', backoff: 'exponential' }, timeout: '10 minutes' }` (a step may wait for a request slot, and a 429 that outlasts the in-call retries is tried again 15, 30, 60, 120 and 240 seconds later, about 8 minutes in all; only then does the document fail with `PROVIDER_QUOTA`, decision 0044); pure steps retry once. An expected failure (no text layer, schema still invalid after repair) returns `{ failed: reason }` instead of throwing, so one bad PDF never stops the batch.
 
 **Idempotency.** Invoice id = `inv_` + hash(docId); `line_matches` id = hash(invoice line id); exceptions are unique on `(invoice_id, code, subject)`; agent output is keyed by exception id. Every write is an upsert.
 
@@ -755,6 +755,7 @@ type InvoiceDetail = {
 - Auth: `Authorization: Bearer <token>`; KV maps tokens to seeded users (clerk, manager, CFO). `/v1/eval-runs` POST and `/v1/masters/*` need the CI token.
 - Errors: RFC 9457 `application/problem+json` with a stable `code` (`VALIDATION_FAILED`, `UNAUTHORIZED`, `FORBIDDEN_ROLE`, `NOT_FOUND`, `INVALID_STATE`, `PAYLOAD_TOO_LARGE`, `RATE_LIMITED`).
 - Pagination: opaque cursor encoding `(sort value, id)`; default `limit` 25, max 100.
+- Model request budget: one per-minute budget per model shared by every Workflow instance, kept in `request_counters` (scope `rpm:{model}`, bucket = ten-second slot). A minute is six slots; a slot holds `floor(rpm / 6)` requests (2 at 12 a minute), so any rolling minute sees at most 14 of Gemini's 15 (decision 0044). A caller that finds its slot full sleeps to the next one; a gateway cache hit gives its slot back.
 - Rate limits: fixed-window counters in the D1 table `request_counters` (decision 0023; the Workers rate-limiting binding did not refuse a call on staging, finding F6). `/v1/batches/sample`: 10 per minute per IP, plus a global cap of 10 sample batches per Pacific day, both set in `config:limits` (default `apps/api/config/limits.default.json`). The daily cap protects the 500 requests a day Gemini quota from many visitors. `/v1/ask` gets the same per-IP limit when it is built (T-23).
 - CORS: only the web app’s origin.
 

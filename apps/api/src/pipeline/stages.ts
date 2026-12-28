@@ -4,6 +4,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { inChunks } from '../db/client';
 import { batches, documents, exceptions, invoiceFailures, invoices } from '../db/schema';
 import type { ExtractPrompt } from '../extract/extract-invoice';
+import { isTransientQuota } from '../llm';
 import { isCpuLimitError } from '../parse/parse-document';
 import { explainInvoice } from './explain';
 import { matchGroup, planMatch } from './match';
@@ -102,9 +103,20 @@ export async function ingestDoc(
   } catch (e) {
     // A step that threw on every attempt: expected failures return `{ failed }`, so this is a
     // crash. A CPU-limit kill is named, and only now that the step's retries are exhausted.
-    const reason = isCpuLimitError(e) ? 'PARSE_CPU_LIMIT' : 'STEP_FAILED';
+    // A 429 that outlasted every retry is the provider's quota, not a bug of ours.
+    const reason = isCpuLimitError(e)
+      ? 'PARSE_CPU_LIMIT'
+      : isTransientQuota(e)
+        ? 'PROVIDER_QUOTA'
+        : 'STEP_FAILED';
     await step.do(`fail:${docId}`, { kind: 'pure' }, () =>
-      failStep(deps, docId, at === 'parse' ? reason : 'STEP_FAILED', at, errText(e).slice(0, 200)),
+      failStep(
+        deps,
+        docId,
+        at === 'parse' || reason === 'PROVIDER_QUOTA' ? reason : 'STEP_FAILED',
+        at,
+        errText(e).slice(0, 400),
+      ),
     );
     await emit(docId, at, 'failed', { summary: reason });
   }
