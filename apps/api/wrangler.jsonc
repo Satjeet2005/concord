@@ -16,12 +16,14 @@
   "preview_urls": false,
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BatchAgent"] }],
   "assets": {
-    // The web app (apps/web, SPA build) is served by this Worker: same origin, no CORS. Only the API
-    // and the agent WebSocket run the Worker first; everything else is a static asset, and an
-    // unknown path falls back to index.html for the client router.
+    // The web app (apps/web, SPA build) is served by this Worker: same origin, no CORS. The Worker runs
+    // first for every path except /assets/*, which the assets service answers itself, so a missing
+    // hashed file is a real 404. src/web.ts serves the files and falls back to index.html for page
+    // navigations (the client router). /v1/* and /agents/* never reach it.
     "directory": "../web/build/client",
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/v1/*", "/agents/*"]
+    "binding": "ASSETS",
+    "not_found_handling": "none",
+    "run_worker_first": ["/*", "!/assets/*"]
   },
 
   // Local development
@@ -52,8 +54,9 @@
       "preview_urls": false,
       "assets": {
         "directory": "../web/build/client",
-        "not_found_handling": "single-page-application",
-        "run_worker_first": ["/v1/*", "/agents/*"]
+        "binding": "ASSETS",
+        "not_found_handling": "none",
+        "run_worker_first": ["/*", "!/assets/*"]
       },
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BatchAgent"] }],
       "d1_databases": [
@@ -88,8 +91,9 @@
       "preview_urls": false,
       "assets": {
         "directory": "../web/build/client",
-        "not_found_handling": "single-page-application",
-        "run_worker_first": ["/v1/*", "/agents/*"]
+        "binding": "ASSETS",
+        "not_found_handling": "none",
+        "run_worker_first": ["/*", "!/assets/*"]
       },
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BatchAgent"] }],
       "d1_databases": [
