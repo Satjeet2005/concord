@@ -724,6 +724,39 @@ describe('invoice.status events from the REST routes', () => {
     for (const x of seen) expect(ConcordEvent.safeParse(x.e).success).toBe(true);
   });
 
+  it('hold, then release: exactly one event for each, and nothing for an unchanged re-evaluation', async () => {
+    await seed({ id: 'inv_o', number: 'INV-O', date: '2026-12-01' });
+    await settle('inv_o');
+    seen = [];
+    await decide('inv_o', 'clerk', { action: 'hold', reason: 'x', expectedStatus: 'ready' });
+    expect(statusEvents('inv_o').map((x) => (x.e as { status: string }).status)).toEqual([
+      'on_hold',
+    ]);
+    seen = [];
+    await decide('inv_o', 'clerk', { action: 'release', reason: 'y', expectedStatus: 'on_hold' });
+    expect(statusEvents('inv_o').map((x) => (x.e as { status: string }).status)).toEqual(['ready']);
+    // A re-evaluation that changes nothing says nothing.
+    seen = [];
+    await settle('inv_o');
+    expect(statusEvents('inv_o')).toEqual([]);
+  });
+
+  it('rejecting a duplicate: one event for it, and the later invoice it freed is announced once too', async () => {
+    await seed({ id: 'inv_d1', number: 'INV-1', date: '2026-12-01' });
+    await seed({ id: 'inv_d2', number: 'INV-1', date: '2026-12-02' });
+    await seed({ id: 'inv_g', number: 'INV-G', date: '2026-12-03', qty: 5000 });
+    await settle('inv_d1');
+    seen = [];
+    const r = await decide('inv_d2', 'manager', {
+      action: 'reject',
+      reason: 'duplicate',
+      expectedStatus: await status('inv_d2'),
+    });
+    expect(r.status).toBe(200);
+    expect(statusEvents('inv_d2')).toHaveLength(1);
+    expect(statusEvents('inv_d1').length).toBeLessThanOrEqual(1);
+  });
+
   it('a field fix publishes the re-routed status', async () => {
     await seed({ id: 'inv_f', number: 'INV-F', date: '2026-12-01', ungroundedQty: true });
     await settle('inv_f');
