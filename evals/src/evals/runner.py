@@ -12,7 +12,7 @@ from typing import Any
 
 import httpx
 
-from .metrics import CaseLabel, InvoiceOutcome, case_results, load_labels, score
+from .metrics import API_TO_LABEL_FIELD, CaseLabel, InvoiceOutcome, case_results, load_labels, score
 
 MAX_FILES_PER_BATCH = 50  # PRD upload limit
 WORST_REQUESTS_PER_INVOICE = (
@@ -27,7 +27,7 @@ class ProbeError(Exception):
 
 def _outcome(detail: dict[str, Any]) -> InvoiceOutcome:
     fields = {
-        k: (v.get("norm") if isinstance(v, dict) else v)
+        API_TO_LABEL_FIELD.get(k, k): (v.get("norm") if isinstance(v, dict) else v)
         for k, v in (detail.get("header") or {}).items()
     }
     lines = frozenset(
@@ -65,7 +65,7 @@ def outcome_from_json(d: dict[str, Any]) -> InvoiceOutcome:
     return InvoiceOutcome(
         status=d["status"],
         codes=frozenset(d["codes"]),
-        fields=d["fields"],
+        fields={API_TO_LABEL_FIELD.get(k, k): v for k, v in d["fields"].items()},
         line_matches=frozenset((a, b) for a, b in d["line_matches"]),
         grounded=d["grounded"],
         cited=d["cited"],
@@ -116,12 +116,6 @@ def run(
     labels: list[CaseLabel] = load_labels(split_dir)
     if slice_n is not None:
         labels = labels[:slice_n]
-    estimate = len(labels) * requests_per_case
-    if estimate > max_requests:
-        raise SystemExit(
-            f"estimated {estimate} model requests is above --max-requests {max_requests}; "
-            "raise the flag to confirm"
-        )
     by_name = {lab.key: lab for lab in labels}
     # Batch and invoice routes take a user token; the CI token only opens the machine routes.
     bearer = user_token or ci_token
@@ -136,6 +130,12 @@ def run(
         )
         batch_ids.extend(saved["batches"])
         submitted.update(results)
+    estimate = (len(labels) - len(results)) * requests_per_case
+    if estimate > max_requests:
+        raise SystemExit(
+            f"estimated {estimate} model requests is above --max-requests {max_requests}; "
+            "raise the flag to confirm"
+        )
     try:
         start_count = request_probe() if request_probe and not existing_batches else 0
     except ProbeError as e:

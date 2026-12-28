@@ -265,3 +265,55 @@ def test_results_are_saved_after_every_batch_and_a_resume_skips_scored_invoices(
     assert second["metrics"]["invoices"] == 6
     assert second["requests"]["skipped_invoices"] == []
     assert len(json.loads(state.read_text())["results"]) == 6
+
+
+def test_field_scoring_maps_api_names_and_compares_canonical_values():
+    from evals.metrics import canon_field
+    from evals.runner import _outcome
+
+    detail = {
+        "status": "ready",
+        "header": {
+            "invoiceNumber": {"norm": "INV26-27-184", "grounded": True},
+            "igstTotal": {"norm": 492120, "grounded": True},
+            "cgstTotal": {"norm": None, "grounded": False},
+            "supplierGstin": {"norm": "19KLTCB8118U1ZI", "grounded": True},
+        },
+    }
+    f = _outcome(detail).fields
+    assert canon_field("invoice_number", f["invoice_number"]) == canon_field(
+        "invoice_number", "INV/26-27/0184"
+    )
+    assert f["igst_paise"] == 492120
+    assert canon_field("cgst_paise", f["cgst_paise"]) == canon_field("cgst_paise", 0)
+    assert canon_field("supplier_gstin", " 19kltcb8118u1zi ") == f["supplier_gstin"]
+    assert canon_field("taxable_paise", None) is None
+
+
+def test_the_estimate_guard_counts_only_unscored_invoices_on_resume(tmp_path):
+    split = make_split(tmp_path, n_problem=1, n_clean=5)
+    state = tmp_path / "state.json"
+    with serve_stub() as url:
+        run(
+            split,
+            base_url=url,
+            ci_token="t",
+            poll_seconds=0.01,
+            batch_size=2,
+            slice_n=4,
+            requests_per_case=0,
+            state_path=state,
+        )
+        report = run(
+            split,
+            base_url=url,
+            ci_token="t",
+            poll_seconds=0.01,
+            batch_size=2,
+            requests_per_case=3,
+            max_requests=6,
+            state_path=state,
+            resume=True,
+        )
+    assert report["metrics"]["invoices"] == 6
+    assert report["requests"]["estimate"] == 6
