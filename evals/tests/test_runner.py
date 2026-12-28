@@ -97,3 +97,24 @@ def test_post_report_sends_the_ci_token_and_returns_the_id(monkeypatch):
     assert seen["url"] == "http://x/v1/eval-runs"
     assert seen["headers"] == {"authorization": "Bearer tok"}
     assert seen["json"]["gitSha"] == "abc"
+
+
+def test_batch_size_splits_a_run_into_sequential_batches(tmp_path, monkeypatch):
+    import httpx
+
+    posts: list[str] = []
+    real = httpx.Client.post
+
+    def spy(self, url, *a, **kw):
+        posts.append(str(url))
+        return real(self, url, *a, **kw)
+
+    monkeypatch.setattr(httpx.Client, "post", spy)
+    split = make_split(tmp_path, n_problem=2, n_clean=3)
+    with serve_stub() as url:
+        report = run(
+            split, base_url=url, ci_token="t", poll_seconds=0.01, timeout_seconds=10, batch_size=2
+        )
+    assert posts.count("/v1/batches") == 3
+    assert report["metrics"]["invoices"] == 5
+    assert report["metrics"]["missing_results"] == 0

@@ -38,6 +38,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="A report from main: exit 1 when any metric is worse by more than 2 points (T-25).",
     )
     p.add_argument("--comment-file", help="Write the PR comment (Markdown) here.")
+    p.add_argument(
+        "--batch-size",
+        type=int,
+        default=50,
+        help="Invoices per batch (max 50). Batches run one after another; small ones pace a run "
+        "under the provider's requests-per-minute limit.",
+    )
     p.add_argument("--slice", type=int, default=None, help="Run only the first N cases.")
     return p
 
@@ -68,6 +75,7 @@ def main(argv: list[str] | None = None) -> int:
             ci_token=token,
             slice_n=args.slice,
             max_requests=args.max_requests,
+            batch_size=args.batch_size,
             requests_per_case=0 if args.stub else REQUESTS_PER_CASE,
             placeholder_pdfs=args.stub,
         )

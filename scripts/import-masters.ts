@@ -82,8 +82,16 @@ const expected: Counts = {
 console.log('manifest.json  ', JSON.stringify(expected));
 console.log('sent           ', JSON.stringify(sent));
 console.log('in the database', JSON.stringify(now));
-const ok = (Object.keys(expected) as Array<keyof Counts>).every(
-  (k) => now[k] === expected[k] && sent[k] === expected[k],
+// The database holds every split imported so far (dev and test share one vendor master), so its totals
+// can only be at least this split's counts. What must equal the manifest is what this run sent; each
+// upsert is idempotent, so a count of rows sent that matches the manifest means every row was accepted.
+const keys = Object.keys(expected) as Array<keyof Counts>;
+const sentOk = keys.every((k) => sent[k] === expected[k]);
+const dbOk = keys.every((k) => now[k] >= expected[k]);
+console.log(
+  sentOk && dbOk
+    ? 'counts match manifest.json (rows sent equal the manifest; the database holds at least that many)'
+    : 'COUNTS DO NOT MATCH manifest.json',
 );
-console.log(ok ? 'counts match manifest.json' : 'COUNTS DO NOT MATCH manifest.json');
+const ok = sentOk && dbOk;
 process.exit(ok ? 0 : 1);

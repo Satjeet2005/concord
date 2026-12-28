@@ -58,6 +58,7 @@ def run(
     requests_per_case: int = REQUESTS_PER_CASE,
     poll_seconds: float = 2.0,
     timeout_seconds: float = 15 * 60,
+    batch_size: int = MAX_FILES_PER_BATCH,
     placeholder_pdfs: bool = False,
 ) -> dict[str, Any]:
     labels: list[CaseLabel] = load_labels(split_dir)
@@ -75,9 +76,11 @@ def run(
     started = time.monotonic()
     with httpx.Client(base_url=base_url, headers=headers, timeout=60) as http:
         names = list(by_name)
-        for i in range(0, len(names), MAX_FILES_PER_BATCH):
+        # Small batches, one after another, keep a fresh run under the provider's per-minute limit.
+        size = max(1, min(batch_size, MAX_FILES_PER_BATCH))
+        for i in range(0, len(names), size):
             batch_id = http.post("/v1/batches").raise_for_status().json()["batchId"]
-            for name in names[i : i + MAX_FILES_PER_BATCH]:
+            for name in names[i : i + size]:
                 lab = by_name[name]
                 pdf = split_dir / "docs" / lab.case_id / (lab.doc_file or "invoice_1.pdf")
                 body = (
