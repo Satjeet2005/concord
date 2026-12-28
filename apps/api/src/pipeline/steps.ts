@@ -91,6 +91,7 @@ export async function classifyStep(
         schema: ClassifyAnswer,
         stepKey: `classify:${docId}`,
         batchId: doc.batchId,
+        ...(doc.sha256 ? { replay: { docHash: doc.sha256, kind: 'classify' } } : {}),
       });
       kind = r.output.kind;
       confidence = 0.8;
@@ -144,6 +145,7 @@ export async function extractStep(
       policy: { ...deps.policy, vendorHasBank: true },
       batchId: doc.batchId,
       invoiceId: invId,
+      ...(doc.sha256 ? { docHash: doc.sha256 } : {}),
     });
   } catch (e) {
     // The batch's request budget or every model's daily quota is spent: retrying cannot help, so

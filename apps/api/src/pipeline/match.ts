@@ -32,6 +32,7 @@ import {
 } from '../db/schema';
 import { effectiveFields } from './fields';
 import { evalPolicy } from './policy';
+import { isSampleBatch, parseKey, sameScope, scopedKey } from './scope';
 import type { PipelineDeps } from './types';
 
 /** Statuses an invoice may be re-routed from. Approved, rejected and failed invoices are never touched. */
@@ -62,6 +63,7 @@ export async function planMatch(
     .from(invoices)
     .where(and(eq(invoices.batchId, batchId), inArray(invoices.status, [...ROUTABLE])));
   if (rows.length === 0) return [];
+  const sampleBatchId = (await isSampleBatch(db, batchId)) ? batchId : null;
   const pos = await db.select().from(purchaseOrders);
   const byPo = new Map(pos.map((p) => [compact(p.poNumber), p]));
   const vs = await db.select().from(vendors);
@@ -92,7 +94,7 @@ export async function planMatch(
       .update(invoices)
       .set({ vendorId: vendor?.id ?? null, poId: po?.id ?? null })
       .where(eq(invoices.id, r.id));
-    keys.add(po ? `po:${po.id}` : `vendor:${r.supplierGstin ?? 'none'}`);
+    keys.add(scopedKey(po ? `po:${po.id}` : `vendor:${r.supplierGstin ?? 'none'}`, sampleBatchId));
   }
   return [...keys].sort();
 }
@@ -271,8 +273,10 @@ export async function matchGroup(
   asOf: string,
 ): Promise<{ invoices: number; exceptions: number; docIds: string[] }> {
   const { db } = deps;
-  const [kind, ...rest] = key.split(':');
+  const { base, sampleBatchId } = parseKey(key);
+  const [kind, ...rest] = base.split(':');
   const id = rest.join(':');
+  const scope = sameScope(db, sampleBatchId);
   const where =
     kind === 'po'
       ? eq(invoices.poId, id)
@@ -283,7 +287,7 @@ export async function matchGroup(
   const rows = await db
     .select()
     .from(invoices)
-    .where(and(where, inArray(invoices.status, [...COUNTED])));
+    .where(and(where, scope, inArray(invoices.status, [...COUNTED])));
   if (rows.length === 0) return { invoices: 0, exceptions: 0, docIds: [] };
   const ids = rows.map((r) => r.id);
   const lineRows = await inChunks(ids, (slice) =>

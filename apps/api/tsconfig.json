@@ -11,6 +11,7 @@
     "test",
     "config/*.json",
     "config/policy/*.json",
+    "config/replay/*.json",
     "test/fixtures/**/*.json"
   ],
   "references": [{ "path": "../../packages/contracts" }, { "path": "../../packages/core" }]

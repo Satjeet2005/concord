@@ -76,6 +76,8 @@ export interface ExtractOptions {
   invoiceId?: string;
   /** The extraction prompt; default is the current one. Only a reprocess sets it. */
   prompt?: ExtractPrompt;
+  /** sha256 of the document: a sample document is answered from its recording (decision 0043). */
+  docHash?: string;
 }
 
 /** Spans cited by the failed fields, plus every id the model used, so the repair prompt is short. */
@@ -202,6 +204,7 @@ export async function extractInvoice(
     prompt: documentBlock(opts.contentId, text),
     schema: FlatAnswer,
     stepKey: `${opts.stepKey}:extract`,
+    ...(opts.docHash ? { replay: { docHash: opts.docHash, kind: 'extract' } } : {}),
   });
   tally(first);
   const r = await groundAnswers(
@@ -219,6 +222,7 @@ export async function extractInvoice(
         )}`,
         schema: FlatAnswer,
         stepKey: `${opts.stepKey}:repair`,
+        ...(opts.docHash ? { replay: { docHash: opts.docHash, kind: 'repair' } } : {}),
       });
       tally(repair);
       return repair.output.entries;

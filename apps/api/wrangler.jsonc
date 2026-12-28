@@ -17,6 +17,8 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BatchAgent"] }],
 
   // Local development
+  // Daily cleanup of sample batches older than 24 h (decision 0043), 02:00 IST.
+  "triggers": { "crons": ["30 20 * * *"] },
   "d1_databases": [
     {
       "binding": "DB",
@@ -43,6 +45,8 @@
       "workers_dev": true,
       "preview_urls": false,
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BatchAgent"] }],
+      // Daily cleanup of sample batches older than 24 h (decision 0043), 02:00 IST.
+      "triggers": { "crons": ["30 20 * * *"] },
       "d1_databases": [
         {
           "binding": "DB",
@@ -74,6 +78,8 @@
       "workers_dev": true,
       "preview_urls": false,
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BatchAgent"] }],
+      // Daily cleanup of sample batches older than 24 h (decision 0043), 02:00 IST.
+      "triggers": { "crons": ["30 20 * * *"] },
       "d1_databases": [
         {
           "binding": "DB",

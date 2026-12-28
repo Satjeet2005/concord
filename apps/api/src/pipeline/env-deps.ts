@@ -1,10 +1,19 @@
 import { ModelsConfig, PricesConfig } from '@concord/contracts';
 import models from '../../config/models.default.json';
 import prices from '../../config/prices.default.json';
+import recordings from '../../config/replay/recordings.json';
 import { makeDb } from '../db/client';
 import type { Env } from '../env';
 import { loadLimits } from '../limits';
-import { D1Throttle, d1RequestGate, d1Sink, googleModel, type LlmDeps } from '../llm';
+import {
+  D1Throttle,
+  d1RequestGate,
+  d1Sink,
+  googleModel,
+  type LlmDeps,
+  type ReplayRecord,
+  workerReplay,
+} from '../llm';
 import { ChainExtractor } from '../parse/chain-extractor';
 import { CustomExtractor } from '../parse/custom-extractor';
 import { UnpdfExtractor } from '../parse/unpdf-extractor';
@@ -49,6 +58,8 @@ export async function pipelineDeps(
     // One per-minute budget for every Workflow instance, kept in D1 (decision 0044).
     throttle: new D1Throttle(env.DB, now),
     sink: d1Sink(db),
+    // Recorded answers for the sample documents (decision 0043): D1 first, then the bundled file.
+    replay: workerReplay(db, recordings as Record<string, ReplayRecord>, now),
     resolve: (key) => {
       const entry = cfg.models[key];
       const { GOOGLE_GENERATIVE_AI_API_KEY: apiKey, AI_GATEWAY_TOKEN: token } = env;

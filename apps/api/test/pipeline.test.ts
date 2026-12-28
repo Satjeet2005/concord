@@ -8,7 +8,7 @@ import policy from '../config/policy/ap_policy.json';
 import { makeDb } from '../src/db/client';
 import type { InvoiceLabel } from '../src/extract/accuracy';
 import { oracleModel } from '../src/extract/oracle';
-import { memorySink } from '../src/llm';
+import { d1Replay, memorySink } from '../src/llm';
 import { d1RequestGate } from '../src/llm/budget';
 import { parseBytes } from '../src/parse/parse-document';
 import { UnpdfExtractor } from '../src/parse/unpdf-extractor';
@@ -69,6 +69,7 @@ const clear = async () => {
     'batches',
     'blobs',
     'llm_calls',
+    'llm_recordings',
     'model_usage',
   ]) {
     await t.d1.prepare(`DELETE FROM ${table}`).run();
@@ -691,5 +692,119 @@ describe('BatchOrchestrator (one Workflow instance per document, group and invoi
     await orch.resume();
     const ids = launched.map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('sample batches (decision 0043)', () => {
+  /** A batch of the five fixture PDFs whose documents point at pre-loaded `samples/` blobs, as /sample does. */
+  async function seedSample(batchId: string, source: 'sample' | 'upload' = 'sample') {
+    const blobs = new D1BlobStore(t.d1);
+    await t.d1
+      .prepare('INSERT INTO batches (id, source, status, created_at) VALUES (?1, ?2, ?3, ?4)')
+      .bind(batchId, source, 'processing', NOW)
+      .run();
+    for (const l of LAYOUTS) {
+      const bytes = new Uint8Array(readFileSync(join(dir, `${l}.pdf`)));
+      const key = `samples/${l}.pdf`;
+      if (!(await t.d1.prepare('SELECT 1 FROM blobs WHERE key = ?1').bind(key).first())) {
+        await blobs.put(key, bytes, { kind: 'pdf' });
+      }
+      await t.d1
+        .prepare(
+          'INSERT INTO documents (id, batch_id, filename, sha256, blob_key, created_at) VALUES (?1,?2,?3,?4,?5,?6)',
+        )
+        .bind(`doc_${batchId}_${l}`, batchId, `${l}.pdf`, await sha256HexBytes(bytes), key, NOW)
+        .run();
+    }
+  }
+  /** Deps whose model counts its requests and whose replay store is the Worker's D1 one. */
+  async function sampleDeps() {
+    const made = await makeDeps();
+    const inner = made.deps.llm.resolve('x')?.model as unknown as {
+      doGenerate: (o: never) => Promise<unknown>;
+    };
+    const requests = { n: 0 };
+    // The oracle model cannot write an agent answer; the agent's replay has its own test (explain.test.ts).
+    made.deps.explainLimit = 0;
+    made.deps.llm = {
+      ...made.deps.llm,
+      replay: d1Replay(made.deps.db, () => NOW),
+      resolve: () => ({
+        model: {
+          ...inner,
+          doGenerate: async (o: never) => {
+            // Extraction prompts carry the content id (`sha256:`); the oracle model answers only those,
+            // so a document the model cannot classify is asked again on every run (nothing to record).
+            if (JSON.stringify(o).includes('sha256:')) requests.n++;
+            return inner.doGenerate(o);
+          },
+        } as never,
+      }),
+    };
+    return { ...made, requests };
+  }
+  const summary = async (batchId: string) =>
+    (
+      await t.d1
+        .prepare(
+          `SELECT i.status AS status, i.supplier_gstin AS gstin, i.invoice_number AS num,
+                  (SELECT group_concat(code) FROM (SELECT code FROM exceptions e WHERE e.invoice_id = i.id AND e.code != 'AGENT_UNVERIFIED' ORDER BY code)) AS codes
+           FROM invoices i WHERE i.batch_id = ?1 ORDER BY i.supplier_gstin, i.invoice_number`,
+        )
+        .bind(batchId)
+        .all<{ status: string; gstin: string; num: string; codes: string | null }>()
+    ).results;
+
+  it('two sample batches in a row: the second replays every call, finds no duplicates and routes the same', async () => {
+    await seedSample('bat_s1');
+    await seedSample('bat_s2');
+    const a = await sampleDeps();
+    await reconcileBatch(a.deps, new FakeSteps(), 'bat_s1');
+    expect(a.requests.n).toBeGreaterThan(0); // the first run asked the model, and recorded
+    expect(await count('llm_recordings')).toBeGreaterThan(0);
+
+    const b = await sampleDeps();
+    const before = a.requests.n;
+    const state = await reconcileBatch(b.deps, new FakeSteps(), 'bat_s2');
+    expect(state.status).toBe('done');
+    // Replayed: the model was not asked, nothing counted against the day's quota.
+    expect(b.requests.n).toBe(0);
+    expect(before).toBeGreaterThan(0);
+    const extractRows = b.sink.rows.filter((r) => r.purpose === 'extract');
+    // All five extractions replayed, none asked the model: nothing counted against the quota.
+    expect(extractRows.map((r) => r.source)).toEqual(Array(5).fill('replay'));
+    expect(
+      a.sink.rows.filter((r) => r.purpose === 'extract').every((r) => r.source === 'live'),
+    ).toBe(true);
+    // Same routing, and the second batch did not see the first (no duplicate of an earlier invoice).
+    const s1 = await summary('bat_s1');
+    const s2 = await summary('bat_s2');
+    expect(s2).toEqual(s1);
+    expect(s2.every((r) => !(r.codes ?? '').includes('DUPLICATE_INVOICE'))).toBe(true);
+    expect(await count('invoices')).toBe(10);
+  });
+
+  it('a sample batch never sees a real batch, and a real batch never sees a sample', async () => {
+    await seedSample('bat_s1');
+    await seedSample('bat_real', 'upload');
+    const x = await sampleDeps();
+    await reconcileBatch(x.deps, new FakeSteps(), 'bat_s1');
+    const y = await sampleDeps();
+    await reconcileBatch(y.deps, new FakeSteps(), 'bat_real');
+    const s1 = await summary('bat_s1');
+    const real = await summary('bat_real');
+    expect(real).toEqual(s1);
+    for (const r of [...s1, ...real]) expect(r.codes ?? '').not.toContain('DUPLICATE_INVOICE');
+  });
+
+  it('without the scope the same two batches would flag each other (the check is real)', async () => {
+    // Two REAL batches of the same files share one scope: the second is a duplicate of the first.
+    await seedSample('bat_r1', 'upload');
+    await seedSample('bat_r2', 'upload');
+    const x = await sampleDeps();
+    await reconcileBatch(x.deps, new FakeSteps(), 'bat_r1');
+    await reconcileBatch(x.deps, new FakeSteps(), 'bat_r2');
+    const second = await summary('bat_r2');
+    expect(second.some((r) => (r.codes ?? '').includes('DUPLICATE_INVOICE'))).toBe(true);
   });
 });

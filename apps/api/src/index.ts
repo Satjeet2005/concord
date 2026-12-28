@@ -2,6 +2,7 @@ import { getAgentByName, routeAgentRequest } from 'agents';
 import { BatchAgent } from './agent/batch-agent';
 import { app } from './app';
 import { userForToken } from './auth';
+import { cleanupSamples } from './cleanup';
 import type { Env } from './env';
 import { setBatchStarter } from './routes/batches';
 import { setEventPublisher, setReprocessStarter } from './routes/invoices';
@@ -60,5 +61,11 @@ export default {
       return new Response(null, { status: 101, webSocket: routed.webSocket, headers });
     }
     return routed ?? app.fetch(request, env, ctx);
+  },
+  // The daily cron (wrangler `triggers.crons`): sample batches older than 24 h are deleted.
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(
+      cleanupSamples(env).then((r) => console.log(JSON.stringify({ ev: 'cleanup_samples', ...r }))),
+    );
   },
 };
