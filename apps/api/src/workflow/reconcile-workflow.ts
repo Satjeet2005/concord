@@ -53,8 +53,10 @@ export class ReconcileWorkflow extends AgentWorkflow<BatchAgent, StageParams, Co
           name,
           opts.kind === 'llm'
             ? {
-                retries: { limit: 3, delay: '5 seconds', backoff: 'exponential' },
-                timeout: '2 minutes',
+                // A step may wait for a request slot (the shared per-minute budget) and, after a 429,
+                // be tried again minutes later: after 15, 30, 60, 120 and 240 seconds (about 8 minutes in all).
+                retries: { limit: 5, delay: '15 seconds', backoff: 'exponential' },
+                timeout: '10 minutes',
               }
             : {
                 retries: { limit: 1, delay: '2 seconds', backoff: 'constant' },

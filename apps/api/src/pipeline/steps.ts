@@ -14,7 +14,7 @@ import {
   purchaseOrders,
 } from '../db/schema';
 import { type ExtractPrompt, extractInvoice } from '../extract/extract-invoice';
-import { BatchBudgetError, callLlm, QuotaExhaustedError } from '../llm';
+import { BatchBudgetError, callLlm, isTransientQuota, QuotaExhaustedError } from '../llm';
 import { parseDocument, spansKey } from '../parse/parse-document';
 import { PROMPTS, promptVersion } from '../prompts';
 import { classifyHeuristic, GRN_NUMBER, PO_NUMBER } from './classify';
@@ -148,16 +148,20 @@ export async function extractStep(
   } catch (e) {
     // The batch's request budget or every model's daily quota is spent: retrying cannot help, so
     // this document fails with a stored reason and the others go on.
+    // A 429 that may pass is thrown instead: the Workflow retries the step with a growing delay, so
+    // the document waits a few minutes rather than failing for good (the stage records the failure
+    // only when every retry is used up).
+    if (isTransientQuota(e)) throw e;
     if (e instanceof BatchBudgetError || e instanceof QuotaExhaustedError) {
       await failInvoice(deps.db, {
         batchId: doc.batchId,
         docId,
         reason: 'PROVIDER_QUOTA',
-        detail: e instanceof BatchBudgetError ? 'BATCH_BUDGET' : e.message.slice(0, 200),
+        detail: e instanceof BatchBudgetError ? 'BATCH_BUDGET' : e.message.slice(0, 400),
         step: 'extract',
         now: deps.now(),
       });
-      return { failed: 'PROVIDER_QUOTA', detail: e.message.slice(0, 200) };
+      return { failed: 'PROVIDER_QUOTA', detail: e.message.slice(0, 400) };
     }
     throw e;
   }
@@ -206,7 +210,7 @@ export async function reprocessExtractStep(
     if (e instanceof BatchBudgetError || e instanceof QuotaExhaustedError) {
       return {
         failed: 'PROVIDER_QUOTA',
-        detail: e instanceof BatchBudgetError ? 'BATCH_BUDGET' : e.message.slice(0, 200),
+        detail: e instanceof BatchBudgetError ? 'BATCH_BUDGET' : e.message.slice(0, 400),
       };
     }
     throw e;

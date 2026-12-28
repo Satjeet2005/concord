@@ -9,6 +9,7 @@ import { makeDb } from '../src/db/client';
 import {
   callLlm,
   isFatalProviderError,
+  isTransientQuota,
   type LlmDeps,
   ModelOutputError,
   QuotaExhaustedError,
@@ -215,6 +216,15 @@ describe('callLlm', () => {
     const err = await callLlm(dead.deps, request()).catch((e) => e);
     expect(err).toBeInstanceOf(QuotaExhaustedError);
     expect(err.detail).toContain('still rate limited');
+    // A 429 may pass; a spent daily quota or a model this runtime lacks will not.
+    expect(err.transient).toBe(true);
+    expect(isTransientQuota(err)).toBe(true);
+    // A Workflow step rethrows the error without its class: the text still says what it was.
+    expect(isTransientQuota(new Error(err.message))).toBe(true);
+    expect(isTransientQuota(new QuotaExhaustedError('m: 400 of 400 requests used today'))).toBe(
+      false,
+    );
+    expect(isTransientQuota(new Error('boom'))).toBe(false);
   });
 
   it('skips a model this runtime cannot build, and fails clearly when none is left', async () => {
