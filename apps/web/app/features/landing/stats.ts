@@ -19,17 +19,21 @@ export type LandingStats = {
   gatesPassed: boolean;
   sample: { cases: number; files: number } | null;
   codes: number | null;
-  routes: Record<string, number> | null;
-  trace: {
-    caseId: string;
-    variancePct: number;
-    supplier: string;
-    gstin: string;
-    po: { number: string; lineNo: number; qtyMilli: number; unitPricePaise: number; uom: string };
-    grn: { number: string; receivedMilli: number; orderedMilli: number };
-    invoice: { number: string; qtyMilli: number; unitPricePaise: number };
-  } | null;
 };
+
+export type LandingTrace = NonNullable<
+  {
+    trace: {
+      caseId: string;
+      variancePct: number;
+      supplier: string;
+      gstin: string;
+      po: { number: string; lineNo: number; qtyMilli: number; unitPricePaise: number; uom: string };
+      grn: { number: string; receivedMilli: number; orderedMilli: number };
+      invoice: { number: string; qtyMilli: number; unitPricePaise: number };
+    };
+  }['trace']
+>;
 
 export const stats = raw as LandingStats;
 
@@ -43,18 +47,6 @@ export const pct = (r: number): string => {
 export const splitLabel = (s: LandingStats = stats): string =>
   `${s.split} split, ${s.invoices} invoices`;
 
-/** Blocks per route for the hero strip: largest-remainder apportionment, so the blocks always sum to `n`. */
-export function apportion(counts: Record<string, number>, n: number): Record<string, number> {
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  const rows = Object.entries(counts).map(([k, v]) => {
-    const exact = total === 0 ? 0 : (v / total) * n;
-    return { k, base: Math.floor(exact), rem: exact - Math.floor(exact) };
-  });
-  let left = n - rows.reduce((a, r) => a + r.base, 0);
-  for (const r of [...rows].sort((a, b) => b.rem - a.rem)) {
-    if (left <= 0) break;
-    r.base += 1;
-    left -= 1;
-  }
-  return Object.fromEntries(rows.map((r) => [r.k, r.base]));
-}
+/** Routes Concord got right on the eval run, from the baseline's route accuracy: "159/160". */
+export const routesCorrect = (s: LandingStats = stats): number =>
+  Math.round(s.metrics.routeAccuracy * s.invoices);

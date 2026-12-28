@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import landing from '../app/features/landing/landing-stats.json';
+import landing from '../app/features/landing/landing-trace.json';
 import fixtures from './fixtures/dev.json';
 
 function walk(dir: string): string[] {
@@ -34,8 +34,16 @@ describe('production build', () => {
       ...new Set(fixtures.invoices.map((i) => i.item.vendorName).filter(Boolean)),
     ] as string[];
     expect(vendors.length).toBeGreaterThan(5);
-    // The landing page's trace card shows one real sample supplier, on purpose (U-13).
-    for (const v of vendors.filter((v) => v !== landing.trace.supplier))
-      expect(text, `vendor "${v}" leaked into the bundle`).not.toContain(v);
+    // The one exemption: landing-trace.json, which the landing page loads as its own chunk (U-13).
+    // The trace supplier must appear in that chunk only; any other file carrying it is a leak.
+    const isTrace = (f: string) => /landing-trace-[\w-]+\.js$/.test(f);
+    const traceFiles = files.filter(isTrace);
+    expect(traceFiles.length).toBe(1);
+    const rest = files
+      .filter((f) => !isTrace(f))
+      .map((f) => readFileSync(f, 'utf8'))
+      .join('\n');
+    expect(readFileSync(traceFiles[0] as string, 'utf8')).toContain(landing.supplier);
+    for (const v of vendors) expect(rest, `vendor "${v}" leaked into the bundle`).not.toContain(v);
   }, 180_000);
 });

@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
-import avif1440 from '../../assets/landing/stage-1440.avif';
-import webp1440 from '../../assets/landing/stage-1440.webp';
-import avif2560 from '../../assets/landing/stage-2560.avif';
-import webp2560 from '../../assets/landing/stage-2560.webp';
+import avif720 from '../../assets/landing/stage-720.avif';
+import webp720 from '../../assets/landing/stage-720.webp';
+import avif1344 from '../../assets/landing/stage-1344.avif';
+import webp1344 from '../../assets/landing/stage-1344.webp';
 import type { Scene } from './useScene';
 
 const ALT =
@@ -37,18 +37,10 @@ export function Stage({ scene, motion }: { scene: Scene; motion: boolean }) {
       >
         <div ref={bg} className="absolute -inset-[4.5%] h-[109%] w-[109%]">
           <picture>
-            <source
-              type="image/avif"
-              srcSet={`${avif1440} 1440w, ${avif2560} 2560w`}
-              sizes="100vw"
-            />
-            <source
-              type="image/webp"
-              srcSet={`${webp1440} 1440w, ${webp2560} 2560w`}
-              sizes="100vw"
-            />
+            <source type="image/avif" srcSet={`${avif720} 720w, ${avif1344} 1344w`} sizes="100vw" />
+            <source type="image/webp" srcSet={`${webp720} 720w, ${webp1344} 1344w`} sizes="100vw" />
             <img
-              src={webp2560}
+              src={webp1344}
               alt=""
               data-alt={ALT}
               fetchPriority="high"

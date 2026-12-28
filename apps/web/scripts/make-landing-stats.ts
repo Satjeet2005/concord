@@ -16,6 +16,7 @@ import { checkGstin } from '@concord/core';
 const here = import.meta.dirname;
 const repo = resolve(here, '../../..');
 const outFile = join(here, '../app/features/landing/landing-stats.json');
+const traceFile = join(here, '../app/features/landing/landing-trace.json');
 const baseline = JSON.parse(readFileSync(join(repo, 'evals/baseline/dev.json'), 'utf8')) as {
   invoices: number;
   metrics: Record<string, number>;
@@ -23,6 +24,7 @@ const baseline = JSON.parse(readFileSync(join(repo, 'evals/baseline/dev.json'), 
   gates: Record<string, boolean>;
 };
 
+let trace: unknown = existsSync(traceFile) ? JSON.parse(readFileSync(traceFile, 'utf8')) : null;
 const prev = existsSync(outFile) ? JSON.parse(readFileSync(outFile, 'utf8')) : {};
 const out: Record<string, unknown> = {
   split: 'dev',
@@ -39,8 +41,6 @@ const out: Record<string, unknown> = {
   gatesPassed: Object.values(baseline.gates).every(Boolean),
   sample: prev.sample ?? null,
   codes: prev.codes ?? null,
-  routes: prev.routes ?? null,
-  trace: prev.trace ?? null,
 };
 
 const dataDir = join(
@@ -90,9 +90,6 @@ if (existsSync(join(dataDir, 'labels'))) {
 
   const all = labels.flatMap((l) => l.invoices);
   out.codes = new Set(all.flatMap((i) => i.expectedExceptions.map((e) => e.code))).size;
-  const routes: Record<string, number> = {};
-  for (const i of all) routes[i.expectedRoute] = (routes[i.expectedRoute] ?? 0) + 1;
-  out.routes = routes;
 
   // One real price-variance case from the sample batch, read from the generator's masters.
   const pick = chosen.find((l) =>
@@ -151,7 +148,7 @@ if (existsSync(join(dataDir, 'labels'))) {
     ) {
       throw new Error(`trace case ${pick.caseId}: missing data or an invalid GSTIN (${gstin})`);
     }
-    out.trace = {
+    trace = {
       caseId: pick.caseId,
       /** The generator's injected price variance, in percent (it labels the case; nothing is computed in the page). */
       variancePct: pct,
@@ -177,4 +174,7 @@ if (existsSync(join(dataDir, 'labels'))) {
 }
 
 writeFileSync(outFile, `${JSON.stringify(out, null, 2)}\n`);
+// The trace case carries a real supplier name, so it lives in its own file: the production-build leak
+// test exempts exactly this chunk and nowhere else.
+writeFileSync(traceFile, `${JSON.stringify(trace, null, 2)}\n`);
 console.log(`wrote ${outFile}`);
