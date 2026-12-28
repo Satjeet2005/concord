@@ -137,6 +137,11 @@ def _unit(uom: str) -> int:
     return 500 if uom in ("KG", "L") else 1000
 
 
+# Added to the case index in PO and GRN numbers (`datagen --number-offset`), so a second dataset can
+# share a database with the first: those numbers are unique there.
+NUMBER_OFFSET = 0
+
+
 def split_of(seed: int, i: int) -> str:
     test_ids = set(random.Random(f"{seed}:split").sample(range(1, N_CASES + 1), N_TEST))
     return "test" if i in test_ids else "dev"
@@ -204,7 +209,9 @@ def _plan_case(
     um_line_no: int | None = None
     if unit_mismatch:
         um_line_no = _to_boxes(lines)
-    po = PoPlan(po_id, f"PO/26-27/{i:04d}", _iso(po_date), vendor, ship_state, lines)
+    po = PoPlan(
+        po_id, f"PO/26-27/{i + NUMBER_OFFSET:04d}", _iso(po_date), vendor, ship_state, lines
+    )
 
     # --- goods receipts
     partial = r.random() < 0.30
@@ -248,7 +255,7 @@ def _plan_case(
             for ln in lines
             if received[k][ln["line_no"]] > 0
         ]
-        grns.append(GrnPlan(grn_id, f"GRN-{i:04d}-{k + 1}", _iso(gdate), glines))
+        grns.append(GrnPlan(grn_id, f"GRN-{i + NUMBER_OFFSET:04d}-{k + 1}", _iso(gdate), glines))
     last_grn = gdate
 
     accepted = {
