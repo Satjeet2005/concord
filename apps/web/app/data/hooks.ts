@@ -39,6 +39,29 @@ function useFixtureStore(): FixtureMod | null {
   return mod;
 }
 
+/**
+ * `GET /v1/batches/:id` → `source` ('upload' | 'sample'), or null until known. The fixture batch is a sample.
+ * A failed read leaves it null: the label is then simply not shown.
+ */
+export function useBatchSource(batchId: string | null): 'upload' | 'sample' | null {
+  const { endpoints } = useSession();
+  const [source, setSource] = useState<'upload' | 'sample' | null>(null);
+  useEffect(() => {
+    if (USE_FIXTURES) return setSource('sample');
+    setSource(null);
+    if (!batchId) return;
+    let live = true;
+    endpoints
+      .getBatch(batchId)
+      .then((b) => live && setSource(b.source))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [batchId, endpoints]);
+  return source;
+}
+
 export type InvoiceListResult = Loadable<{
   items: InvoiceListItem[];
   nextCursor: string | null;

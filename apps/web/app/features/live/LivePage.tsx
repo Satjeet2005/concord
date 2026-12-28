@@ -9,12 +9,13 @@ import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Eyebrow } from '../../components/ui/Eyebrow';
 import { StatusPill } from '../../components/ui/StatusPill';
-import { useCurrentBatchId, useInvoiceList } from '../../data/hooks';
+import { useBatchSource, useCurrentBatchId, useInvoiceList } from '../../data/hooks';
 import { STATUS_LABEL } from '../../lib/codes';
 import { formatInr } from '../../lib/money';
 import { useSession } from '../../lib/session';
 import { useBatch } from '../../lib/useBatch';
 import { feedFrom, latestStatus, stagesFor } from './model';
+import { SourceLabel } from './SourceLabel';
 
 const KIND: Record<string, string> = {
   po: 'Purchase order',
@@ -27,6 +28,7 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
   const { wsBaseUrl, tokenFor, role } = useSession();
   const { batchId } = useCurrentBatchId();
   const list = useInvoiceList(batchId);
+  const source = useBatchSource(batchId);
   const reload = useRef(list.reload);
   reload.current = list.reload;
   const live = useBatch({
@@ -89,7 +91,10 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
       <Card className="space-y-5 p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <Eyebrow>Batch · {batchId.slice(-8)}</Eyebrow>
+            <div className="flex flex-wrap items-center gap-2">
+              <Eyebrow>Batch · {batchId.slice(-8)}</Eyebrow>
+              <SourceLabel source={source} />
+            </div>
             <div className="mt-1 flex flex-wrap items-center gap-3">
               <h2 className="text-[28px] font-medium tracking-[-0.025em] text-ink">
                 {st ? `${doneDocs} of ${docs.length} documents read` : 'Connecting…'}

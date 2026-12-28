@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ToastProvider } from '../app/components/ui/Toast';
 import { LivePage } from '../app/features/live/LivePage';
 import { feedFrom, stagesFor } from '../app/features/live/model';
+import { SourceLabel } from '../app/features/live/SourceLabel';
 import { SessionProvider } from '../app/lib/session';
 import type { ConcordEvent } from '../app/lib/types';
 import { axeViolations } from './axe';
@@ -136,5 +137,20 @@ describe('Live page', () => {
     act(() => FakeSocket.last.open());
     act(() => FakeSocket.last.drop());
     await screen.findByText(/reconnect/i);
+  });
+});
+
+describe('source label', () => {
+  it('says sample batch for a sample batch and live model for an upload', () => {
+    const { rerender } = render(<SourceLabel source="sample" />);
+    expect(screen.getByText('Sample batch · recorded model responses')).toBeTruthy();
+    rerender(<SourceLabel source="upload" />);
+    expect(screen.getByText('Live model')).toBeTruthy();
+    rerender(<SourceLabel source={null} />);
+    expect(screen.queryByText(/model/)).toBeNull();
+  });
+  it('the Live screen shows it (the fixture batch is a sample)', async () => {
+    renderLive();
+    expect(await screen.findByText('Sample batch · recorded model responses')).toBeTruthy();
   });
 });
