@@ -491,7 +491,8 @@ export async function explainInvoice(
           ? {
               replay: {
                 docHash: docRow.sha,
-                kind: `agent:${structured ? 'schema' : 'tools'}:${n}`,
+                // Not the attempt: only an accepted answer is recorded, so a replay asks for it first.
+                kind: 'agent',
                 meta: () => ids.enc([...seen]),
                 deferRecord: true,
               },
