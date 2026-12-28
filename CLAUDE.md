@@ -89,7 +89,7 @@ At my request, you may run these git commands **without asking**:
 - One branch per ticket, named like `t-11-gstin-tax-rules`, cut from `main`. When the ticket's checks pass, merge it back with `git merge --no-ff`.
 - Commit small and often. Every commit on `main` passes `pnpm check`.
 - Commit messages follow Conventional Commits and carry the ticket id: `feat(core): add GSTIN check digit [T-11]`. The body says why, not what.
-- Gate on exit codes, never on output text: run `pnpm check && git commit ...` (or `set -e`). Never judge a check by grepping its output; a grep that finds a line succeeds even when the check failed.
+- Gate on exit codes, never on output text: run `pnpm check && git commit ...` (or `set -e`). Never judge a check by grepping its output; a grep that finds a line succeeds even when the check failed. Never chain a commit after a check in one command (not even with `;`): run the check, read its exit code, then commit as a separate step.
 - Before every commit, read `git diff --staged`. Never stage secrets, `.env*` (other than `.env.example`), `.dev.vars`, private keys, or any file over 5 MB.
 
 ## Project Safety Rules
