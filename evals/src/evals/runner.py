@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import time
 from collections.abc import Callable
@@ -47,6 +48,43 @@ def _outcome(detail: dict[str, Any]) -> InvoiceOutcome:
     )
 
 
+def outcome_to_json(o: InvoiceOutcome) -> dict[str, Any]:
+    return {
+        "status": o.status,
+        "codes": sorted(o.codes),
+        "fields": dict(o.fields),
+        "line_matches": sorted([a, b] for a, b in o.line_matches),
+        "grounded": o.grounded,
+        "cited": o.cited,
+        "invoice_id": o.invoice_id,
+        "prompt_version": o.prompt_version,
+    }
+
+
+def outcome_from_json(d: dict[str, Any]) -> InvoiceOutcome:
+    return InvoiceOutcome(
+        status=d["status"],
+        codes=frozenset(d["codes"]),
+        fields=d["fields"],
+        line_matches=frozenset((a, b) for a, b in d["line_matches"]),
+        grounded=d["grounded"],
+        cited=d["cited"],
+        invoice_id=d["invoice_id"],
+        prompt_version=d["prompt_version"],
+    )
+
+
+def _save_state(path: Path | None, results: dict[str, InvoiceOutcome], batches: list[str]) -> None:
+    """Written after every batch, so a stopped or crashed run keeps what it scored."""
+    if path is None:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    body = {"results": {k: outcome_to_json(v) for k, v in results.items()}, "batches": batches}
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(body, indent=1, sort_keys=True))
+    tmp.replace(path)
+
+
 def _git_sha() -> str:
     try:
         return subprocess.run(
@@ -72,6 +110,8 @@ def run(
     request_probe: Callable[[], int] | None = None,
     worst_per_invoice: int = WORST_REQUESTS_PER_INVOICE,
     existing_batches: list[str] | None = None,
+    state_path: Path | None = None,
+    resume: bool = False,
 ) -> dict[str, Any]:
     labels: list[CaseLabel] = load_labels(split_dir)
     if slice_n is not None:
@@ -88,6 +128,14 @@ def run(
     headers = {"authorization": f"Bearer {bearer}"} if bearer else {}
     results: dict[str, InvoiceOutcome] = {}
     submitted: set[str] = set()
+    batch_ids: list[str] = []
+    if resume and state_path and state_path.exists():
+        saved = json.loads(state_path.read_text())
+        results.update(
+            {k: outcome_from_json(v) for k, v in saved["results"].items() if k in by_name}
+        )
+        batch_ids.extend(saved["batches"])
+        submitted.update(results)
     try:
         start_count = request_probe() if request_probe and not existing_batches else 0
     except ProbeError as e:
@@ -95,7 +143,7 @@ def run(
     used = 0
     stopped: str | None = None
     with httpx.Client(base_url=base_url, headers=headers, timeout=60) as http:
-        names = list(by_name)
+        names = [n for n in by_name if n not in results]  # a resumed run skips scored invoices
         # Small batches, one after another, keep a fresh run under the provider's per-minute limit.
         size = max(1, min(batch_size, MAX_FILES_PER_BATCH))
         for done_id in existing_batches or []:
@@ -107,6 +155,8 @@ def run(
                 if lab:
                     submitted.add(lab.key)
                     results[lab.key] = _outcome(detail)
+            batch_ids.append(done_id)
+            _save_state(state_path, results, batch_ids)
             stopped = f"scored {len(existing_batches or [])} existing batches; nothing was sent"
         for i in range(0, len(names) if not existing_batches else 0, size):
             group = names[i : i + size]
@@ -153,6 +203,8 @@ def run(
                 lab = by_name.get(item["filename"])
                 if lab:
                     results[lab.key] = _outcome(detail)
+            batch_ids.append(batch_id)
+            _save_state(state_path, results, batch_ids)
     if request_probe and not existing_batches:
         try:
             used = request_probe() - start_count
@@ -249,7 +301,6 @@ def post_report(report: dict[str, Any], base_url: str, ci_token: str) -> str:
 
 def d1_request_probe(db: str = "concord-staging-db", env: str = "staging") -> Callable[[], int]:
     """Provider requests counted today (Pacific), by a read-only remote SELECT."""
-    import json
     from zoneinfo import ZoneInfo
 
     def probe() -> int:
@@ -258,7 +309,7 @@ def d1_request_probe(db: str = "concord-staging-db", env: str = "staging") -> Ca
             f"SELECT COALESCE(SUM(requests), 0) AS n FROM model_usage WHERE pacific_date = '{day}'"
         )
         last = ""
-        for _ in range(4):  # the query occasionally fails on the network; never guess a count
+        for pause in (5, 10, 15, 20, 0):  # ~50 s of retries; never guess a count
             out = subprocess.run(
                 [
                     "npx",
@@ -281,7 +332,7 @@ def d1_request_probe(db: str = "concord-staging-db", env: str = "staging") -> Ca
                 return int(json.loads(out.stdout)[0]["results"][0]["n"])
             except (ValueError, KeyError, IndexError, TypeError):
                 last = (out.stdout or out.stderr)[:200]
-                time.sleep(3)
+                time.sleep(pause)
         raise ProbeError(f"cannot read the request count ({last.strip()[:80]})")
 
     return probe

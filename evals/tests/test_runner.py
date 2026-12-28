@@ -217,3 +217,51 @@ def test_score_batches_scores_finished_batches_and_sends_nothing(tmp_path, monke
         report = run(split, base_url=url, ci_token="t", existing_batches=ids[:1])
     assert report["metrics"]["invoices"] == 2
     assert len(report["requests"]["skipped_invoices"]) == 2
+
+
+def test_results_are_saved_after_every_batch_and_a_resume_skips_scored_invoices(tmp_path):
+    from evals.runner import ProbeError
+
+    split = make_split(tmp_path, n_problem=1, n_clean=5)
+    state = tmp_path / "state.json"
+    calls = {"n": 0}
+
+    def flaky(batches_before_failure):
+        def probe():
+            calls["n"] += 1
+            if calls["n"] > 1 + batches_before_failure:
+                raise ProbeError("network")
+            return 0
+
+        return probe
+
+    with serve_stub() as url:
+        first = run(
+            split,
+            base_url=url,
+            ci_token="t",
+            poll_seconds=0.01,
+            timeout_seconds=10,
+            batch_size=2,
+            max_requests=100,
+            requests_per_case=0,
+            request_probe=flaky(2),
+            state_path=state,
+        )
+        assert len(first["requests"]["scored_invoices"]) == 4
+        assert len(json.loads(state.read_text())["results"]) == 4
+        second = run(
+            split,
+            base_url=url,
+            ci_token="t",
+            poll_seconds=0.01,
+            timeout_seconds=10,
+            batch_size=2,
+            max_requests=100,
+            requests_per_case=0,
+            state_path=state,
+            resume=True,
+        )
+    assert second["metrics"]["invoices"] == 6
+    assert second["requests"]["skipped_invoices"] == []
+    assert len(json.loads(state.read_text())["results"]) == 6

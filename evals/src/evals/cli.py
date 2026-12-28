@@ -54,6 +54,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--score-batches",
         help="Comma-separated batch ids an earlier run finished: score them, send nothing.",
     )
+    p.add_argument(
+        "--resume",
+        action="store_true",
+        help="Skip invoices already scored in the state file and add to it.",
+    )
     p.add_argument("--slice", type=int, default=None, help="Run only the first N cases.")
     return p
 
@@ -86,6 +91,8 @@ def main(argv: list[str] | None = None) -> int:
             slice_n=args.slice,
             max_requests=args.max_requests,
             batch_size=args.batch_size,
+            state_path=Path(args.out_dir) / f"state_{args.split}.json",
+            resume=args.resume or bool(args.score_batches),
             existing_batches=args.score_batches.split(",") if args.score_batches else None,
             requests_per_case=0 if args.stub else REQUESTS_PER_CASE,
             placeholder_pdfs=args.stub,
