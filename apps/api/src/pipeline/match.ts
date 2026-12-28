@@ -390,6 +390,17 @@ export async function matchGroup(
       ];
     });
 
+    // One event per change, and `updated_at` moves only with one: a re-evaluation that finds
+    // nothing new says nothing and leaves the invoice as it was.
+    const codesNow = [...new Set(excs.map((e) => e.code))].sort();
+    const codesBefore = [
+      ...new Set(existing.filter((e) => (e.status ?? 'open') === 'open').map((e) => e.code ?? '')),
+    ].sort();
+    const changed =
+      nextStatus !== r.status ||
+      place.requiredRole !== (r.requiredRole ?? null) ||
+      risk !== (r.amountAtRiskPaise ?? 0) ||
+      codesNow.join() !== codesBefore.join();
     // Ids first: awaiting a drizzle query builder would run it, so builders are built synchronously.
     const matchIds = await Promise.all(matchRows.map((m) => lineMatchId(m.lid)));
     const stmts = [
@@ -452,7 +463,7 @@ export async function matchGroup(
           status: nextStatus,
           requiredRole: place.requiredRole,
           amountAtRiskPaise: risk,
-          updatedAt: deps.now(),
+          updatedAt: changed ? deps.now() : r.updatedAt,
         })
         .where(eq(invoices.id, r.id)),
       ...(nextStatus === 'approved' && routed.status === 'approved' && !heldByUser
@@ -475,15 +486,6 @@ export async function matchGroup(
     await db.batch(stmts as unknown as Parameters<typeof db.batch>[0]);
     written += excs.length;
     if (r.docId) docIds.push(r.docId);
-    // One event per change: a re-evaluation that finds nothing new says nothing.
-    const codesNow = [...new Set(excs.map((e) => e.code))].sort();
-    const codesBefore = [
-      ...new Set(existing.filter((e) => (e.status ?? 'open') === 'open').map((e) => e.code ?? '')),
-    ].sort();
-    const changed =
-      nextStatus !== r.status ||
-      risk !== (r.amountAtRiskPaise ?? 0) ||
-      codesNow.join() !== codesBefore.join();
     if (changed) {
       await deps.report({
         v: 1,
