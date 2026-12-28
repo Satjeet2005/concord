@@ -306,3 +306,19 @@ Copy this block to the top of the list below.
 - what the code did: the explain step ran the tool loop in plain JSON mode with `stopWhen: stepCountIs(3)` and nothing stopped the model from calling a tool on the last step. A reply with no text (or prose) then failed with "the reply is not JSON". The retry sent the same kind of request, so at temperature 0 it failed the same way; 2 of 19 explained invoices on staging (both `FIELD_UNVERIFIED` + `TAX_MATH_ERROR`) fell back to the template, 10.5% against a gate of under 10%.
 - how it was caught: the 2026-12-27 sample runs (`agent_unverified` log lines). The raw replies were not stored (`call.ts` threw the text away), so the cause above is inferred from the error text and the step limit, not read from the replies.
 - fix: the last step of a tool loop may not call a tool (`prepareStep` toolChoice none); JSON is read out of a sentence or a fence; a format failure is repaired once with structured output and no tools (counted against the batch budget), a citation failure is retried as before; the SDK's `NoObjectGeneratedError` becomes a `ModelOutputError`; prompt `agent.exception@v4` (one sentence on the answer step). Tests: `llm-call.test.ts` (last step, wrapped and fenced JSON, empty reply) and `explain.test.ts` (repair mode, citation retry, two empty replies). Real-model result to be measured in T-26.
+
+### 2026-12-28 · T-26 · commits chained after checks (three times)
+
+- status: draft
+- ticket: T-26
+- what the code did: not product code; my own commands. (1) `pnpm check; git commit` committed although the check exited 1 (machine-load timeouts). (2) A background line chained commit, push and the eval run. (3) `pytest | tail -1; git commit ...` would have committed whatever the tests said, because the exit code of the pipeline is `tail`'s.
+- how it was caught: (1) I read the exit code in the output afterwards; (2) and (3) the auto-mode check blocked the call, and the user pointed out the pattern.
+- fix: a CLAUDE.md rule (never chain a commit after a check, not even with `;`). Working rule from now on: one step per command: run the tests, read the exit code, commit, and push separately and only for merged green work. Never judge a check through a pipe.
+
+### 2026-12-28 · T-26 · the eval runner had never run against a real API
+
+- status: draft
+- ticket: T-26
+- what the code did: (a) it refused to start because its own estimate (107 invoices x 3 = 321) was above the 300 cap; (b) used the CI token for batch and invoice routes, which need a user token, so the first real call was a 401; (c) had a 15-minute timeout for the whole run; (d) kept results only in memory, and when the cap probe failed on a network error the run exited after 226 requests with no report.
+- how it was caught: by running it for T-26. (a), (b) cost no requests; (d) cost 226 requests of results that had to be recovered from staging.
+- fix: `--batch-size`, a request probe that reads `model_usage` before every batch (retried with backoff, then a clean partial stop), per-batch timeout, `CONCORD_TOKEN_CLERK` for the run, results saved after every batch, `--score-batches` and `--resume`. Tests in `evals/tests/test_runner.py`.
