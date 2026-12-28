@@ -1,0 +1,1 @@
+ALTER TABLE `exceptions` ADD `explanation_source` text;

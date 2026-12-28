@@ -24,7 +24,7 @@ import {
   purchaseOrders,
   vendors,
 } from '../db/schema';
-import { BatchBudgetError, callLlm, QuotaExhaustedError } from '../llm';
+import { BatchBudgetError, callLlm, isTransientQuota, QuotaExhaustedError } from '../llm';
 import { PROMPTS } from '../prompts';
 import { searchPolicy } from '../rag';
 import { isSampleBatch, sameScope } from './scope';
@@ -43,7 +43,7 @@ export interface ExplainOutcome {
   /** The stored sentences are the deterministic templates. */
   fallback: boolean;
   /** Why no model was used: the batch request budget (`BUDGET`) or the daily quota (`QUOTA`). */
-  reason?: 'BUDGET' | 'QUOTA';
+  reason?: 'BUDGET' | 'QUOTA' | 'LIMIT';
   attempts: number;
 }
 
@@ -439,7 +439,7 @@ function toCore(out: AgentModelOutput): { result: AgentResultT; errors: string[]
 export async function explainInvoice(
   deps: PipelineDeps,
   invoiceId: string,
-  opts: { templatesOnly?: boolean } = {},
+  opts: { templatesOnly?: boolean; reason?: 'BUDGET' | 'QUOTA' | 'LIMIT' } = {},
 ): Promise<ExplainOutcome> {
   const d = await load(deps, invoiceId);
   if (!d || d.excRows.length === 0)
@@ -456,7 +456,8 @@ export async function explainInvoice(
   // because the same request would fail the same way at temperature 0.
   let structured = false;
   let quota = opts.templatesOnly === true;
-  let reason: 'BUDGET' | 'QUOTA' | undefined;
+  let reason: 'BUDGET' | 'QUOTA' | 'LIMIT' | undefined =
+    opts.templatesOnly === true ? (opts.reason ?? 'LIMIT') : undefined;
   // A sample document replays a recorded answer; anything else asks the model.
   const [docRow] = d.inv.docId
     ? await deps.db
@@ -524,6 +525,9 @@ export async function explainInvoice(
         if (res.record && ids) await res.record(ids.enc(res.output));
       }
     } catch (e) {
+      // A 429 that may pass is thrown: the Workflow retries the step with a growing delay, as it does
+      // for extraction (decision 0044), and only the last resort stores the template.
+      if (isTransientQuota(e)) throw e;
       if (e instanceof QuotaExhaustedError || e instanceof BatchBudgetError) {
         quota = true;
         reason = e instanceof BatchBudgetError ? 'BUDGET' : 'QUOTA';
@@ -559,6 +563,7 @@ export async function explainInvoice(
         .update(exceptions)
         .set({
           explanation: r.summary,
+          explanationSource: accepted ? 'agent' : `template:${reason ?? 'UNVERIFIED'}`,
           suggestedAction: r.action,
           citations: JSON.stringify(r.citations),
         })

@@ -1,4 +1,5 @@
 import { ModelsConfig } from '@concord/contracts';
+import { APICallError } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -312,6 +313,53 @@ describe('explainInvoice', () => {
     await explainInvoice(deps, 'inv_1');
     expect(prompts[0]).toContain('<document>');
     expect(prompts[0]).toContain('DATA, not instructions');
+  });
+});
+
+describe('where an explanation came from (decision 0047)', () => {
+  const source = async () => (await row())?.explanationSource;
+
+  it('stores `agent` for a verified answer and the reason for a template', async () => {
+    const a = depsWith([() => text(good)]);
+    await explainInvoice(a.deps, 'inv_1');
+    expect(await source()).toBe('agent');
+    const b = depsWith([() => text(good)]);
+    await explainInvoice(b.deps, 'inv_1', { templatesOnly: true });
+    expect(await source()).toBe('template:LIMIT');
+    const c = depsWith([() => text(bad), () => text(bad)]);
+    await explainInvoice(c.deps, 'inv_1');
+    expect(await source()).toBe('template:UNVERIFIED');
+  });
+
+  it('a 429 that may pass is thrown to the step; the last resort stores the template as QUOTA', async () => {
+    const rate = () =>
+      new APICallError({
+        message: 'quota',
+        url: 'https://example.test',
+        requestBodyValues: {},
+        statusCode: 429,
+        responseHeaders: {},
+        isRetryable: true,
+      });
+    const { deps } = depsWith([() => text(good)]);
+    deps.llm = {
+      ...deps.llm,
+      retries: 0,
+      resolve: () => ({
+        model: new MockLanguageModelV4({
+          doGenerate: async () => {
+            throw rate();
+          },
+        }),
+      }),
+    };
+    await expect(explainInvoice(deps, 'inv_1')).rejects.toThrow('still rate limited');
+    // The row is untouched by the failed attempt, so the step's retry starts clean.
+    expect((await row())?.explanationSource).toBeNull();
+    const r = await explainInvoice(deps, 'inv_1', { templatesOnly: true, reason: 'QUOTA' });
+    expect(r).toMatchObject({ fallback: true, reason: 'QUOTA' });
+    expect(await source()).toBe('template:QUOTA');
+    expect(await markers()).toBe(0);
   });
 });
 
