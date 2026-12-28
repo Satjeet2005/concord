@@ -72,7 +72,7 @@ describe('config:limits', () => {
   it('the committed default matches the schema', () => {
     expect(LimitsConfig.parse(limitsDefault).sample).toEqual({
       perIpPerMinute: 10,
-      batchesPerDay: 300,
+      batchesPerDay: 50,
     });
   });
 
@@ -86,7 +86,7 @@ describe('config:limits', () => {
       '{}',
       JSON.stringify({ ...good, sample: { perIpPerMinute: 0, batchesPerDay: 1 } }),
     ]) {
-      expect((await loadLimits(kv(bad))).sample.batchesPerDay).toBe(300);
+      expect((await loadLimits(kv(bad))).sample.batchesPerDay).toBe(50);
     }
   });
 });
@@ -120,10 +120,10 @@ describe('POST /v1/batches/sample limits', () => {
     expect((await sample()).status).toBe(202);
   });
 
-  it('caps sample batches per Pacific day across every IP, and starts a new day at Pacific midnight', async () => {
+  it('caps sample batches per UTC day across every IP, and starts a new day at UTC midnight (where the Cloudflare daily limits reset)', async () => {
     await loadSample();
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-12-18T10:00:00Z')); // 02:00 Pacific on the 18th
+    vi.setSystemTime(new Date('2026-12-18T10:00:00Z'));
     f = await makeEnv(t.d1, {
       limits: { version: 1, sample: { perIpPerMinute: 100, batchesPerDay: 3 } },
     });
@@ -134,11 +134,10 @@ describe('POST /v1/batches/sample limits', () => {
     expect(f.workflowsCreated).toHaveLength(3);
     const batches = await t.d1.prepare('SELECT COUNT(*) AS n FROM batches').first<{ n: number }>();
     expect(batches?.n).toBe(3);
-    // 07:59 UTC on the 19th is 23:59 Pacific on the 18th: still the same day.
-    vi.setSystemTime(new Date('2026-12-19T07:59:00Z'));
+    // 23:59 UTC on the 18th: still the same day, even though it is past Pacific midnight.
+    vi.setSystemTime(new Date('2026-12-18T23:59:00Z'));
     expect((await sample('192.0.2.50')).status).toBe(429);
-    // 08:00 UTC is Pacific midnight.
-    vi.setSystemTime(new Date('2026-12-19T08:00:00Z'));
+    vi.setSystemTime(new Date('2026-12-19T00:00:00Z'));
     expect((await sample('192.0.2.50')).status).toBe(202);
   });
 

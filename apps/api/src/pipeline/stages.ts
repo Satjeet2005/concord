@@ -212,9 +212,18 @@ export async function explainStage(
   const templateOnly = item.templateOnly === true;
   try {
     await emit(docId, 'explain', 'running');
-    const r = await step.do(`explain:${invoiceId}`, { kind: templateOnly ? 'pure' : 'llm' }, () =>
-      explainInvoice(deps, invoiceId, { templatesOnly: templateOnly }),
-    );
+    let r: Awaited<ReturnType<typeof explainInvoice>>;
+    try {
+      r = await step.do(`explain:${invoiceId}`, { kind: templateOnly ? 'pure' : 'llm' }, () =>
+        explainInvoice(deps, invoiceId, { templatesOnly: templateOnly }),
+      );
+    } catch (e) {
+      // Every retry of a 429 that may pass is used up: the template, marked with the reason.
+      if (!isTransientQuota(e)) throw e;
+      r = await step.do(`explain-template:${invoiceId}`, { kind: 'pure' }, () =>
+        explainInvoice(deps, invoiceId, { templatesOnly: true, reason: 'QUOTA' }),
+      );
+    }
     await emit(docId, 'explain', 'done', {
       summary: r.fallback ? `template${r.reason ? ` (${r.reason})` : ''}` : 'verified',
     });

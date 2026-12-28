@@ -8,7 +8,7 @@ import {
   MAX_FILES_PER_BATCH,
 } from '@concord/contracts';
 import { pacificDate } from '@concord/core';
-import { and, count, eq, inArray, like, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, gte, inArray, lt, type SQL, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { requireUser, type UserVars } from '../auth';
 import { inChunks, makeDb } from '../db/client';
@@ -23,6 +23,8 @@ import { reviewDeps } from './invoices';
 
 /** Key prefix of the pre-loaded sample files in `blobs` (loaded by PUT /v1/samples). */
 export const SAMPLE_PREFIX = 'samples/';
+/** The first key after every `samples/...` key ('0' follows '/'). */
+const SAMPLE_PREFIX_END = 'samples0';
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d]; // %PDF-
 
 const fmt = (n: number) => n.toLocaleString('en-US');
@@ -201,7 +203,8 @@ export const batchRoutes = new Hono<UserVars>()
     const samples = await db
       .select({ key: blobs.key, sha256: blobs.sha256 })
       .from(blobs)
-      .where(like(blobs.key, `${SAMPLE_PREFIX}%`))
+      // A range, not LIKE: LIKE scans the whole table (every PDF and spans row), a range uses the key.
+      .where(and(gte(blobs.key, SAMPLE_PREFIX), lt(blobs.key, SAMPLE_PREFIX_END)))
       .orderBy(blobs.key);
     if (samples.length === 0) {
       return problem(c, 409, 'INVALID_STATE', 'The sample files are not loaded on this server.');

@@ -729,6 +729,36 @@ describe('BatchOrchestrator (one Workflow instance per document, group and invoi
     expect(launched.some((id) => id.startsWith('match-'))).toBe(true);
   });
 
+  it('onInstancesDone() writes the record once and advances once for any number of reports', async () => {
+    await seedBatch();
+    const { deps } = await makeDeps();
+    const launched: string[] = [];
+    let saves = 0;
+    let rec: OrchestratorRecord | null = null;
+    const orch = new BatchOrchestrator(
+      deps,
+      { launch: async (id) => void (launched.includes(id) || launched.push(id)) },
+      {
+        load: async () => (rec ? structuredClone(rec) : null),
+        save: async (r) => {
+          saves++;
+          rec = structuredClone(r);
+        },
+      },
+    );
+    await orch.start('bat_1');
+    const ingest = [...launched];
+    for (const id of ingest) await ingestDoc(deps, new FakeSteps(), id.slice('ingest-'.length));
+    const before = saves;
+    await orch.onInstancesDone(ingest.map((id) => ({ id, error: null })));
+    // One save for the reports, one when the match stage is entered.
+    expect(saves - before).toBeLessThanOrEqual(2);
+    expect(launched.filter((id) => id.startsWith('match-')).length).toBeGreaterThan(0);
+    const matches = launched.filter((id) => id.startsWith('match-')).length;
+    await orch.onInstancesDone(ingest.map((id) => ({ id, error: null })));
+    expect(launched.filter((id) => id.startsWith('match-')).length).toBe(matches);
+  });
+
   describe('watchdog (decision 0046)', () => {
     async function harness(
       status?: (id: string) => 'running' | 'complete' | 'errored' | 'unknown',

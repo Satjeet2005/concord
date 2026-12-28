@@ -36,6 +36,27 @@
       "when": 1798459744540,
       "tag": "0004_replay_recordings_call_counts",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798471887494,
+      "tag": "0005_field_extractions_without_rowid",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798472590664,
+      "tag": "0006_lookup_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798472836351,
+      "tag": "0007_explanation_source",
+      "breakpoints": true
     }
   ]
 }
