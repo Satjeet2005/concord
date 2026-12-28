@@ -140,12 +140,23 @@ export function LandingPage() {
               style={delay(0.18)}
             >
               <span className="block text-[clamp(2.65rem,5.8vw,5.1rem)] font-normal tracking-[-0.038em] text-ink-secondary">
-                Proving every
+                Proving every rupee,
               </span>
               <span className="mt-0.5 block text-[clamp(2.65rem,5.8vw,5.1rem)] font-medium tracking-[-0.042em] text-ink">
-                rupee in seconds.
+                line by line.
               </span>
             </h1>
+            {stats.timing && (
+              <p
+                className="landing-reveal mx-auto mt-3 font-mono text-[11.5px] tracking-[0.02em] text-ink-secondary tabular-nums"
+                style={delay(0.18)}
+                title={`Measured on staging; ${stats.timing.source}`}
+              >
+                ~{Math.round(stats.timing.perInvoiceSeconds)} s to read an invoice ·{' '}
+                {stats.sample ? `${stats.sample.cases}-case sample` : 'sample batch'} in{' '}
+                {stats.timing.sampleBatchSeconds} s on the free tier
+              </p>
+            )}
             <p
               className="landing-reveal mx-auto mt-4 max-w-[530px] text-[14px] leading-[1.5] text-ink-secondary sm:text-[15px]"
               style={delay(0.18)}

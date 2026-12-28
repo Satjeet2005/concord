@@ -1,5 +1,7 @@
 import { TriangleAlert } from 'lucide-react';
+import { useEffect } from 'react';
 import { isRouteErrorResponse, Link } from 'react-router';
+import { reloadOnceForChunkError } from '../../lib/chunkReload';
 import { Button } from '../ui/Button';
 
 /** What went wrong, for the Details disclosure. A route error response carries a status, a thrown value a message. */
@@ -22,6 +24,10 @@ export function RouteError({
   standalone?: boolean;
 }) {
   const detail = describeError(error);
+  // A lazy route chunk that 404s after a deploy: reload once (guarded), otherwise fall through to the message.
+  useEffect(() => {
+    reloadOnceForChunkError(error);
+  }, [error]);
   return (
     <div
       role="alert"

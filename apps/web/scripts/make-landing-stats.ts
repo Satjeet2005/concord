@@ -25,6 +25,17 @@ const baseline = JSON.parse(readFileSync(join(repo, 'evals/baseline/dev.json'), 
 };
 
 let trace: unknown = existsSync(traceFile) ? JSON.parse(readFileSync(traceFile, 'utf8')) : null;
+/** Measured times from the backend's timing note (run 1, fresh batch on the free tier). Kept from the previous JSON when the note is not in this checkout. */
+function readTiming() {
+  const note = 'docs/evals/timing-sample-runs-2026-12-27.md';
+  const file = [join(repo, note), resolve(repo, '../concord', note)].find((f) => existsSync(f));
+  if (!file) return null;
+  const text = readFileSync(file, 'utf8');
+  const per = /Average ingest per invoice[^|]*\|\s*([\d.]+) s/.exec(text);
+  const batch = /Batch wall clock[^|]*\|\s*(\d+) s/.exec(text);
+  if (!per?.[1] || !batch?.[1]) throw new Error(`${note}: timing rows not found`);
+  return { source: note, perInvoiceSeconds: Number(per[1]), sampleBatchSeconds: Number(batch[1]) };
+}
 const prev = existsSync(outFile) ? JSON.parse(readFileSync(outFile, 'utf8')) : {};
 const out: Record<string, unknown> = {
   split: 'dev',
@@ -40,6 +51,7 @@ const out: Record<string, unknown> = {
   falseApprovals: baseline.counts.false_approvals,
   gatesPassed: Object.values(baseline.gates).every(Boolean),
   sample: prev.sample ?? null,
+  timing: readTiming() ?? prev.timing ?? null,
   codes: prev.codes ?? null,
 };
 
