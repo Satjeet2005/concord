@@ -45,21 +45,21 @@ function useFixtureStore(): FixtureMod | null {
  */
 export function useBatchSource(batchId: string | null): 'upload' | 'sample' | null {
   const { endpoints } = useSession();
-  const [source, setSource] = useState<'upload' | 'sample' | null>(null);
+  // The answer is keyed by batch id, so a late or stale answer is never shown for another batch.
+  const [got, setGot] = useState<{ id: string; source: 'upload' | 'sample' } | null>(null);
   useEffect(() => {
-    if (USE_FIXTURES) return setSource('sample');
-    setSource(null);
-    if (!batchId) return;
+    if (USE_FIXTURES || !batchId) return;
     let live = true;
     endpoints
       .getBatch(batchId)
-      .then((b) => live && setSource(b.source))
+      .then((b) => live && setGot({ id: batchId, source: b.source }))
       .catch(() => {});
     return () => {
       live = false;
     };
   }, [batchId, endpoints]);
-  return source;
+  if (USE_FIXTURES) return 'sample';
+  return got && got.id === batchId ? got.source : null;
 }
 
 export type InvoiceListResult = Loadable<{
