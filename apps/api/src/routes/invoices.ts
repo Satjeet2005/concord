@@ -54,6 +54,8 @@ export const reviewDeps = (env: Env) => {
   const db = makeDb(env.DB);
   return {
     db,
+    // Matching reads the text of a failed document to tell which vendor it belongs to (decision 0045).
+    blobs: new D1BlobStore(env.DB),
     routePolicy,
     report: async (e: ConcordEvent) => {
       const invoiceId = 'invoiceId' in e ? e.invoiceId : undefined;
@@ -146,7 +148,11 @@ export const invoiceRoutes = new Hono<UserVars>()
         status: inv.status,
         requiredRole: (inv.requiredRole as Role | null) ?? null,
         totalPaise: inv.totalPaise ?? 0,
-        holdReason: holdReasonOf(inv.status, lastDecision?.action ?? undefined),
+        holdReason: holdReasonOf(
+          inv.status,
+          lastDecision?.action ?? undefined,
+          excs.filter((e) => (e.status ?? 'open') === 'open').map((e) => e.code ?? ''),
+        ),
       },
       exceptions: excs.map((e) => ({
         id: e.id,

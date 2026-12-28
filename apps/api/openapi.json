@@ -1149,7 +1149,13 @@
                     },
                     "holdReason": {
                       "type": ["string", "null"],
-                      "enum": ["AWAITING_RECEIPT", "MANUAL", "CREDIT_NOTE_REQUESTED", null]
+                      "enum": [
+                        "AWAITING_RECEIPT",
+                        "AWAITING_DOCUMENT",
+                        "MANUAL",
+                        "CREDIT_NOTE_REQUESTED",
+                        null
+                      ]
                     },
                     "holdExpiresOn": {
                       "type": ["string", "null"]
@@ -1756,7 +1762,13 @@
                     },
                     "holdReason": {
                       "type": ["string", "null"],
-                      "enum": ["AWAITING_RECEIPT", "MANUAL", "CREDIT_NOTE_REQUESTED", null]
+                      "enum": [
+                        "AWAITING_RECEIPT",
+                        "AWAITING_DOCUMENT",
+                        "MANUAL",
+                        "CREDIT_NOTE_REQUESTED",
+                        null
+                      ]
                     },
                     "holdExpiresOn": {
                       "type": ["string", "null"]

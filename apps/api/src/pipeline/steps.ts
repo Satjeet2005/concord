@@ -309,6 +309,9 @@ export async function sweepHolds(
         status: (e.status as 'open' | 'resolved' | 'waived' | null) ?? 'open',
         amountAtRiskPaise: e.amountAtRiskPaise ?? 0,
       }));
+    // A hold with no open exception is waiting for a failed document, not for a receipt: it has no
+    // expiry and only routing clears it (decision 0045).
+    if (!views.some((v) => v.status === 'open')) continue;
     const r = route(
       {
         totalPaise: inv.totalPaise ?? 0,
