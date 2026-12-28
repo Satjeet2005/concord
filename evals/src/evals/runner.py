@@ -73,12 +73,13 @@ def run(
     by_name = {lab.key: lab for lab in labels}
     headers = {"authorization": f"Bearer {ci_token}"} if ci_token else {}
     results: dict[str, InvoiceOutcome] = {}
-    started = time.monotonic()
     with httpx.Client(base_url=base_url, headers=headers, timeout=60) as http:
         names = list(by_name)
         # Small batches, one after another, keep a fresh run under the provider's per-minute limit.
         size = max(1, min(batch_size, MAX_FILES_PER_BATCH))
         for i in range(0, len(names), size):
+            # The timeout is per batch, so a long run is not cut off.
+            batch_started = time.monotonic()
             batch_id = http.post("/v1/batches").raise_for_status().json()["batchId"]
             for name in names[i : i + size]:
                 lab = by_name[name]
@@ -95,7 +96,7 @@ def run(
                 ).raise_for_status()
             http.post(f"/v1/batches/{batch_id}/start").raise_for_status()
             while http.get(f"/v1/batches/{batch_id}").raise_for_status().json()["status"] != "done":
-                if time.monotonic() - started > timeout_seconds:
+                if time.monotonic() - batch_started > timeout_seconds:
                     raise SystemExit(f"batch {batch_id} not done after {timeout_seconds:.0f}s")
                 time.sleep(poll_seconds)
             items = http.get(f"/v1/batches/{batch_id}/invoices").raise_for_status().json()["items"]
