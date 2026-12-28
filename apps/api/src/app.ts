@@ -48,6 +48,11 @@ app.onError((err, c) => {
       'A row refers to a parent that does not exist, or clashes with an existing row.',
     );
   }
-  console.error('unhandled error', err instanceof Error ? err.message : 'unknown');
+  // The message and its cause: a failed D1 query reports only the SQL text and the bound ids.
+  console.error(
+    'unhandled error',
+    err instanceof Error ? err.message.slice(0, 300) : 'unknown',
+    err instanceof Error && err.cause ? String(err.cause).slice(0, 300) : '',
+  );
   return problem(c, 500, 'INTERNAL', 'Something went wrong.');
 });
