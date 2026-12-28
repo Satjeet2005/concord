@@ -1,5 +1,6 @@
 import {
   amountAtRisk,
+  awaitsDocument,
   type EvalInvoice,
   type EvalLine,
   type EvalPolicy,
@@ -30,7 +31,7 @@ import {
   purchaseOrders,
   vendors,
 } from '../db/schema';
-import { awaitingDocumentGstins } from './awaiting';
+import { awaitingDocumentGstins, type FailedDocument } from './awaiting';
 import { effectiveFields } from './fields';
 import { evalPolicy } from './policy';
 import { isSampleBatch, parseKey, sameScope, scopedKey } from './scope';
@@ -328,7 +329,7 @@ export async function matchGroup(
   );
 
   // Per batch, read once per group: which vendors have an unresolved failed document.
-  const waiting = new Map<string, Set<string>>();
+  const waiting = new Map<string, FailedDocument[]>();
   const waitingGstins = async (batchId: string) => {
     const known = waiting.get(batchId);
     if (known) return known;
@@ -362,7 +363,7 @@ export async function matchGroup(
     // person's release of the invoice is final (decision 0045).
     const awaitingDocument =
       lastDecision.get(r.id) !== 'release' &&
-      (await waitingGstins(r.batchId ?? '')).has(r.supplierGstin ?? '\u0000');
+      awaitsDocument(r.supplierGstin ?? null, await waitingGstins(r.batchId ?? ''));
     const routed = route(
       { totalPaise: r.totalPaise ?? 0, failedReason: null, receivedOn, awaitingDocument },
       views,
