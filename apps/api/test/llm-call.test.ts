@@ -480,3 +480,64 @@ describe('d1Sink', () => {
     expect(hit?.cache_hit).toBe(1);
   });
 });
+
+describe('callLlm: tool loop and plain JSON replies', () => {
+  const toolCall = {
+    content: [{ type: 'tool-call' as const, toolCallId: 'c1', toolName: 'lookup', input: '{}' }],
+    finishReason: { unified: 'tool-calls' as const, raw: undefined },
+    usage: {
+      inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined },
+      outputTokens: { total: 5, text: 5, reasoning: undefined },
+    },
+    warnings: [],
+  };
+  const lookup = {
+    lookup: {
+      description: 'x',
+      inputSchema: z.object({}),
+      execute: async () => ({ ok: true }),
+    },
+  } as never;
+
+  it('forbids a tool on the last step, so the answer is always written', async () => {
+    const seen: unknown[] = [];
+    const replies = [toolCall, reply('{"answer":"done"}')];
+    let n = 0;
+    const model = new MockLanguageModelV4({
+      doGenerate: async (o) => {
+        seen.push(o.toolChoice);
+        return replies[n++] as never;
+      },
+    });
+    const { deps } = setup({ handles: { 'gemini-3.5-flash-lite': { model } } });
+    const r = await callLlm(deps, request({ tools: lookup, maxSteps: 2, outputMode: 'json' }));
+    expect(r.output).toEqual({ answer: 'done' });
+    expect(seen[0]).not.toEqual({ type: 'none' });
+    expect(seen[1]).toEqual({ type: 'none' });
+  });
+
+  it.each([
+    ['a sentence around the object', 'Sure! {"answer":"x"} Hope that helps.'],
+    ['a code fence', '```json\n{"answer":"x"}\n```'],
+    ['a fence and a note', '```json\n{"answer":"x"}\n``` (checked)'],
+  ])('reads JSON out of %s', async (_n, text) => {
+    const { deps } = setup({
+      handles: { 'gemini-3.5-flash-lite': { model: mock(reply(text)) } },
+    });
+    const r = await callLlm(deps, request({ outputMode: 'json' }));
+    expect(r.output).toEqual({ answer: 'x' });
+  });
+
+  it('an empty reply and a reply with no object are ModelOutputErrors that say which', async () => {
+    for (const [text, why] of [
+      ['', 'the reply is empty'],
+      ['I cannot do that.', 'the reply is not JSON'],
+      ['{ broken', 'the reply is not JSON'],
+    ] as const) {
+      const { deps } = setup({
+        handles: { 'gemini-3.5-flash-lite': { model: mock(reply(text)) } },
+      });
+      await expect(callLlm(deps, request({ outputMode: 'json' }))).rejects.toThrow(why);
+    }
+  });
+});

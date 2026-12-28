@@ -28,7 +28,7 @@ import { PROMPTS } from '../prompts';
 import { searchPolicy } from '../rag';
 import type { PipelineDeps } from './types';
 
-export const PROMPT_AGENT = 'agent.exception@v3';
+export const PROMPT_AGENT = 'agent.exception@v4';
 export const AGENT_TIMEOUT_MS = 45_000;
 /** One answer step plus at most two tool steps. The context below makes tools rarely needed. */
 export const AGENT_MAX_STEPS = 3;
@@ -408,6 +408,10 @@ export async function explainInvoice(
   let errors: string[] = [];
   let accepted: AgentResultT | null = null;
   let attempts = 0;
+  // A reply that is not the JSON we asked for is repaired differently from a wrong citation: the
+  // retry drops the tools (the context is already in the prompt) and asks for structured output,
+  // because the same request would fail the same way at temperature 0.
+  let structured = false;
   let quota = opts.templatesOnly === true;
   let reason: 'BUDGET' | 'QUOTA' | undefined;
 
@@ -423,10 +427,14 @@ export async function explainInvoice(
         stepKey: `explain:${invoiceId}:${n}`,
         invoiceId,
         ...(d.inv.batchId ? { batchId: d.inv.batchId } : {}),
-        tools: bindTools(deps, d, seen),
-        maxSteps: AGENT_MAX_STEPS,
+        ...(structured
+          ? { outputMode: 'schema' as const }
+          : {
+              tools: bindTools(deps, d, seen),
+              maxSteps: AGENT_MAX_STEPS,
+              outputMode: 'json' as const,
+            }),
         maxOutputTokens: AGENT_MAX_OUTPUT_TOKENS,
-        outputMode: 'json',
         abortSignal: AbortSignal.timeout(AGENT_TIMEOUT_MS),
         onStep: (st) => {
           for (const c of st.toolCalls) {
@@ -452,6 +460,7 @@ export async function explainInvoice(
       // A schema or JSON failure is a failed attempt; anything else (network, 5xx) fails the step so the Workflow retries it.
       if (!(e instanceof Error && e.name === 'ModelOutputError')) throw e;
       errors = [e.message];
+      structured = true;
     }
   }
 
