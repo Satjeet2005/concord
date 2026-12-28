@@ -479,6 +479,24 @@ describe('explainInvoice replay (decision 0043)', () => {
     expect(second.deps.llm.sink).toBeDefined();
   });
 
+  it('an answer accepted on the retry replays at once in another batch, with no model call', async () => {
+    await t.d1.prepare('DELETE FROM llm_recordings').run();
+    await secondBatch();
+    await sampleDocs();
+    const store = d1Replay(db(), () => NOW);
+    const first = depsWith([() => text(bad), () => text(good)]);
+    first.deps.llm = { ...first.deps.llm, replay: store };
+    const r1 = await explainInvoice(first.deps, 'inv_1');
+    expect(r1).toMatchObject({ verified: true, attempts: 2 });
+    expect(first.calls).toHaveLength(2);
+
+    const second = depsWith([() => text(bad)]);
+    second.deps.llm = { ...second.deps.llm, replay: store };
+    const r2 = await explainInvoice(second.deps, 'inv_2');
+    expect(r2).toMatchObject({ verified: true, fallback: false });
+    expect(second.calls).toHaveLength(0);
+  });
+
   it('an answer that failed verification is never recorded', async () => {
     await t.d1.prepare('DELETE FROM llm_recordings').run();
     await sampleDocs();
