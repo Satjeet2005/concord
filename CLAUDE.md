@@ -123,7 +123,7 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 - `pnpm --filter @concord/api dev`: run the Worker locally with Wrangler (`wrangler dev --local`; the bindings need setup, see `docs/setup-cloudflare.md`)
 - `pnpm --filter @concord/api db:generate`: drizzle-kit writes a new SQL migration into `apps/api/migrations/` (commit it; never edit an applied one)
 - `pnpm --filter @concord/api db:migrate:local`: apply migrations to the local D1 (`wrangler d1 migrations apply DB --local`)
-- `pnpm tsx scripts/import-masters.ts --split dev`: load a generated split's masters through `POST /v1/masters/import` and check the counts against `manifest.json` (needs `CONCORD_BASE_URL` and `CONCORD_CI_TOKEN` in the environment)
+- `pnpm tsx scripts/import-masters.ts --split dev`: load a generated split's masters through `POST /v1/masters/import` and check the rows sent against `manifest.json` (dev and test share one vendor master, so database totals are only a lower bound) (needs `CONCORD_BASE_URL` and `CONCORD_CI_TOKEN` in the environment)
 - `node --env-file=.env --import tsx scripts/load-samples.ts`: load the sample batch's PDFs into `blobs` through `PUT /v1/samples` (needs rendered dev PDFs, `CONCORD_BASE_URL`, `CONCORD_CI_TOKEN`)
 - `node --env-file=.env --import tsx scripts/check-blob-limit.ts`: finding F14 on a deployed API (uploads 1,900,000 and 1,900,001 bytes; needs `CONCORD_TOKEN_CLERK`)
 - `node --import tsx scripts/measure-parse-cpu.ts`: parse CPU per layout in Node (finding F1; needs rendered dev PDFs)
