@@ -5,9 +5,9 @@ import { Brand } from './Brand';
 import { Cursor } from './Cursor';
 import { Hotspots } from './Hotspots';
 import { IndexOverlay } from './IndexOverlay';
-import { InfoModal, type ModalKey } from './InfoModal';
+import { InfoModal } from './InfoModal';
 import { Stage } from './Stage';
-import { pct, routesCorrect, splitLabel, stats } from './stats';
+import { pct, routesCorrect, stats } from './stats';
 import { Trace } from './Trace';
 import { usePrefersReducedMotion, useScene } from './useScene';
 
@@ -40,13 +40,13 @@ function useMagnetic(motion: boolean) {
 
 export function LandingPage() {
   const reduced = usePrefersReducedMotion();
-  const [userMotion, setUserMotion] = useState(true);
-  const motion = userMotion && !reduced;
+  // Motion follows prefers-reduced-motion and nothing else.
+  const motion = !reduced;
   const scene = useScene(motion);
   const magnet = useMagnetic(motion);
   const [mode, setMode] = useState<'overview' | 'trace'>('overview');
   const [indexOpen, setIndexOpen] = useState(false);
-  const [modal, setModal] = useState<ModalKey | null>(null);
+  const [modal, setModal] = useState<'demo' | null>(null);
   const cta = useSampleBatch();
   const hero = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -86,7 +86,7 @@ export function LandingPage() {
       className={`${motion ? 'motion-on' : ''} relative min-h-dvh text-ink md:h-dvh md:overflow-hidden`}
     >
       <Stage scene={scene} motion={motion} />
-      <Hotspots visible={!trace} onOpen={setModal} />
+      <Hotspots visible={!trace} onOpen={() => setModal('demo')} />
       <Trace scene={scene} motion={motion} active={trace} />
       {motion && <Cursor scene={scene} kind={trace ? 'ring' : 'lens'} />}
 
@@ -94,22 +94,13 @@ export function LandingPage() {
         <header className="pointer-events-auto flex items-center justify-between">
           <Brand onClick={() => setMode('overview')} />
           <nav className="flex items-center gap-5 sm:gap-7" aria-label="Landing">
-            {(
-              [
-                ['demo', 'Live demo'],
-                ['evals', 'Eval gate'],
-                ['arch', 'Architecture'],
-              ] as const
-            ).map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setModal(k)}
-                className="hidden cursor-pointer border-0 bg-transparent text-[13.5px] text-ink/80 transition-colors hover:text-ink sm:inline-block"
-              >
-                {label}
-              </button>
-            ))}
+            <button
+              type="button"
+              onClick={() => setModal('demo')}
+              className="hidden cursor-pointer border-0 bg-transparent text-[13.5px] text-ink/80 transition-colors hover:text-ink sm:inline-block"
+            >
+              Live demo
+            </button>
             <button
               ref={magnet}
               type="button"
@@ -128,12 +119,6 @@ export function LandingPage() {
           className={`flex flex-1 flex-col items-center justify-center px-2 py-10 text-center transition-opacity duration-500 ${trace ? 'invisible opacity-0' : ''}`}
         >
           <div className="pointer-events-auto max-w-3xl">
-            <div
-              className="landing-reveal mb-4 font-mono text-[10.5px] tracking-[0.14em] text-ink/75 uppercase sm:text-[11px]"
-              style={delay(0.08)}
-            >
-              AI three-way match for Indian accounts payable
-            </div>
             <h1
               ref={title}
               className="landing-reveal leading-[1.01] select-none"
@@ -158,11 +143,12 @@ export function LandingPage() {
               </p>
             )}
             <p
-              className="landing-reveal mx-auto mt-4 max-w-[530px] text-[14px] leading-[1.5] text-ink-secondary sm:text-[15px]"
+              className="landing-reveal mx-auto mt-4 max-w-[600px] text-[14px] leading-[1.5] text-ink-secondary sm:text-[15px]"
               style={delay(0.18)}
             >
-              The LLM reads and explains; deterministic code checks GSTIN, runs 3-way math, and
-              cites every PDF span.
+              Three-way matching for Indian accounts payable. The model reads each PO, goods receipt
+              and GST invoice and explains what it found; plain code checks the GSTIN, does the tax
+              maths and makes every decision, with every value traced to its place in the PDF.
             </p>
 
             <div
@@ -247,30 +233,8 @@ export function LandingPage() {
         </main>
 
         <footer className="pointer-events-auto flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <button
-              ref={magnet}
-              type="button"
-              aria-pressed={userMotion}
-              aria-label={userMotion ? 'Turn motion off' : 'Turn motion on'}
-              title={reduced ? 'Your system asks for reduced motion' : 'Motion'}
-              disabled={reduced}
-              onClick={() => setUserMotion((v) => !v)}
-              className="flex size-10 cursor-pointer items-center justify-center rounded-full border-0 bg-surface/90 shadow-pill hover:bg-surface disabled:cursor-default"
-            >
-              <span className={`size-2.5 rounded-full ${motion ? 'bg-proven' : 'bg-ink-faint'}`} />
-            </button>
-            <button
-              ref={magnet}
-              type="button"
-              onClick={() => setModal('evals')}
-              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-white/60 bg-white/70 px-4 text-[12.5px] font-medium text-ink backdrop-blur-md hover:bg-white/85"
-            >
-              <span className="tabular-nums">{stats.falseApprovals} false approvals</span>
-              <span className="hidden text-ink md:inline">· {splitLabel()}</span>
-            </button>
-          </div>
-
+          {/* Balances the right-hand text so the view toggle stays centred. */}
+          <div aria-hidden="true" className="hidden flex-1 md:block" />
           <div className="hidden items-center gap-1 rounded-full bg-surface/90 p-1 shadow-sticky backdrop-blur-md md:flex">
             {(
               [
@@ -290,7 +254,7 @@ export function LandingPage() {
             ))}
           </div>
 
-          <div className="hidden items-center gap-2 font-mono text-[11px] tracking-[0.06em] text-ink-secondary sm:flex">
+          <div className="ml-auto hidden flex-1 items-center justify-end gap-2 font-mono text-[11px] tracking-[0.06em] text-ink-secondary sm:flex">
             <span>PO · GRN · GST</span>
             <span className="opacity-40">/</span>
             <span>©2026</span>

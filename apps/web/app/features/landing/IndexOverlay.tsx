@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router';
 import { useSampleBatch } from '../drop/useSampleBatch';
 import { Brand } from './Brand';
 import { SCREENS } from './screens';
-import { pct, splitLabel, stats } from './stats';
 
 /** The `••` directory: one row per real route, 1 to N to jump, Esc to close. */
 export function IndexOverlay({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -45,10 +44,6 @@ export function IndexOverlay({ open, onClose }: { open: boolean; onClose: () => 
       <div className="mx-auto flex w-full max-w-[920px] shrink-0 items-center justify-between">
         <Brand />
         <div className="flex items-center gap-2.5">
-          <span className="hidden items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-[12px] tabular-nums text-ink-secondary sm:inline-flex">
-            <span className="size-2 rounded-full bg-proven" />
-            {splitLabel()} · {stats.falseApprovals} false approvals
-          </span>
           <button
             ref={closeRef}
             type="button"
@@ -131,9 +126,6 @@ export function IndexOverlay({ open, onClose }: { open: boolean; onClose: () => 
 
       <div className="mx-auto flex w-full max-w-[920px] shrink-0 items-center justify-between font-mono text-[11px] tracking-[0.06em] text-ink-secondary">
         <span>Press 1 to {SCREENS.length} to jump directly to a screen</span>
-        <span className="hidden sm:inline">
-          {pct(stats.metrics.fieldAccuracy)} field accuracy · {splitLabel()}
-        </span>
       </div>
     </div>
   );

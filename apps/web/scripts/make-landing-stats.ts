@@ -42,11 +42,8 @@ const out: Record<string, unknown> = {
   source: 'evals/baseline/dev.json',
   invoices: baseline.invoices,
   metrics: {
-    fieldAccuracy: baseline.metrics.field_accuracy,
-    groundedRate: baseline.metrics.grounded_rate,
     routeAccuracy: baseline.metrics.route_accuracy,
     exceptionRecall: baseline.metrics.exception_recall,
-    exceptionPrecision: baseline.metrics.exception_precision,
   },
   falseApprovals: baseline.counts.false_approvals,
   gatesPassed: Object.values(baseline.gates).every(Boolean),

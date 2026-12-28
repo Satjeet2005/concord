@@ -1,6 +1,4 @@
-import pkg from '../../../package.json';
-
-/** The squircle with the sapphire orb, the wordmark and the version from package.json. */
+/** The squircle with the sapphire orb, and the wordmark. */
 export function Brand({ onClick }: { onClick?: () => void }) {
   const inner = (
     <>
@@ -9,9 +7,6 @@ export function Brand({ onClick }: { onClick?: () => void }) {
       </span>
       <span className="text-[18px] leading-none font-medium tracking-[-0.03em] text-ink">
         Concord
-      </span>
-      <span className="hidden items-center rounded-full bg-surface/80 px-2 py-0.5 font-mono text-[10px] text-proven-ink shadow-pill sm:inline-flex">
-        v{pkg.version}
       </span>
     </>
   );

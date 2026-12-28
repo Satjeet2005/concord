@@ -9,11 +9,8 @@ export type LandingStats = {
   source: string;
   invoices: number;
   metrics: {
-    fieldAccuracy: number;
-    groundedRate: number;
     routeAccuracy: number;
     exceptionRecall: number;
-    exceptionPrecision: number;
   };
   falseApprovals: number;
   gatesPassed: boolean;

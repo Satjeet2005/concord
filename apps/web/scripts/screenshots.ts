@@ -68,6 +68,14 @@ async function main() {
     await page.getByRole('heading', { level: 1, name: 'Components' }).waitFor({ timeout: 60_000 });
     await page.evaluate(() => document.fonts.ready);
     await shot(page, 'web', 'components', true);
+
+    // The landing page (U-13): Overview, then the 3-way trace
+    await page.goto(`${base}/`);
+    await page.getByRole('heading', { level: 1 }).waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await shot(page, 'web', 'landing');
+    await page.getByRole('button', { name: /Inspect 3-way trace/ }).click();
+    await shot(page, 'web', 'landing-trace');
     await page.goto(`${base}/impact`);
     await page.getByRole('navigation', { name: 'Main' }).waitFor({ timeout: 60_000 });
     await page.evaluate(() => document.fonts.ready);
