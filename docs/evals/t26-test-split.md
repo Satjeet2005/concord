@@ -2,7 +2,9 @@
 
 Staging, `evals --split test --ci`, 107 invoices in 80 cases, prompts `extract.invoice@v4` and `agent.exception@v4`, code frozen from main at the time (no tuning on this split; the only changes made during the run were to the eval runner itself, listed below). Raw results: `evals/baseline/test.json` (same shape as `dev.json`, plus a `completedOnly` view). Run reports and the per-invoice state are in `evals/reports/` (not committed).
 
-**Result: T-26 does not hold.** One false approval, and the field, recall and per-code recall gates missed. Most of the misses trace to one cause (provider 429s); the rest are listed below. Nothing was fixed or re-run.
+**Result: T-26 FAILED.** The gates for false approvals (1, must be 0), exception recall (0.940 vs 0.95), minimum recall by code (0.750 vs 0.85) and field accuracy (0.931 vs 0.97) were missed on all 107 invoices. Why: 8 invoices never completed because the provider answered 429 (`PROVIDER_QUOTA`), and one of them was the original of a planted duplicate, which then went `ready`; three more misses are real rule or extraction errors (listed below). Nothing was fixed or re-run on this split, and this result stays in the repo as the record of the first test-split run (T-26 v1). Its replacement is T-26b on a fresh split, after the causes are fixed.
+
+**Scorer fix made after seeing output.** The eval runner's field scoring originally compared the API's camelCase field names with the labels' snake_case names and printed label text with normalised API values, so field accuracy first read 0.064 on the first 72 results. I changed the runner to map the names and compare canonical values (invoice-number rule, upper case without spaces, integer paise, an absent tax head counts as 0). That fix was written after I had seen the test-split output. It changes no threshold and no routing, but the fix was not made blind.
 
 ## Headline
 
