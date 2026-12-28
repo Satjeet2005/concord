@@ -315,7 +315,23 @@ export const llmCalls = sqliteTable('llm_calls', {
   paidEquivMicroUsd: integer('paid_equiv_micro_usd'),
   latencyMs: integer('latency_ms'),
   cacheHit: integer('cache_hit'),
+  /** `live` (a provider request was made) or `replay` (a recorded response answered; decision 0043). */
+  source: text('source').notNull().default('live'),
+  /** Provider requests this call made, 429 retries included; 0 for a replay (decision 0044). */
+  attempts: integer('attempts').notNull().default(1),
+  /** Model steps in the last request: 1 for a plain call, more for the agent's tool loop. */
+  steps: integer('steps').notNull().default(1),
   createdAt: integer('created_at'),
+});
+
+/**
+ * Recorded model responses for the sample documents (decision 0043). `key` is
+ * `docSha256|prompt@version|model|kind`; `record` is a JSON `ReplayRecord`.
+ */
+export const llmRecordings = sqliteTable('llm_recordings', {
+  key: text('key').primaryKey(),
+  record: text('record').notNull(),
+  createdAt: integer('created_at').notNull(),
 });
 
 export const evalRuns = sqliteTable('eval_runs', {

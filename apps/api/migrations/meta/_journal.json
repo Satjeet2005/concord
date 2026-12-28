@@ -29,6 +29,13 @@
       "when": 1798381172293,
       "tag": "0003_decisions_release",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798459744540,
+      "tag": "0004_replay_recordings_call_counts",
+      "breakpoints": true
     }
   ]
 }

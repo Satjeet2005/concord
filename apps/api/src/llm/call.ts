@@ -18,6 +18,7 @@ import {
 } from 'ai';
 import type { ZodType } from 'zod';
 import { asBudgetError } from './budget';
+import { MAX_REPLAY_WAIT_MS, type ReplayRequest, type ReplayStore, replayKey } from './replay';
 import { type RpmGate, Throttle } from './throttle';
 
 /** One row of `llm_calls`. Ids are deterministic from the step key and attempt (PRD). */
@@ -38,6 +39,12 @@ export interface LlmLogRow {
   paidEquivMicroUsd: number | null;
   latencyMs: number;
   cacheHit: boolean;
+  /** `replay`: answered from a recorded response, no provider request (decision 0043). */
+  source: 'live' | 'replay';
+  /** Provider requests this call made, 429 retries included (0 for a replay). */
+  attempts: number;
+  /** Model steps of the last request (the agent's tool loop has several; 0 for a replay). */
+  steps: number;
   createdAt: number;
 }
 
@@ -79,6 +86,8 @@ export interface LlmDeps {
   outputMode?: 'schema' | 'json';
   /** Called right before each request is sent (after the RPM slot); throw to stop, e.g. a run budget. */
   beforeRequest?: () => void;
+  /** Recorded responses for the sample documents. Absent: every call goes to the provider. */
+  replay?: ReplayStore;
 }
 
 export interface LlmRequest<T> {
@@ -104,6 +113,8 @@ export interface LlmRequest<T> {
   onStep?: (step: { toolCalls: Array<{ toolName: string; input: unknown }> }) => void;
   /** Aborts the call (the agent's 45 s budget). */
   abortSignal?: AbortSignal;
+  /** Set when the call is about a document that may have a recording. */
+  replay?: ReplayRequest;
 }
 
 export interface LlmResult<T> {
@@ -112,6 +123,12 @@ export interface LlmResult<T> {
   cacheHit: boolean;
   inputTokens: number;
   outputTokens: number;
+  /** True when a recording answered; nothing was sent to the provider. */
+  replayed?: boolean;
+  /** The `meta` stored with the recording that answered (see `ReplayRequest.meta`). */
+  meta?: unknown;
+  /** For a live call about a sample document with `deferRecord`: stores the result once the caller accepts it. */
+  record?: (output?: unknown) => Promise<void>;
 }
 
 /** The model answered, but not with JSON that fits the schema (plain JSON mode). */
@@ -220,6 +237,63 @@ export async function callLlm<T>(deps: LlmDeps, req: LlmRequest<T>): Promise<Llm
   const chain = deps.models.purposes[req.purpose];
   const skipped: string[] = [];
   let attempt = 0;
+
+  // A sample document with a recording is answered from it: no throttle, no gate, no provider request.
+  const sample =
+    req.replay && deps.replay && (await deps.replay.isSample(req.replay.docHash))
+      ? { store: deps.replay, ...req.replay }
+      : null;
+  if (sample) {
+    for (const key of chain) {
+      const rec = await sample.store.get(
+        replayKey(sample.docHash, req.promptVersion, key, sample.kind),
+      );
+      if (!rec) continue;
+      const parsed = req.schema.safeParse(rec.output);
+      if (!parsed.success) continue; // a recording the schema no longer accepts is as good as none
+      const entry = deps.models.models[key];
+      const started = now();
+      for (const c of rec.toolCalls) req.onStep?.({ toolCalls: [c] });
+      await sleep(Math.min(Math.max(rec.latencyMs, 0), MAX_REPLAY_WAIT_MS));
+      await deps.sink.log({
+        id: await callId(req.stepKey, ++attempt),
+        batchId: req.batchId ?? null,
+        invoiceId: req.invoiceId ?? null,
+        purpose: req.purpose,
+        model: key,
+        promptVersion: req.promptVersion,
+        provider: entry?.provider ?? 'replay',
+        inputTokens: rec.inputTokens,
+        outputTokens: rec.outputTokens,
+        costMicroUsd: 0,
+        paidEquivMicroUsd: null,
+        latencyMs: Math.max(0, now() - started),
+        cacheHit: false,
+        source: 'replay',
+        attempts: 0,
+        steps: 0,
+        createdAt: now(),
+      });
+      return {
+        output: parsed.data as T,
+        model: key,
+        cacheHit: false,
+        inputTokens: rec.inputTokens,
+        outputTokens: rec.outputTokens,
+        replayed: true,
+        meta: rec.meta,
+      };
+    }
+    // The sample is known but this version or model has no recording: ask the provider, and say so.
+    console.warn(
+      JSON.stringify({
+        ev: 'replay_miss',
+        doc: sample.docHash.slice(0, 12),
+        prompt: req.promptVersion,
+        kind: sample.kind,
+      }),
+    );
+  }
 
   for (const key of chain) {
     const entry: ModelEntry | undefined = deps.models.models[key];
@@ -334,6 +408,9 @@ export async function callLlm<T>(deps: LlmDeps, req: LlmRequest<T>): Promise<Llm
           : null,
         latencyMs: Math.max(0, at - started),
         cacheHit,
+        source: 'live',
+        attempts: attempt,
+        steps: res.steps?.length ?? 1,
         createdAt: at,
       });
       if (!cacheHit) {
@@ -343,12 +420,31 @@ export async function callLlm<T>(deps: LlmDeps, req: LlmRequest<T>): Promise<Llm
           await deps.sink.recordRequest(key, at, { input: 0, output: 0 });
         }
       }
+      const output_ = (plain ? parseJsonText(res.text, req.schema) : res.output) as T;
+      // A live answer about a sample document becomes its recording (the agent's waits for its checks).
+      const toolCalls = (res.steps ?? []).flatMap((st) =>
+        st.toolCalls.map((c) => ({ toolName: c.toolName, input: c.input })),
+      );
+      const record = sample
+        ? async (stable?: unknown) => {
+            await sample.store.put(replayKey(sample.docHash, req.promptVersion, key, sample.kind), {
+              output: stable ?? output_,
+              inputTokens: input,
+              outputTokens: output,
+              latencyMs: Math.max(0, at - started),
+              toolCalls,
+              ...(sample.meta ? { meta: sample.meta() } : {}),
+            });
+          }
+        : undefined;
+      if (record && !sample?.deferRecord) await record();
       return {
-        output: (plain ? parseJsonText(res.text, req.schema) : res.output) as T,
+        output: output_,
         model: key,
         cacheHit,
         inputTokens: input,
         outputTokens: output,
+        ...(record && sample?.deferRecord ? { record } : {}),
       };
     }
   }

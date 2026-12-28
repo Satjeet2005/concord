@@ -5,14 +5,18 @@ import { fieldExtractions, invoiceLines, invoices } from '../db/schema';
 import { hashBankAccount, last4 } from '../security';
 import { MANUAL } from './fields';
 import { matchGroup, planMatch } from './match';
+import { isSampleBatch, scopedKey } from './scope';
 import type { PipelineDeps } from './types';
 
 type RerunDeps = Pick<PipelineDeps, 'db' | 'routePolicy' | 'report' | 'now'>;
 type InvRow = typeof invoices.$inferSelect;
 
 /** The match group an invoice belongs to (same keys `planMatch` produces). */
-export const groupKey = (inv: Pick<InvRow, 'poId' | 'supplierGstin'>): string =>
-  inv.poId ? `po:${inv.poId}` : `vendor:${inv.supplierGstin ?? 'none'}`;
+export const groupKey = (
+  inv: Pick<InvRow, 'poId' | 'supplierGstin'>,
+  sampleBatchId: string | null = null,
+): string =>
+  scopedKey(inv.poId ? `po:${inv.poId}` : `vendor:${inv.supplierGstin ?? 'none'}`, sampleBatchId);
 
 const num = (v: string | number | null): number | null =>
   typeof v === 'number' && Number.isInteger(v) ? v : null;
@@ -164,13 +168,14 @@ export async function rerunInvoice(
   const { db } = deps;
   const [before] = await db.select().from(invoices).where(eq(invoices.id, invoiceId));
   if (!before?.batchId) return { keys: [] };
-  const keys = new Set<string>([groupKey(before)]);
+  const sample = (await isSampleBatch(db, before.batchId)) ? before.batchId : null;
+  const keys = new Set<string>([groupKey(before, sample)]);
   await planMatch(deps, before.batchId);
   const [after] = await db
     .select()
     .from(invoices)
     .where(inArray(invoices.id, [invoiceId]));
-  if (after) keys.add(groupKey(after));
+  if (after) keys.add(groupKey(after, sample));
   for (const key of [...keys].sort()) await matchGroup(deps, key, asOf);
   return { keys: [...keys].sort() };
 }

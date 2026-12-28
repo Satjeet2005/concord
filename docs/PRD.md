@@ -137,7 +137,7 @@ concord/
 
 ## Data model (D1)
 
-Twenty-two tables in D1: the nineteen below plus `model_usage`, `embedding_cache` (decision 0015) and `request_counters` (decision 0023). Raw PDFs and parsed text spans live in the `blobs` table as BLOBs (keys `pdf/{docId}` and `spans/{docId}`), behind a `BlobStore` interface; only the boxes a field actually cites are copied into the field tables. One D1 row, so one blob, holds at most 2,000,000 bytes; we cap blobs at 1,900,000 (decision 0008). Write the schema in Drizzle; the SQL below is the contract it must generate.
+Twenty-four tables in D1: the nineteen below plus `model_usage`, `embedding_cache` (decision 0015), `request_counters` (decision 0023), `invoice_failures` (decision 0029) and `llm_recordings` (decision 0043). Raw PDFs and parsed text spans live in the `blobs` table as BLOBs (keys `pdf/{docId}` and `spans/{docId}`), behind a `BlobStore` interface; only the boxes a field actually cites are copied into the field tables. One D1 row, so one blob, holds at most 2,000,000 bytes; we cap blobs at 1,900,000 (decision 0008). Write the schema in Drizzle; the SQL below is the contract it must generate.
 
 ```sql
 -- Batches and documents
@@ -292,7 +292,7 @@ Uploads store bytes and return fast; all reading happens inside the Workflow. Fi
 1. `POST /v1/batches` creates the batch row and returns `batchId`.
 2. `PUT /v1/batches/:id/files` uploads one file: `application/pdf` only, at most 1,900,000 bytes (a bigger file gets 413 `PAYLOAD_TOO_LARGE` that names the size and the limit), first bytes must be `%PDF-`. The handler hashes it (SHA-256), skips a duplicate within the batch, writes the bytes to the `blobs` table under `pdf/{docId}` and inserts a `documents` row. At most 50 files per batch.
 3. `POST /v1/batches/:id/start` calls the batch’s BatchAgent, which starts the Workflow with `runWorkflow('RECONCILE', { batchId })` and returns 202.
-4. `POST /v1/batches/sample` creates a batch whose `documents` rows point at the pre-loaded `samples/` rows in `blobs` (no copy), then starts it.
+4. `POST /v1/batches/sample` creates a batch whose `documents` rows point at the pre-loaded `samples/` rows in `blobs` (no copy), then starts it. A sample batch replays recorded model responses (below) and is its own scope: duplicate checks, running PO quantities, the agent's earlier invoices and the hold sweep see only invoices of the same sample batch, and real batches never see sample invoices. A daily cron deletes sample batches older than 24 hours.
 
 **Classify** (step `classify:{docId}`)
 
@@ -756,7 +756,7 @@ type InvoiceDetail = {
 - Errors: RFC 9457 `application/problem+json` with a stable `code` (`VALIDATION_FAILED`, `UNAUTHORIZED`, `FORBIDDEN_ROLE`, `NOT_FOUND`, `INVALID_STATE`, `PAYLOAD_TOO_LARGE`, `RATE_LIMITED`).
 - Pagination: opaque cursor encoding `(sort value, id)`; default `limit` 25, max 100.
 - Model request budget: one per-minute budget per model shared by every Workflow instance, kept in `request_counters` (scope `rpm:{model}`, bucket = ten-second slot). A minute is six slots; a slot holds `floor(rpm / 6)` requests (2 at 12 a minute), so any rolling minute sees at most 14 of Gemini's 15 (decision 0044). A caller that finds its slot full sleeps to the next one; a gateway cache hit gives its slot back.
-- Rate limits: fixed-window counters in the D1 table `request_counters` (decision 0023; the Workers rate-limiting binding did not refuse a call on staging, finding F6). `/v1/batches/sample`: 10 per minute per IP, plus a global cap of 10 sample batches per Pacific day, both set in `config:limits` (default `apps/api/config/limits.default.json`). The daily cap protects the 500 requests a day Gemini quota from many visitors. `/v1/ask` gets the same per-IP limit when it is built (T-23).
+- Rate limits: fixed-window counters in the D1 table `request_counters` (decision 0023; the Workers rate-limiting binding did not refuse a call on staging, finding F6). `/v1/batches/sample`: 10 per minute per IP, plus a global cap of 300 sample batches per Pacific day (it protects D1 writes; replay costs no model request, decision 0043), both set in `config:limits` (default `apps/api/config/limits.default.json`). The live upload caps are unchanged. `/v1/ask` gets the same per-IP limit when it is built (T-23).
 - CORS: only the web app’s origin.
 
 ## Security, observability and configuration
@@ -1004,3 +1004,12 @@ The biggest risk is scores that look great on synthetic data and mean little; th
 ### T-23 metric definitions (decision 0038)
 
 `MetricsSummary`: `touchless` counts invoices in `ready` or `approved` with no exception row of any status and no correction; `amountAtRiskCaughtPaise` sums `amount_at_risk_paise` over rejected invoices and invoices with a `request_credit_note` decision; `cost` sums `llm_calls` (billed and paid-equivalent micro-USD, per invoice in USD); `latencyMs` is the invoice's last update minus the batch's creation time, over invoices in a routed final status that no person has touched (a decision or correction moves `updated_at`), with the sample size reported.
+
+
+## Amendment: sample batches replay recorded model responses (decision 0043, 2026-12-28)
+
+- **Replay.** `callLlm` answers from a recording when the call names a document (`replay.docHash`) whose sha256 is a pre-loaded sample (a `samples/` blob). The key is `docSha256|prompt@version|model|kind`, with kind `extract`, `repair`, `classify` or `agent:{tools|schema}:{n}`. The recorded call keeps its logged tokens, waits its recorded latency (at most 4 s) so Live still looks live, replays the agent's tool calls as progress, makes no provider request, takes no throttle slot or batch-budget unit and adds nothing to `model_usage`. It is logged in `llm_calls` with `source = 'replay'`, `attempts = 0`, `steps = 0`.
+- **Recording.** A call about a sample document with no recording for the current prompt and model runs live, logs a `replay_miss` warning and is recorded in `llm_recordings` (the agent only after `verifyAgent` accepted it, with exception and invoice ids swapped for batch-independent tokens). `scripts/export-replay.ts` copies the recordings into `apps/api/config/replay/` (bundled with the Worker, so a fresh environment has them); `scripts/check-replay.ts` fails unless every sample invoice has an extraction for the current extraction prompt and first extract model, and gates `deploy:staging`. A prompt or model change therefore needs a new recording run before a deploy. A PDF that is not a sample always goes to the model.
+- **Isolation.** A match group of a sample batch has the key `po:{id}~{batchId}` (or `vendor:{gstin}~{batchId}`) and reads only that batch's invoices; real groups exclude every sample batch. The same scope applies to the agent's `earlier` invoices. Real uploads behave as before.
+- **Storage.** Sample batches reference the stored sample PDFs by blob key (no copy). The cron trigger `30 20 * * *` (02:00 IST) deletes sample batches older than 24 h with their invoices, lines, matches, exceptions, extractions, decisions, failures and `llm_calls`, and per-minute budget rows older than a day.
+- **Label.** `Batch.source` is `sample` or `upload`; Live shows "Sample batch · recorded model responses" for `sample` and "live model" for an upload (no contract change).

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { makeDb } from '../src/db/client';
 import { exceptions, invoices } from '../src/db/schema';
 import { BatchBudgetError } from '../src/llm/budget';
+import { d1Replay } from '../src/llm/replay-d1';
 import { memorySink } from '../src/llm/sinks';
 import { explainInvoice } from '../src/pipeline/explain';
 import type { PipelineDeps } from '../src/pipeline/types';
@@ -40,6 +41,7 @@ beforeEach(async () => {
     'invoice_lines',
     'field_extractions',
     'invoices',
+    'documents',
     'batches',
     'llm_calls',
   ]) {
@@ -381,5 +383,111 @@ describe('duplicate citations', () => {
     expect(prompts).toHaveLength(1);
     expect((await row())?.explanation).toContain('₹105');
     expect(await markers()).toBe(0);
+  });
+});
+
+describe('explainInvoice replay (decision 0043)', () => {
+  const SHA = 'f'.repeat(64);
+  const db = () => makeDb(t.d1);
+
+  /** A second batch with the same sample document and the same exception under other ids. */
+  async function secondBatch() {
+    await t.d1
+      .prepare(
+        "INSERT INTO batches (id, source, status, created_at) VALUES ('b2','sample','processing',?1)",
+      )
+      .bind(NOW)
+      .run();
+    await db().insert(invoices).values({
+      id: 'inv_2',
+      batchId: 'b2',
+      docId: 'doc_2',
+      invoiceNumber: 'INV-42',
+      invoiceDate: '2026-12-01',
+      totalPaise: 118_000,
+      status: 'exception',
+      createdAt: NOW,
+      updatedAt: NOW,
+    });
+    await db()
+      .insert(exceptions)
+      .values({
+        id: 'exc_2',
+        invoiceId: 'inv_2',
+        code: 'PRICE_VARIANCE',
+        severity: 'review',
+        amountAtRiskPaise: 5000,
+        facts: JSON.stringify({
+          invoicePricePaise: 10500,
+          poPricePaise: 10000,
+          qtyMilli: 2500,
+          tolerancePct: 2,
+        }),
+        status: 'open',
+        subject: 'line:1',
+        createdAt: NOW,
+      });
+  }
+  async function sampleDocs() {
+    await t.d1.prepare('DELETE FROM documents').run();
+    await t.d1.prepare("DELETE FROM blobs WHERE key LIKE 'samples/%'").run();
+    await t.d1
+      .prepare(
+        "INSERT INTO blobs (key, kind, size, sha256, data, created_at) VALUES ('samples/x.pdf','pdf',1,?1,x'01',?2)",
+      )
+      .bind(SHA, NOW)
+      .run();
+    await t.d1.prepare("UPDATE invoices SET doc_id = 'doc_1' WHERE id = 'inv_1'").run();
+    const hasB2 = (await t.d1.prepare("SELECT 1 FROM batches WHERE id = 'b2'").first()) !== null;
+    for (const [id, batch] of [['doc_1', 'b1'], ...(hasB2 ? [['doc_2', 'b2']] : [])] as Array<
+      [string, string]
+    >) {
+      await t.d1
+        .prepare(
+          "INSERT INTO documents (id, batch_id, filename, sha256, blob_key, created_at) VALUES (?1,?2,'x.pdf',?3,'samples/x.pdf',?4)",
+        )
+        .bind(id, batch, SHA, NOW)
+        .run();
+    }
+  }
+
+  it('a recorded answer verifies in another batch under that batch’s ids, with no model call', async () => {
+    await t.d1.prepare('DELETE FROM llm_recordings').run();
+    await secondBatch();
+    await sampleDocs();
+    const store = d1Replay(db(), () => NOW);
+    const first = depsWith([() => text(good)]);
+    first.deps.llm = { ...first.deps.llm, replay: store };
+    const r1 = await explainInvoice(first.deps, 'inv_1');
+    expect(r1).toMatchObject({ verified: true, fallback: false });
+    expect(first.calls).toHaveLength(1);
+    const rec = (await t.d1.prepare('SELECT record FROM llm_recordings').all<{ record: string }>())
+      .results;
+    expect(rec).toHaveLength(1);
+    // Stored under tokens, not under this batch's exception id.
+    expect(rec[0]?.record).toContain('@exc:PRICE_VARIANCE|line:1');
+    expect(rec[0]?.record).not.toContain('exc_1');
+
+    const second = depsWith([() => text(bad)]); // would fail verification if it were asked
+    second.deps.llm = { ...second.deps.llm, replay: store };
+    const r2 = await explainInvoice(second.deps, 'inv_2');
+    expect(r2).toMatchObject({ verified: true, fallback: false, attempts: 1 });
+    expect(second.calls).toHaveLength(0);
+    const e2 = (await db().select().from(exceptions).where(eq(exceptions.id, 'exc_2')))[0];
+    expect(e2?.explanation).toBe(good.perException[0]?.summary);
+    expect(JSON.parse(e2?.citations ?? '[]')).toEqual([{ kind: 'clause', clauseId: 'AP-4.2' }]);
+    expect(second.deps.llm.sink).toBeDefined();
+  });
+
+  it('an answer that failed verification is never recorded', async () => {
+    await t.d1.prepare('DELETE FROM llm_recordings').run();
+    await sampleDocs();
+    const store = d1Replay(db(), () => NOW);
+    const { deps } = depsWith([() => text(bad)]);
+    deps.llm = { ...deps.llm, replay: store };
+    await explainInvoice(deps, 'inv_1');
+    expect(
+      (await t.d1.prepare('SELECT COUNT(*) AS n FROM llm_recordings').first<{ n: number }>())?.n,
+    ).toBe(0);
   });
 });
