@@ -923,3 +923,118 @@ describe('POST /v1/invoices/:id/decision: release (decision 0042)', () => {
     expect(await status('inv_t')).toBe('exception');
   });
 });
+
+describe('AWAITING_DOCUMENT: a failed document of the vendor holds the batch’s other invoices (decision 0045)', () => {
+  const VENDOR_GSTIN = '29AQNCC5472A1ZO';
+  /** A document that failed to extract, with the text it parsed to. */
+  async function failedDoc(id: string, text: string, batch = 'b1') {
+    const docId = `doc_${id}`;
+    await run(
+      "INSERT INTO documents (id, batch_id, filename, sha256, kind, blob_key, created_at) VALUES (?1,?2,?3,?4,'invoice',?5,?6)",
+      docId,
+      batch,
+      `${id}.pdf`,
+      `sha_${id}`,
+      `pdf/${docId}`,
+      NOW,
+    );
+    await run(
+      "INSERT INTO invoices (id, batch_id, doc_id, status, created_at, updated_at) VALUES (?1,?2,?3,'failed',?4,?4)",
+      id,
+      batch,
+      docId,
+      NOW,
+    );
+    await run(
+      "INSERT INTO invoice_failures (invoice_id, reason, created_at) VALUES (?1,'PROVIDER_QUOTA',?2)",
+      id,
+      NOW,
+    );
+    const bytes = new TextEncoder().encode(
+      JSON.stringify({ spans: [{ id: 1, page: 1, text }], pages: [] }),
+    );
+    await run(
+      "INSERT INTO blobs (key, kind, size, sha256, data, created_at) VALUES (?1,'spans',?2,'x',?3,?4)",
+      `spans/${docId}`,
+      bytes.length,
+      bytes,
+      NOW,
+    );
+  }
+  const release = (id: string, who: keyof typeof TOKENS, b: Record<string, unknown> = {}) =>
+    decide(id, who, {
+      action: 'release',
+      reason: 'the failed file was a scan of the same bill',
+      expectedStatus: 'on_hold',
+      ...b,
+    });
+
+  it('an otherwise clean invoice is on_hold with AWAITING_DOCUMENT, no expiry, and no decision can approve it', async () => {
+    await failedDoc('inv_fail', `Tax Invoice GSTIN: ${VENDOR_GSTIN}  Buyer: 27AAFCV9134M1ZQ`);
+    await seed({ id: 'inv_ok', number: 'INV-1', date: '2026-12-01', createdAt: NOW - 30 * DAY });
+    await settle('inv_ok');
+    expect(await status('inv_ok')).toBe('on_hold');
+    const d = await detail('inv_ok');
+    expect(d).toMatchObject({ holdReason: 'AWAITING_DOCUMENT', holdExpiresOn: null });
+    expect(await codes('inv_ok')).toEqual([]);
+    // Thirty days old: the receipt-hold sweep does not release it.
+    const approve = await decide('inv_ok', 'cfo', {
+      action: 'approve',
+      expectedStatus: 'on_hold',
+    });
+    expect(approve.status).toBe(409);
+    expect(await status('inv_ok')).toBe('on_hold');
+  });
+
+  it('clears by itself when the failed document is resolved and routing runs again', async () => {
+    await failedDoc('inv_fail', `GSTIN ${VENDOR_GSTIN}`);
+    await seed({ id: 'inv_ok', number: 'INV-1', date: '2026-12-01' });
+    await settle('inv_ok');
+    expect(await status('inv_ok')).toBe('on_hold');
+    // The failed document is reprocessed and extracts; routing then runs for that invoice.
+    await run("UPDATE invoices SET status = 'extracted' WHERE id = 'inv_fail'");
+    await run("DELETE FROM invoice_failures WHERE invoice_id = 'inv_fail'");
+    await settle('inv_fail');
+    expect(await status('inv_ok')).toBe('ready');
+    expect((await detail('inv_ok')).holdReason).toBeNull();
+  });
+
+  it('a manager releases it with a reason; a clerk cannot; it is ready, never approved, and stays so', async () => {
+    await failedDoc('inv_fail', `GSTIN ${VENDOR_GSTIN}`);
+    await seed({ id: 'inv_ok', number: 'INV-1', date: '2026-12-01' });
+    await settle('inv_ok');
+    expect((await release('inv_ok', 'clerk')).status).toBe(403);
+    expect((await release('inv_ok', 'manager', { reason: ' ' })).status).toBe(400);
+    expect(await status('inv_ok')).toBe('on_hold');
+    const r = await release('inv_ok', 'manager');
+    expect(r.status).toBe(200);
+    expect(await json(r)).toEqual({ status: 'ready' });
+    // A later evaluation of the group does not hold it again: the person's release is final.
+    await settle('inv_ok');
+    expect(await status('inv_ok')).toBe('ready');
+    const audit = await t.d1
+      .prepare("SELECT actor_id, reason FROM decisions WHERE action = 'release'")
+      .first<{ actor_id: string; reason: string }>();
+    expect(audit?.actor_id).toBe('usr_manager');
+  });
+
+  it('a failed document nobody can tie to the vendor holds nothing, and neither does another batch’s', async () => {
+    await run(
+      "INSERT INTO batches (id, source, status, created_at) VALUES ('b2','upload','done',?1)",
+      NOW,
+    );
+    await failedDoc('inv_noise', 'unreadable scan with no gstin at all');
+    await failedDoc('inv_other', `GSTIN ${VENDOR_GSTIN}`, 'b2');
+    await seed({ id: 'inv_ok', number: 'INV-1', date: '2026-12-01' });
+    await settle('inv_ok');
+    expect(await status('inv_ok')).toBe('ready');
+  });
+
+  it('an invoice that already has an exception is not hidden behind the hold', async () => {
+    await failedDoc('inv_fail', `GSTIN ${VENDOR_GSTIN}`);
+    await seed({ id: 'inv_px', number: 'INV-2', date: '2026-12-01', price: 10500 });
+    await settle('inv_px');
+    expect(await status('inv_px')).toBe('exception');
+    expect(await codes('inv_px')).toContain('PRICE_VARIANCE');
+  });
+});

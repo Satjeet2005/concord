@@ -31,6 +31,11 @@ export type InvoiceView = {
   readonly failedReason: string | null;
   /** Pacific date the invoice was received; the receipt hold counts from it. */
   readonly receivedOn: string;
+  /**
+   * A document of this invoice's vendor failed in the same batch and is not resolved: an invoice
+   * that would otherwise go `ready` or `approved` is held until it is (decision 0045).
+   */
+  readonly awaitingDocument?: boolean;
 };
 
 export type Route =
@@ -38,6 +43,8 @@ export type Route =
   | { readonly status: 'approved'; readonly requiredRole: null; readonly actor: 'system:policy' }
   | { readonly status: 'ready'; readonly requiredRole: Role }
   | { readonly status: 'on_hold'; readonly requiredRole: Role; readonly holdExpiresOn: string }
+  /** Held for a failed document of its vendor in the batch: no expiry, it clears when routing finds none. */
+  | { readonly status: 'on_hold'; readonly requiredRole: Role; readonly awaitingDocument: true }
   | {
       readonly status: 'exception';
       readonly requiredRole: Role;
@@ -117,6 +124,12 @@ export function route(
       role = maxRole(role, policy.bankChangeMinRole.value);
     }
     return { status: 'exception', requiredRole: role };
+  }
+
+  // Nothing is wrong with this invoice, but a document of the same vendor in the batch failed: it
+  // could be the original this one duplicates, or the PO line it consumes. Never ready, never touchless.
+  if (inv.awaitingDocument === true) {
+    return { status: 'on_hold', requiredRole: tier, awaitingDocument: true };
   }
 
   if (inv.totalPaise < policy.autoApproveBelowPaise.value) {

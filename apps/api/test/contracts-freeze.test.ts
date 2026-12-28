@@ -30,7 +30,7 @@ const pkg = JSON.parse(
 
 describe('contracts freeze', () => {
   it('is at the frozen version', () => {
-    expect(pkg.version).toBe('1.1.0');
+    expect(pkg.version).toBe('1.2.0');
   });
   it('pins the event schema (v1)', () => {
     expect(events.map(([n]) => n)).toContain('ConcordEvent');
@@ -38,6 +38,6 @@ describe('contracts freeze', () => {
   });
   it('pins every exported schema', () => {
     expect(all.length).toBeGreaterThan(60);
-    expect(hash(all)).toBe('bf9b43e7a09906c909bb2adfe7dcd561d7986f1088bb08d82055fc6fd1030a21');
+    expect(hash(all)).toBe('b17242b9d2ff8e0236634062aa055e0fa5647baed7860eaa6188331ec04c0885');
   });
 });

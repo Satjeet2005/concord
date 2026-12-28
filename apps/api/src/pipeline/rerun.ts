@@ -1,4 +1,4 @@
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { fieldExtractionId } from '../db/ids';
 import { fieldExtractions, invoiceLines, invoices } from '../db/schema';
@@ -8,7 +8,7 @@ import { matchGroup, planMatch } from './match';
 import { isSampleBatch, scopedKey } from './scope';
 import type { PipelineDeps } from './types';
 
-type RerunDeps = Pick<PipelineDeps, 'db' | 'routePolicy' | 'report' | 'now'>;
+type RerunDeps = Pick<PipelineDeps, 'db' | 'blobs' | 'routePolicy' | 'report' | 'now'>;
 type InvRow = typeof invoices.$inferSelect;
 
 /** The match group an invoice belongs to (same keys `planMatch` produces). */
@@ -176,6 +176,13 @@ export async function rerunInvoice(
     .from(invoices)
     .where(inArray(invoices.id, [invoiceId]));
   if (after) keys.add(groupKey(after, sample));
+  // Invoices of this batch held for a failed document may be free now (or newly held): evaluate their
+  // groups again too (decision 0045).
+  const held = await db
+    .select()
+    .from(invoices)
+    .where(and(eq(invoices.batchId, before.batchId), eq(invoices.status, 'on_hold')));
+  for (const h of held) keys.add(groupKey(h, sample));
   for (const key of [...keys].sort()) await matchGroup(deps, key, asOf);
   return { keys: [...keys].sort() };
 }

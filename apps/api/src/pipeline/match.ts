@@ -30,6 +30,7 @@ import {
   purchaseOrders,
   vendors,
 } from '../db/schema';
+import { awaitingDocumentGstins } from './awaiting';
 import { effectiveFields } from './fields';
 import { evalPolicy } from './policy';
 import { isSampleBatch, parseKey, sameScope, scopedKey } from './scope';
@@ -268,7 +269,7 @@ export function unverifiedExceptions(fields: FieldRow[]): RuleException[] {
  * change. Every write is an upsert on a deterministic id, and a second run changes nothing.
  */
 export async function matchGroup(
-  deps: Pick<PipelineDeps, 'db' | 'routePolicy' | 'report' | 'now'>,
+  deps: Pick<PipelineDeps, 'db' | 'blobs' | 'routePolicy' | 'report' | 'now'>,
   key: string,
   asOf: string,
 ): Promise<{ invoices: number; exceptions: number; docIds: string[] }> {
@@ -326,6 +327,15 @@ export async function matchGroup(
     evalInvoices,
   );
 
+  // Per batch, read once per group: which vendors have an unresolved failed document.
+  const waiting = new Map<string, Set<string>>();
+  const waitingGstins = async (batchId: string) => {
+    const known = waiting.get(batchId);
+    if (known) return known;
+    const found = await awaitingDocumentGstins(deps, batchId);
+    waiting.set(batchId, found);
+    return found;
+  };
   let written = 0;
   const docIds: string[] = [];
   for (const r of rows) {
@@ -348,8 +358,13 @@ export async function matchGroup(
       amountAtRiskPaise: e.amountAtRiskPaise,
     }));
     const receivedOn = pacificDate(r.createdAt);
+    // A failed document of this vendor in the batch holds an invoice that would be ready; a
+    // person's release of the invoice is final (decision 0045).
+    const awaitingDocument =
+      lastDecision.get(r.id) !== 'release' &&
+      (await waitingGstins(r.batchId ?? '')).has(r.supplierGstin ?? '\u0000');
     const routed = route(
-      { totalPaise: r.totalPaise ?? 0, failedReason: null, receivedOn },
+      { totalPaise: r.totalPaise ?? 0, failedReason: null, receivedOn, awaitingDocument },
       views,
       deps.routePolicy,
       asOf,

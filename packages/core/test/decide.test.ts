@@ -317,7 +317,7 @@ describe('decide: hold is open to every role', () => {
 // ---- release (decision 0042) ----
 import { allowedDecisions, ROLE_ORDER, type Role, releasedStatus } from '../src/index';
 
-type Hold = 'AWAITING_RECEIPT' | 'MANUAL' | 'CREDIT_NOTE_REQUESTED';
+type Hold = 'AWAITING_RECEIPT' | 'AWAITING_DOCUMENT' | 'MANUAL' | 'CREDIT_NOTE_REQUESTED';
 const held = (holdReason: Hold | null, o: Partial<DecideInput> = {}): DecideInput =>
   base({
     action: 'release',
@@ -340,6 +340,11 @@ describe('decide: release', () => {
     ['AWAITING_RECEIPT', 'clerk', 'INVALID_STATE'],
     ['AWAITING_RECEIPT', 'manager', 'INVALID_STATE'],
     ['AWAITING_RECEIPT', 'cfo', 'INVALID_STATE'],
+    // The system holds an invoice while a document of its vendor in the batch has failed; a manager
+    // may release it (decision 0045), a clerk may not.
+    ['AWAITING_DOCUMENT', 'clerk', 'FORBIDDEN_ROLE'],
+    ['AWAITING_DOCUMENT', 'manager', 'ok'],
+    ['AWAITING_DOCUMENT', 'cfo', 'ok'],
   ];
   it.each(table)('%s released by %s: %s', (reason, role, want) => {
     const r = decide(held(reason, { actor: { role, approvalLimitPaise: 1 } }));
@@ -431,6 +436,40 @@ describe('releasedStatus: where a released invoice goes', () => {
   });
 });
 
+describe('decide: AWAITING_DOCUMENT hold', () => {
+  const held2 = (o: Partial<DecideInput> = {}) =>
+    base({
+      action: 'release',
+      reason: 'the failed document is not an invoice',
+      expectedStatus: 'on_hold',
+      invoice: {
+        status: 'on_hold',
+        requiredRole: 'clerk',
+        totalPaise: 5000,
+        holdReason: 'AWAITING_DOCUMENT',
+      },
+      actor: { role: 'manager', approvalLimitPaise: null },
+      ...o,
+    });
+  it('a manager releases it with a reason; the invoice is routed again, never approved', () => {
+    expect(decide(held2())).toEqual({ ok: true, nextStatus: 'reroute', waive: [] });
+  });
+  it('a release needs a reason', () => {
+    expect(fail(decide(held2({ reason: ' ' })))).toBe('VALIDATION_FAILED');
+  });
+  it('a clerk cannot release it, whatever their limit', () => {
+    expect(fail(decide(held2({ actor: { role: 'clerk', approvalLimitPaise: null } })))).toBe(
+      'FORBIDDEN_ROLE',
+    );
+  });
+  it('it cannot be approved or held while it waits; it can be rejected', () => {
+    for (const action of ['approve', 'hold', 'request_credit_note'] as const) {
+      expect(fail(decide(held2({ action })))).toBe('INVALID_STATE');
+    }
+    expect(decide(held2({ action: 'reject' })).ok).toBe(true);
+  });
+});
+
 describe('allowedDecisions', () => {
   const inv = (status: string, holdReason: Hold | null = null, requiredRole: Role = 'clerk') => ({
     status,
@@ -452,6 +491,16 @@ describe('allowedDecisions', () => {
       actor: as('clerk'),
     });
     expect(got).toEqual(['hold']);
+  });
+  it('a hold for a missing document: a manager may release or reject, a clerk only reject', () => {
+    const wait = inv('on_hold', 'AWAITING_DOCUMENT');
+    expect(allowedDecisions({ invoice: wait, exceptions: [], actor: as('manager') })).toEqual([
+      'reject',
+      'release',
+    ]);
+    expect(allowedDecisions({ invoice: wait, exceptions: [], actor: as('clerk') })).toEqual([
+      'reject',
+    ]);
   });
   it('a manual hold: release (any role) and reject', () => {
     expect(
