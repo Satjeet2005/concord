@@ -164,3 +164,56 @@ def test_a_run_inside_the_cap_is_complete(tmp_path):
         )
     assert report["requests"]["stopped"] is None
     assert report["requests"]["skipped_invoices"] == []
+
+
+def test_a_probe_failure_stops_cleanly_with_a_partial_report(tmp_path):
+    from evals.runner import ProbeError
+
+    split = make_split(tmp_path, n_problem=1, n_clean=3)
+    calls = {"n": 0}
+
+    def probe():
+        calls["n"] += 1
+        if calls["n"] >= 3:
+            raise ProbeError("network")
+        return 10
+
+    with serve_stub() as url:
+        report = run(
+            split,
+            base_url=url,
+            ci_token="t",
+            poll_seconds=0.01,
+            timeout_seconds=10,
+            batch_size=2,
+            max_requests=100,
+            requests_per_case=0,
+            request_probe=probe,
+        )
+    r = report["requests"]
+    assert "cannot be checked" in r["stopped"]
+    assert len(r["scored_invoices"]) == 2 and len(r["skipped_invoices"]) == 2
+
+
+def test_score_batches_scores_finished_batches_and_sends_nothing(tmp_path, monkeypatch):
+    import httpx
+
+    ids: list[str] = []
+    real = httpx.Client.post
+
+    def spy(self, url, *a, **kw):
+        res = real(self, url, *a, **kw)
+        if str(url) == "/v1/batches":
+            ids.append(res.json()["batchId"])
+        return res
+
+    split = make_split(tmp_path, n_problem=1, n_clean=3)
+    monkeypatch.setattr(httpx.Client, "post", spy)
+    with serve_stub() as url:
+        run(split, base_url=url, ci_token="t", poll_seconds=0.01, timeout_seconds=10, batch_size=2)
+        monkeypatch.setattr(
+            httpx.Client, "post", lambda *a, **k: (_ for _ in ()).throw(AssertionError("sent"))
+        )
+        report = run(split, base_url=url, ci_token="t", existing_batches=ids[:1])
+    assert report["metrics"]["invoices"] == 2
+    assert len(report["requests"]["skipped_invoices"]) == 2

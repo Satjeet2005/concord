@@ -20,6 +20,10 @@ WORST_REQUESTS_PER_INVOICE = (
 REQUESTS_PER_CASE = 3  # classify, extract, agent: the planning estimate for the request budget
 
 
+class ProbeError(Exception):
+    """The request count could not be read."""
+
+
 def _outcome(detail: dict[str, Any]) -> InvoiceOutcome:
     fields = {
         k: (v.get("norm") if isinstance(v, dict) else v)
@@ -67,6 +71,7 @@ def run(
     placeholder_pdfs: bool = False,
     request_probe: Callable[[], int] | None = None,
     worst_per_invoice: int = WORST_REQUESTS_PER_INVOICE,
+    existing_batches: list[str] | None = None,
 ) -> dict[str, Any]:
     labels: list[CaseLabel] = load_labels(split_dir)
     if slice_n is not None:
@@ -83,17 +88,36 @@ def run(
     headers = {"authorization": f"Bearer {bearer}"} if bearer else {}
     results: dict[str, InvoiceOutcome] = {}
     submitted: set[str] = set()
-    start_count = request_probe() if request_probe else 0
+    try:
+        start_count = request_probe() if request_probe and not existing_batches else 0
+    except ProbeError as e:
+        raise SystemExit(f"{e}; nothing was sent") from e
     used = 0
     stopped: str | None = None
     with httpx.Client(base_url=base_url, headers=headers, timeout=60) as http:
         names = list(by_name)
         # Small batches, one after another, keep a fresh run under the provider's per-minute limit.
         size = max(1, min(batch_size, MAX_FILES_PER_BATCH))
-        for i in range(0, len(names), size):
+        for done_id in existing_batches or []:
+            # Recovery: score batches an earlier run already finished; no request is sent.
+            items = http.get(f"/v1/batches/{done_id}/invoices").raise_for_status().json()["items"]
+            for item in items:
+                detail = http.get(f"/v1/invoices/{item['id']}").raise_for_status().json()
+                lab = by_name.get(item["filename"])
+                if lab:
+                    submitted.add(lab.key)
+                    results[lab.key] = _outcome(detail)
+            stopped = f"scored {len(existing_batches or [])} existing batches; nothing was sent"
+        for i in range(0, len(names) if not existing_batches else 0, size):
             group = names[i : i + size]
-            if request_probe:
-                used = request_probe() - start_count
+            if request_probe and not existing_batches:
+                try:
+                    used = request_probe() - start_count
+                except ProbeError as e:
+                    stopped = (
+                        f"stopped before batch {i // size + 1}: {e}; the cap cannot be checked"
+                    )
+                    break
                 if used + len(group) * worst_per_invoice > max_requests:
                     stopped = (
                         f"stopped before batch {i // size + 1}: {used} requests used and the batch "
@@ -129,8 +153,11 @@ def run(
                 lab = by_name.get(item["filename"])
                 if lab:
                     results[lab.key] = _outcome(detail)
-    if request_probe:
-        used = request_probe() - start_count
+    if request_probe and not existing_batches:
+        try:
+            used = request_probe() - start_count
+        except ProbeError:
+            used = None  # type: ignore[assignment]
     if stopped:
         labels = [lab for lab in labels if lab.key in submitted]
     metrics = score(labels, results)
@@ -144,7 +171,7 @@ def run(
         "prompt_version": max(set(versions), key=versions.count) if versions else None,
         "requests": {
             "probe": request_probe is not None,
-            "used": used if request_probe else None,
+            "used": used if request_probe and not existing_batches else None,
             "cap": max_requests,
             "estimate": estimate,
             "stopped": stopped,
@@ -255,6 +282,6 @@ def d1_request_probe(db: str = "concord-staging-db", env: str = "staging") -> Ca
             except (ValueError, KeyError, IndexError, TypeError):
                 last = (out.stdout or out.stderr)[:200]
                 time.sleep(3)
-        raise SystemExit(f"cannot read the request count, so the cap cannot be enforced: {last}")
+        raise ProbeError(f"cannot read the request count ({last.strip()[:80]})")
 
     return probe

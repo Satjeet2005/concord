@@ -50,6 +50,10 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Do not read the staging request count (the cap is then only the planning estimate).",
     )
+    p.add_argument(
+        "--score-batches",
+        help="Comma-separated batch ids an earlier run finished: score them, send nothing.",
+    )
     p.add_argument("--slice", type=int, default=None, help="Run only the first N cases.")
     return p
 
@@ -82,6 +86,7 @@ def main(argv: list[str] | None = None) -> int:
             slice_n=args.slice,
             max_requests=args.max_requests,
             batch_size=args.batch_size,
+            existing_batches=args.score_batches.split(",") if args.score_batches else None,
             requests_per_case=0 if args.stub else REQUESTS_PER_CASE,
             placeholder_pdfs=args.stub,
             request_probe=None if args.stub or args.no_probe else d1_request_probe(),
