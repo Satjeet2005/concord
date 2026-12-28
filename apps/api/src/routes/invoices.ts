@@ -347,7 +347,12 @@ export const invoiceRoutes = new Hono<UserVars>()
       .insert(fieldExtractions)
       .values(row)
       .onConflictDoUpdate({
-        target: fieldExtractions.id,
+        target: [
+          fieldExtractions.invoiceId,
+          fieldExtractions.lineNo,
+          fieldExtractions.field,
+          fieldExtractions.promptVersion,
+        ],
         set: { valueRaw: raw, valueNorm: String(norm) },
       });
     await applyFieldToRow(db, {

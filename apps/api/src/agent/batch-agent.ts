@@ -7,6 +7,7 @@ import {
   type Launcher,
   type OrchestratorRecord,
   type OrchestratorStore,
+  type Report,
 } from '../pipeline/orchestrator';
 import { buildBatchState, instanceId, type StageParams } from '../pipeline/stages';
 
@@ -14,6 +15,8 @@ const ORCH_KEY = 'orchestrator';
 /** Seconds a sample batch may be in processing before the watchdog looks, and again before it fails it. */
 const SAMPLE_WATCH_SECONDS = 300;
 const UPLOAD_WATCH_SECONDS = 900;
+/** The live state is written to storage at most this often (decision 0047). */
+const FLUSH_MS = 2000;
 
 /**
  * One BatchAgent per batch: it owns the live state and the WebSocket clients and orders the stages
@@ -29,27 +32,65 @@ export class BatchAgent extends Agent<Env, BatchState> {
     counts: emptyCounts(),
   };
 
+  // Storage writes are the scarce thing on the free plan (100,000 rows a day; decision 0047). Every
+  // `setState` is two rows, every Workflow the SDK tracks about ten, every queue item three or four.
+  // So: the live state is kept in memory and written at most every FLUSH_MS and at stage ends; the
+  // Workflows are started without SDK tracking (the orchestrator record already knows them); reports
+  // of ended instances are collected and handled together by one queue item.
+  private live: BatchState | null = null;
+  private lastFlush = 0;
+  private reports: Report[] = [];
+  private drainQueued = false;
+  private orch: BatchOrchestrator | null = null;
+  private watchId: string | null = null;
+
+  private current(): BatchState {
+    return this.live ?? this.state;
+  }
+
+  /** Persists (and syncs to the clients) the live state: now when forced, else at most every FLUSH_MS. */
+  private flush(force: boolean): void {
+    if (!this.live) return;
+    const now = Date.now();
+    if (!force && now - this.lastFlush < FLUSH_MS) return;
+    this.lastFlush = now;
+    this.setState(this.live);
+  }
+
   private async orchestrator(): Promise<BatchOrchestrator> {
+    if (this.orch) return this.orch;
     const deps = await pipelineDeps(this.env, (e) => void this.broadcast(JSON.stringify(e)));
     const launcher: Launcher = {
       launch: async (id, params) => {
-        if (this.getWorkflow(id)) return;
         try {
-          await this.runWorkflow('RECONCILE', params, { id });
+          await this.env.RECONCILE.create({
+            id,
+            // What `runWorkflow` adds so the instance can call this Agent back (agents 0.x
+            // `workflowCreateOptions`); the instance is not tracked in the Agent's own table.
+            params: {
+              ...params,
+              __agentName: this.name,
+              __agentBinding: 'BATCH_AGENT',
+              __workflowName: 'RECONCILE',
+              __agentOrigin: { kind: 'agent', version: 1, binding: 'BATCH_AGENT', name: this.name },
+            },
+          });
         } catch (e) {
           // A double start finds the existing instance; any other error is real.
-          if (!this.getWorkflow(id)) throw e;
+          try {
+            await this.env.RECONCILE.get(id);
+          } catch {
+            throw e;
+          }
         }
       },
-      status: (id) => {
-        const st = this.getWorkflow(id)?.status;
-        return st === 'complete'
-          ? 'complete'
-          : st === 'errored'
-            ? 'errored'
-            : st
-              ? 'running'
-              : 'unknown';
+      status: async (id) => {
+        try {
+          const st = (await (await this.env.RECONCILE.get(id)).status()).status;
+          return st === 'complete' ? 'complete' : st === 'errored' ? 'errored' : 'running';
+        } catch {
+          return 'unknown';
+        }
       },
     };
     const store: OrchestratorStore = {
@@ -58,21 +99,41 @@ export class BatchAgent extends Agent<Env, BatchState> {
         await this.ctx.storage.put(ORCH_KEY, r);
       },
     };
-    return new BatchOrchestrator(deps, launcher, store);
+    this.orch = new BatchOrchestrator(deps, launcher, store);
+    return this.orch;
   }
 
-  private async refresh(status: BatchState['status']): Promise<void> {
+  /** Rebuilds the state from D1 into the live copy; `force` writes it now. */
+  private async refresh(status: BatchState['status'], force = false): Promise<void> {
     const deps = await pipelineDeps(this.env, () => {});
-    this.setState(await buildBatchState(deps, this.state.batchId, status));
+    this.live = await buildBatchState(deps, this.current().batchId, status);
+    this.flush(force);
   }
 
   /** Starts the batch's ingest instances. A second call finds the stored record and does nothing. */
   async start(batchId: string): Promise<{ workflowId: string }> {
-    this.setState({ ...this.state, batchId, status: 'processing' });
+    this.live = { ...this.current(), batchId, status: 'processing' };
+    this.flush(true);
     await (await this.orchestrator()).start(batchId);
-    await this.refresh('processing');
-    await this.schedule(await this.watchSeconds(batchId), 'watchdog', { batchId, attempt: 1 });
+    await this.refresh('processing', true);
+    await this.watch(batchId, 1);
     return { workflowId: batchId };
+  }
+
+  /** The one watchdog schedule of the batch; it is removed when the batch ends. */
+  private async watch(batchId: string, attempt: number): Promise<void> {
+    const sch = await this.schedule(await this.watchSeconds(batchId), 'watchdog', {
+      batchId,
+      attempt,
+    });
+    this.watchId = sch.id;
+  }
+
+  private async unwatch(): Promise<void> {
+    if (!this.watchId) return;
+    const id = this.watchId;
+    this.watchId = null;
+    await this.cancelSchedule(id).catch(() => {});
   }
 
   /** How long a batch may stay in processing before the watchdog looks (decision 0046). */
@@ -88,9 +149,10 @@ export class BatchAgent extends Agent<Env, BatchState> {
    * the second wait it is failed with a reason, so it never stays in processing for good.
    */
   async watchdog(p: { batchId: string; attempt: number }): Promise<void> {
+    this.watchId = null;
     const orch = await this.orchestrator();
     if (await orch.resume()) {
-      await this.refresh('done');
+      await this.refresh('done', true);
       return;
     }
     const row = await this.env.DB.prepare('SELECT status FROM batches WHERE id = ?1')
@@ -98,16 +160,13 @@ export class BatchAgent extends Agent<Env, BatchState> {
       .first<{ status: string | null }>();
     if (row?.status === 'done' || row?.status === 'failed') return;
     if (p.attempt === 1) {
-      await this.schedule(await this.watchSeconds(p.batchId), 'watchdog', {
-        batchId: p.batchId,
-        attempt: 2,
-      });
+      await this.watch(p.batchId, 2);
       return;
     }
     const outcome = await orch.abandon(
       'The batch did not finish in time; a resume did not help. Upload the files again.',
     );
-    await this.refresh(outcome === 'done' ? 'done' : 'failed');
+    await this.refresh(outcome === 'done' ? 'done' : 'failed', true);
   }
 
   /** Starts a reprocess instance (US-11). The id is deterministic, so asking twice finds the first run. */
@@ -131,7 +190,7 @@ export class BatchAgent extends Agent<Env, BatchState> {
    */
   async publish(e: ConcordEvent): Promise<void> {
     this.broadcast(JSON.stringify(e));
-    if (this.state.batchId) await this.refresh(this.state.status);
+    if (this.current().batchId) await this.refresh(this.current().status, true);
   }
 
   /** A step event from an instance: set the document's entry (never increment) and pass it on. */
@@ -140,11 +199,12 @@ export class BatchAgent extends Agent<Env, BatchState> {
     if (!parsed.success) return;
     const e = parsed.data;
     if (e.type === 'step') {
-      const prev = this.state.docs[e.docId];
-      this.setState({
-        ...this.state,
+      const cur = this.current();
+      const prev = cur.docs[e.docId];
+      this.live = {
+        ...cur,
         docs: {
-          ...this.state.docs,
+          ...cur.docs,
           [e.docId]: {
             kind: prev?.kind ?? null,
             ...((e.invoiceId ?? prev?.invoiceId)
@@ -155,37 +215,55 @@ export class BatchAgent extends Agent<Env, BatchState> {
             ...(e.status === 'failed' && e.summary ? { error: e.summary } : {}),
           } as BatchState['docs'][string],
         },
-      });
+      };
+      this.flush(false);
     }
+    // The event itself reaches the clients now; the stored state only follows at the next flush.
     this.broadcast(JSON.stringify(e));
   }
 
-  // An instance's report is queued, not handled in the callback: replayed instances end within a
-  // second, and handling each report in the request that delivered it nested the next stage's
-  // launches inside it until the runtime refused ("Subrequest depth limit exceeded"). The queue runs
-  // each report from its own invocation, one at a time, and retries a failed one.
+  // An instance's report is collected, not handled in the callback: replayed instances end within
+  // a second, and handling each in the request that delivered it nested the next stage's launches
+  // inside it until the runtime refused ("Subrequest depth limit exceeded"). One queue item (its
+  // own invocation, retried when it fails) handles everything collected so far. A report lost with
+  // the Durable Object's memory is settled by the watchdog from the Workflow's own status.
   override async onWorkflowComplete(_name: string, id: string): Promise<void> {
-    await this.queueReport(id, null);
+    await this.collect({ id, error: null });
   }
 
   override async onWorkflowError(_name: string, id: string, error: string): Promise<void> {
-    console.log(`batch ${this.state.batchId}: instance ${id} errored: ${error.slice(0, 200)}`);
-    await this.queueReport(id, error);
+    console.log(`batch ${this.current().batchId}: instance ${id} errored: ${error.slice(0, 200)}`);
+    await this.collect({ id, error });
   }
 
-  private async queueReport(id: string, error: string | null): Promise<void> {
-    await this.queue<{ id: string; error: string | null }>(
-      'processReport',
-      { id, error },
-      { id: `report:${id}`, retry: { maxAttempts: 6, baseDelayMs: 500, maxDelayMs: 10_000 } },
+  private async collect(r: Report): Promise<void> {
+    this.reports.push(r);
+    if (this.drainQueued) return;
+    this.drainQueued = true;
+    await this.queue(
+      'drain',
+      {},
+      { retry: { maxAttempts: 6, baseDelayMs: 500, maxDelayMs: 10_000 } },
     );
   }
 
-  /** Runs from the queue. */
-  async processReport(p: { id: string; error: string | null }): Promise<void> {
-    const orch = await this.orchestrator();
-    await orch.onInstanceDone(p.id, p.error);
-    const rec = await this.ctx.storage.get<OrchestratorRecord>(ORCH_KEY);
-    await this.refresh(rec?.stage === 'done' ? 'done' : 'processing');
+  /** Runs from the queue: every report collected so far, then one refresh. */
+  async drain(): Promise<void> {
+    this.drainQueued = false;
+    const batch = this.reports.splice(0);
+    if (batch.length === 0) return;
+    try {
+      const orch = await this.orchestrator();
+      await orch.onInstancesDone(batch);
+      const rec = await this.ctx.storage.get<OrchestratorRecord>(ORCH_KEY);
+      const done = rec?.stage === 'done';
+      await this.refresh(done ? 'done' : 'processing', done);
+      if (done) await this.unwatch();
+    } catch (e) {
+      // Keep them for the queue's retry of this item.
+      this.reports.unshift(...batch);
+      this.drainQueued = true;
+      throw e;
+    }
   }
 }

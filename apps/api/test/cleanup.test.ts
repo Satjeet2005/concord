@@ -61,7 +61,7 @@ describe('cleanupSamples (the daily cron, decision 0043)', () => {
       createdAt,
     );
     await q(
-      "INSERT INTO field_extractions (id, invoice_id, field, line_no) VALUES (?1,?2,'invoiceNumber',0)",
+      "INSERT INTO field_extractions (id, invoice_id, field, line_no, prompt_version) VALUES (?1,?2,'invoiceNumber',0,'extract.invoice@v4')",
       `fe_${batch}`,
       `inv_${batch}`,
     );

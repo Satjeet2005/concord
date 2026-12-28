@@ -187,14 +187,20 @@ export const invoiceLines = sqliteTable('invoice_lines', {
 
 // --- Evidence and results ----------------------------------------------------------------------
 
+/**
+ * One row per extracted value. The key is the composite below and the table is WITHOUT ROWID
+ * (migration 0005): a row is one B-tree write instead of three (table, primary key and unique
+ * key). Field rows are the bulk of a batch's D1 writes (decision 0047). `id` is kept as a plain
+ * column (deterministic, nothing looks it up).
+ */
 export const fieldExtractions = sqliteTable(
   'field_extractions',
   {
-    id: text('id').primaryKey(),
-    invoiceId: text('invoice_id'),
-    /** 0 is a header field. NOT NULL so the UNIQUE key below works (NULLs are all distinct). */
+    id: text('id').notNull(),
+    invoiceId: text('invoice_id').notNull(),
+    /** 0 is a header field. */
     lineNo: integer('line_no').notNull().default(0),
-    field: text('field'),
+    field: text('field').notNull(),
     valueRaw: text('value_raw'),
     valueNorm: text('value_norm'),
     /** JSON int[] */
@@ -205,9 +211,9 @@ export const fieldExtractions = sqliteTable(
     confidence: real('confidence'),
     grounded: integer('grounded'),
     attempt: integer('attempt'),
-    promptVersion: text('prompt_version'),
+    promptVersion: text('prompt_version').notNull(),
   },
-  (t) => [unique('field_extractions_key').on(t.invoiceId, t.lineNo, t.field, t.promptVersion)],
+  (t) => [primaryKey({ columns: [t.invoiceId, t.lineNo, t.field, t.promptVersion] })],
 );
 
 export const lineMatches = sqliteTable(

@@ -27,6 +27,12 @@ export interface OrchestratorRecord {
   params?: Record<string, StageParams>;
 }
 
+/** One instance's end: `error` is null when it completed. */
+export interface Report {
+  id: string;
+  error: string | null;
+}
+
 export interface OrchestratorStore {
   load(): Promise<OrchestratorRecord | null>;
   save(r: OrchestratorRecord): Promise<void>;
@@ -36,7 +42,14 @@ export interface Launcher {
   /** Starts one Workflow instance. Starting an id that already exists must be harmless. */
   launch(id: string, params: StageParams): Promise<void>;
   /** The Workflow's own view of an instance, when it can be asked: a report may have been lost. */
-  status?(id: string): 'running' | 'complete' | 'errored' | 'unknown';
+  status?(
+    id: string,
+  ):
+    | Promise<'running' | 'complete' | 'errored' | 'unknown'>
+    | 'running'
+    | 'complete'
+    | 'errored'
+    | 'unknown';
 }
 
 /**
@@ -71,7 +84,7 @@ export class BatchOrchestrator {
     let rec = await this.store.load();
     if (!rec) return false;
     for (const id of [...rec.pending]) {
-      const st = this.launcher.status?.(id);
+      const st = await this.launcher.status?.(id);
       if (st === 'complete') await this.onInstanceDone(id, null);
       else if (st === 'errored') await this.onInstanceDone(id, 'workflow ended in error');
     }
@@ -119,18 +132,31 @@ export class BatchOrchestrator {
 
   /** An instance ended. `error` is set when it errored; null when it completed. */
   async onInstanceDone(id: string, error: string | null): Promise<void> {
+    await this.onInstancesDone([{ id, error }]);
+  }
+
+  /**
+   * Several instances ended: one write of the record and at most one advance, however many
+   * reports there are (decision 0047). A report already counted finishes what it triggered.
+   */
+  async onInstancesDone(reports: Report[]): Promise<void> {
     const rec = await this.store.load();
     if (!rec || rec.stage === 'done') return;
-    if (!rec.pending.includes(id)) {
+    let counted = false;
+    for (const { id, error } of reports) {
+      if (!rec.pending.includes(id)) continue;
+      counted = true;
+      rec.pending = rec.pending.filter((p) => p !== id);
+      if (error !== null) {
+        rec.failed[id] = error.slice(0, 200);
+        await this.recordFailure(rec, id);
+      }
+    }
+    if (!counted) {
       // A report the orchestrator has already counted. When the work it triggered threw (the next
       // stage's planning or a launch), the Workflow repeats this report: finish that work.
       await this.redrive(rec);
       return;
-    }
-    rec.pending = rec.pending.filter((p) => p !== id);
-    if (error !== null) {
-      rec.failed[id] = error.slice(0, 200);
-      await this.recordFailure(rec, id);
     }
     await this.store.save(rec);
     if (rec.pending.length === 0) await this.advance(rec);

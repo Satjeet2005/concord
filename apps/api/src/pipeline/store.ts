@@ -186,7 +186,12 @@ export async function saveExtraction(
         .insert(fieldExtractions)
         .values(rows)
         .onConflictDoUpdate({
-          target: fieldExtractions.id,
+          target: [
+            fieldExtractions.invoiceId,
+            fieldExtractions.lineNo,
+            fieldExtractions.field,
+            fieldExtractions.promptVersion,
+          ],
           set: {
             valueRaw: sql`excluded.value_raw`,
             valueNorm: sql`excluded.value_norm`,

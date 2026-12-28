@@ -243,7 +243,12 @@ describe('pipeline writes are upserts on deterministic ids', () => {
         .insert(schema.fieldExtractions)
         .values({ id: fe, invoiceId: inv, field: 'total', promptVersion: 'v1', attempt: pass })
         .onConflictDoUpdate({
-          target: schema.fieldExtractions.id,
+          target: [
+            schema.fieldExtractions.invoiceId,
+            schema.fieldExtractions.lineNo,
+            schema.fieldExtractions.field,
+            schema.fieldExtractions.promptVersion,
+          ],
           set: { attempt: sql`excluded.attempt` },
         });
       await t.db

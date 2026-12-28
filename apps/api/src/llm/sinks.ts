@@ -4,10 +4,13 @@ import { llmCalls } from '../db/schema';
 import { recordUsage, usageOn } from '../usage';
 import type { LlmLogRow, LlmSink } from './call';
 
-/** The Worker's sink: `llm_calls` rows (upsert on the deterministic id) and `model_usage` counters. */
+/** The Worker's sink: `llm_calls` rows (upsert on the deterministic id, none for replays) and `model_usage` counters. */
 export function d1Sink(db: Db): LlmSink {
   return {
     async log(row: LlmLogRow) {
+      // A replayed answer cost nothing and asked no one: a sample batch writes no row for it
+      // (decision 0047; each row is two D1 writes, a sample batch replays about thirty).
+      if (row.source === 'replay') return;
       const values = { ...row, cacheHit: row.cacheHit ? 1 : 0 };
       await db
         .insert(llmCalls)
