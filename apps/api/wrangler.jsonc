@@ -15,6 +15,16 @@
   "workers_dev": true,
   "preview_urls": false,
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BatchAgent"] }],
+  "assets": {
+    // The web app (apps/web, SPA build) is served by this Worker: same origin, no CORS. The Worker runs
+    // first for every path except /assets/*, which the assets service answers itself, so a missing
+    // hashed file is a real 404. src/web.ts serves the files and falls back to index.html for page
+    // navigations (the client router). /v1/* and /agents/* never reach it.
+    "directory": "../web/build/client",
+    "binding": "ASSETS",
+    "not_found_handling": "none",
+    "run_worker_first": ["/*", "!/assets/*"]
+  },
 
   // Local development
   // Daily cleanup of sample batches older than 24 h (decision 0043), 02:00 IST.
@@ -44,6 +54,12 @@
       "name": "concord-api-staging",
       "workers_dev": true,
       "preview_urls": false,
+      "assets": {
+        "directory": "../web/build/client",
+        "binding": "ASSETS",
+        "not_found_handling": "none",
+        "run_worker_first": ["/*", "!/assets/*"]
+      },
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BatchAgent"] }],
       // Daily cleanup of sample batches older than 24 h (decision 0043), 02:00 IST.
       "triggers": { "crons": ["30 20 * * *"] },
@@ -77,6 +93,12 @@
       "name": "concord-api-production",
       "workers_dev": true,
       "preview_urls": false,
+      "assets": {
+        "directory": "../web/build/client",
+        "binding": "ASSETS",
+        "not_found_handling": "none",
+        "run_worker_first": ["/*", "!/assets/*"]
+      },
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BatchAgent"] }],
       // Daily cleanup of sample batches older than 24 h (decision 0043), 02:00 IST.
       "triggers": { "crons": ["30 20 * * *"] },

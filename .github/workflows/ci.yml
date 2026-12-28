@@ -23,6 +23,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The Worker serves the web build as static assets (T-27): it is built first, as a deploy would.
+      - name: Build the web app
+        run: pnpm build:web
+        if: hashFiles('apps/web/package.json') != ''
       - run: pnpm check
       - name: Web build has no fixture leak
         run: pnpm --filter @concord/web test:build

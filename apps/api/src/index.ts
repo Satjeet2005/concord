@@ -6,6 +6,7 @@ import { cleanupSamples } from './cleanup';
 import type { Env } from './env';
 import { setBatchStarter } from './routes/batches';
 import { setEventPublisher, setReprocessStarter } from './routes/invoices';
+import { serveWeb } from './web';
 import { ReconcileWorkflow } from './workflow/reconcile-workflow';
 
 export { BatchAgent, ReconcileWorkflow };
@@ -60,7 +61,10 @@ export default {
       }
       return new Response(null, { status: 101, webSocket: routed.webSocket, headers });
     }
-    return routed ?? app.fetch(request, env, ctx);
+    if (routed) return routed;
+    // Everything outside /v1 is the web app.
+    if (!new URL(request.url).pathname.startsWith('/v1/')) return serveWeb(request, env.ASSETS);
+    return app.fetch(request, env, ctx);
   },
   // The daily cron (wrangler `triggers.crons`): sample batches older than 24 h are deleted.
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
