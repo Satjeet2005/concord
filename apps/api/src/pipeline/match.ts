@@ -475,14 +475,25 @@ export async function matchGroup(
     await db.batch(stmts as unknown as Parameters<typeof db.batch>[0]);
     written += excs.length;
     if (r.docId) docIds.push(r.docId);
-    await deps.report({
-      v: 1,
-      type: 'invoice.status',
-      invoiceId: r.id,
-      status: nextStatus,
-      amountAtRiskPaise: risk,
-      exceptionCodes: [...new Set(excs.map((e) => e.code))],
-    });
+    // One event per change: a re-evaluation that finds nothing new says nothing.
+    const codesNow = [...new Set(excs.map((e) => e.code))].sort();
+    const codesBefore = [
+      ...new Set(existing.filter((e) => (e.status ?? 'open') === 'open').map((e) => e.code ?? '')),
+    ].sort();
+    const changed =
+      nextStatus !== r.status ||
+      risk !== (r.amountAtRiskPaise ?? 0) ||
+      codesNow.join() !== codesBefore.join();
+    if (changed) {
+      await deps.report({
+        v: 1,
+        type: 'invoice.status',
+        invoiceId: r.id,
+        status: nextStatus,
+        amountAtRiskPaise: risk,
+        exceptionCodes: codesNow,
+      });
+    }
   }
   return { invoices: rows.length, exceptions: written, docIds };
 }
