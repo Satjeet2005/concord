@@ -1,4 +1,4 @@
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Check } from 'lucide-react';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { useSampleBatch } from '../drop/useSampleBatch';
 import { Brand } from './Brand';
@@ -116,44 +116,57 @@ export function LandingPage() {
 
         <main
           ref={hero}
-          className={`flex flex-1 flex-col items-center justify-center px-2 py-10 text-center transition-opacity duration-500 ${trace ? 'invisible opacity-0' : ''}`}
+          className={`flex flex-1 flex-col items-center justify-center px-2 pt-2 pb-[calc(0.5rem+8vh)] text-center transition-opacity duration-500 ${trace ? 'invisible opacity-0' : ''}`}
         >
-          <div className="pointer-events-auto max-w-3xl">
+          <div className="pointer-events-auto max-w-[1100px]">
             <h1
               ref={title}
-              className="landing-reveal leading-[1.01] select-none"
-              style={delay(0.18)}
+              className="select-none text-[clamp(3.2rem,min(7.4vw,12vh),6.75rem)] leading-[0.94] tracking-[-0.048em]"
             >
-              <span className="block text-[clamp(2.65rem,5.8vw,5.1rem)] font-normal tracking-[-0.038em] text-ink-secondary">
+              <span
+                className="landing-reveal block font-light whitespace-nowrap text-ink-secondary"
+                style={delay(0)}
+              >
                 Proving every rupee,
               </span>
-              <span className="mt-0.5 block text-[clamp(2.65rem,5.8vw,5.1rem)] font-medium tracking-[-0.042em] text-ink">
-                line by line.
+              <span
+                className="landing-reveal block font-medium whitespace-nowrap text-ink"
+                style={delay(0.08)}
+              >
+                <span className="relative inline-block">
+                  line by line
+                  <span
+                    aria-hidden="true"
+                    className="ledger-rule bg-hatch-emerald absolute right-0 left-0 -bottom-[0.2em] h-[6px] origin-left rounded-[3px]"
+                  />
+                  <Check
+                    aria-hidden="true"
+                    className="ledger-check absolute -right-[22px] -bottom-[calc(0.2em+5px)] size-[14px] text-check-green"
+                    strokeWidth={2}
+                  />
+                </span>
+                .
               </span>
             </h1>
-            {stats.timing && (
+            <div className="mx-auto mt-[44px] max-w-[600px]">
               <p
-                className="landing-reveal mx-auto mt-3 font-mono text-[11.5px] tracking-[0.02em] text-ink-secondary tabular-nums"
-                style={delay(0.18)}
-                title={`Measured on staging; ${stats.timing.source}`}
+                className="landing-reveal text-[19px] leading-snug font-medium tracking-[-0.01em] text-ink"
+                style={delay(0.2)}
               >
-                ~{Math.round(stats.timing.perInvoiceSeconds)} s to read an invoice ·{' '}
-                {stats.sample ? `${stats.sample.cases}-case sample` : 'sample batch'} in{' '}
-                {stats.timing.sampleBatchSeconds} s on the free tier
+                Three-way matching for Indian accounts payable.
               </p>
-            )}
-            <p
-              className="landing-reveal mx-auto mt-4 max-w-[600px] text-[14px] leading-[1.5] text-ink-secondary sm:text-[15px]"
-              style={delay(0.18)}
-            >
-              Three-way matching for Indian accounts payable. The model reads each PO, goods receipt
-              and GST invoice and explains what it found; plain code checks the GSTIN, does the tax
-              maths and makes every decision, with every value traced to its place in the PDF.
-            </p>
+              <p
+                className="landing-reveal mt-2 text-[15px] leading-[1.55] text-ink-body"
+                style={delay(0.26)}
+              >
+                The model reads every PO, goods receipt and GST invoice. Plain code checks GSTIN and
+                tax and makes each decision — every value traced back to the PDF.
+              </p>
+            </div>
 
             <div
-              className="landing-reveal mt-6 flex flex-wrap items-center justify-center gap-3"
-              style={delay(0.3)}
+              className="landing-reveal mt-8 flex flex-wrap items-center justify-center gap-3"
+              style={delay(0.32)}
             >
               <button
                 ref={magnet}
@@ -197,8 +210,9 @@ export function LandingPage() {
             <button
               type="button"
               onClick={() => setModal('demo')}
-              className="landing-reveal mx-auto mt-6 block w-full max-w-[412px] cursor-pointer rounded-[18px] border-0 bg-surface/92 px-4 py-3 text-left shadow-sticky backdrop-blur-md transition-colors hover:bg-surface"
-              style={delay(0.44)}
+              title={`Measured on the free tier; ${stats.timing?.source ?? ''}`}
+              className="landing-reveal mx-auto mt-7 block w-full max-w-[412px] cursor-pointer rounded-[18px] border-0 bg-surface/92 px-4 py-3 text-left shadow-sticky backdrop-blur-md transition-colors hover:bg-surface"
+              style={delay(0.38)}
             >
               <div className="mb-2 flex items-center justify-between gap-3 text-[11.5px]">
                 <span className="font-mono text-[10px] tracking-[0.07em] text-ink-muted uppercase">
@@ -218,15 +232,19 @@ export function LandingPage() {
                   <span className="h-full rounded-[2.5px] bg-variance" style={{ flex: wrong }} />
                 )}
               </div>
-              <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-border pt-2 text-[11px] tabular-nums">
-                <span className="text-ink-muted">
+              <div className="mt-2.5 border-t border-border pt-2 text-[11px]">
+                <span className="block text-ink-muted">
                   No sign-up
                   {stats.sample &&
                     ` · sample batch: ${stats.sample.files} files, ${stats.sample.cases} cases`}
                 </span>
-                <span className="font-mono text-[10.5px] font-medium text-proven-ink">
-                  {stats.falseApprovals} false approvals
-                </span>
+                {stats.timing && (
+                  <span className="mt-0.5 block font-mono text-[11px] tabular-nums text-ink-muted">
+                    ~{Math.round(stats.timing.perInvoiceSeconds)} s to read an invoice ·{' '}
+                    {stats.sample ? `${stats.sample.cases}-case sample` : 'sample batch'} in{' '}
+                    {stats.timing.sampleBatchSeconds} s
+                  </span>
+                )}
               </div>
             </button>
           </div>

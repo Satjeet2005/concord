@@ -15,6 +15,10 @@ function token(name: string): string {
 /** Every text-on-background pair the components use. Text must reach 4.5:1 (WCAG AA, small text). */
 const TEXT_PAIRS: [text: string, bg: string][] = [
   ['ink', 'surface'],
+  ['ink-body', 'surface'],
+  ['ink-secondary', 'stage'], // headline line 1 over the landing backdrop
+  ['ink', 'stage'],
+  ['ink-body', 'canvas'],
   ['ink', 'canvas'],
   ['ink', 'tray'],
   ['ink', 'proven-block'],
