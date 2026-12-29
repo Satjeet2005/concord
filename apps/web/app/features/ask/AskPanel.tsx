@@ -36,6 +36,8 @@ export function AskPanel({ onNavigate }: { onNavigate?: () => void }) {
   const [q, setQ] = useState('');
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
+  // Visitor sessions share a daily question cap; past it, asking again today would only be refused.
+  const [dailyLimit, setDailyLimit] = useState(false);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -44,7 +46,7 @@ export function AskPanel({ onNavigate }: { onNavigate?: () => void }) {
 
   async function submit(preset?: string) {
     const question = (preset ?? q).trim();
-    if (!question || busy) return;
+    if (!question || busy || dailyLimit) return;
     setQ('');
     setBusy(true);
     setTurns((ts) => [...ts, { question, text: '', verified: null, links: [], error: null }]);
@@ -59,12 +61,15 @@ export function AskPanel({ onNavigate }: { onNavigate?: () => void }) {
         else patch((t) => ({ ...t, error: e.message }));
       }
     } catch (e) {
+      if (e instanceof ApiError && e.scope === 'visitor-daily') setDailyLimit(true);
       if (!ctl.signal.aborted)
         patch((t) => ({
           ...t,
           error:
             e instanceof ApiError && e.status === 429
-              ? 'Too many questions just now. Try again in a minute.'
+              ? e.scope === 'visitor-daily'
+                ? e.message
+                : 'Too many questions just now. Try again in a minute.'
               : e instanceof Error
                 ? e.message
                 : 'The question failed.',
@@ -101,7 +106,7 @@ export function AskPanel({ onNavigate }: { onNavigate?: () => void }) {
         <Button
           type="submit"
           variant="cta"
-          disabled={busy || q.trim() === ''}
+          disabled={busy || dailyLimit || q.trim() === ''}
           keyHint={<Keycap>↵</Keycap>}
         >
           Ask
@@ -115,7 +120,7 @@ export function AskPanel({ onNavigate }: { onNavigate?: () => void }) {
                 <button
                   type="button"
                   onClick={() => void submit(s.text)}
-                  disabled={busy}
+                  disabled={busy || dailyLimit}
                   className="rounded-full bg-surface px-3.5 py-2 text-[13px] text-ink shadow-pill transition-colors duration-[120ms] hover:bg-surface-subtle disabled:opacity-60"
                 >
                   {s.text}

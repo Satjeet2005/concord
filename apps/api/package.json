@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "//agents": "Keep `agents` pinned to an exact version: BatchAgent launches Workflows with env.RECONCILE.create plus the __agent* params that the SDK's runWorkflow would add (src/agent/workflow-params.ts), which uses SDK internals. test/agents-sdk-pin.test.ts fails when they change. Upgrade on purpose, with that test.",
   "scripts": {
     "dev": "wrangler dev --local",
     "db:generate": "drizzle-kit generate --name init",

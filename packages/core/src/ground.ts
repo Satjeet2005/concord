@@ -36,6 +36,8 @@ export const FIELD_KINDS = {
 } as const satisfies Record<string, FieldKind>;
 
 export type GroundFailure = 'UNKNOWN_SPAN' | 'VALUE_NOT_IN_SPANS' | 'NULL_WITH_SPANS';
+/** Not a grounding result: finishExtraction raises it when a critical total came back null. */
+export type NullBut = 'NULL_BUT_PRINTED';
 
 export interface Citation {
   page: number;

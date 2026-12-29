@@ -10,6 +10,7 @@ import { NAV } from './IconRail';
 export type PaletteInvoice = {
   id: string;
   vendorName: string | null;
+  supplierName?: string | null;
   invoiceNumber: string | null;
 };
 
@@ -77,14 +78,21 @@ export function CommandPalette({
     }).filter((i) => `${i.label} ${i.sub}`.toLowerCase().includes(needle));
     const inv: Item[] = invoices
       .filter((i) =>
-        `${i.vendorName ?? ''} ${i.invoiceNumber ?? ''}`.toLowerCase().includes(needle),
+        `${i.vendorName ?? i.supplierName ?? ''} ${i.invoiceNumber ?? ''}`
+          .toLowerCase()
+          .includes(needle),
       )
       .slice(0, 8)
       .map((i) => ({
         key: i.id,
         group: 'Invoices' as const,
-        label: i.vendorName ?? 'Unknown vendor',
-        sub: i.invoiceNumber ?? '',
+        label: i.vendorName ?? i.supplierName ?? 'Unknown vendor',
+        sub: [
+          i.invoiceNumber,
+          i.vendorName === null && i.supplierName ? 'not in vendor master' : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
         to: `/queue/${i.id}`,
         icon: FileText,
       }));

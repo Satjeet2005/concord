@@ -103,35 +103,47 @@ export const purchaseOrders = sqliteTable('purchase_orders', {
   totalPaise: integer('total_paise'),
 });
 
-export const poLines = sqliteTable('po_lines', {
-  id: text('id').primaryKey(),
-  poId: text('po_id').references(() => purchaseOrders.id),
-  lineNo: integer('line_no'),
-  sku: text('sku'),
-  hsn: text('hsn'),
-  description: text('description'),
-  uom: text('uom'),
-  packSizeMilli: integer('pack_size_milli'),
-  qtyMilli: integer('qty_milli'),
-  unitPricePaise: integer('unit_price_paise'),
-  gstRateBp: integer('gst_rate_bp'),
-});
+export const poLines = sqliteTable(
+  'po_lines',
+  {
+    id: text('id').primaryKey(),
+    poId: text('po_id').references(() => purchaseOrders.id),
+    lineNo: integer('line_no'),
+    sku: text('sku'),
+    hsn: text('hsn'),
+    description: text('description'),
+    uom: text('uom'),
+    packSizeMilli: integer('pack_size_milli'),
+    qtyMilli: integer('qty_milli'),
+    unitPricePaise: integer('unit_price_paise'),
+    gstRateBp: integer('gst_rate_bp'),
+  },
+  (t) => [index('po_lines_po').on(t.poId)],
+);
 
-export const grns = sqliteTable('grns', {
-  id: text('id').primaryKey(),
-  docId: text('doc_id'),
-  grnNumber: text('grn_number').unique(),
-  poId: text('po_id').references(() => purchaseOrders.id),
-  receivedDate: text('received_date'),
-});
+export const grns = sqliteTable(
+  'grns',
+  {
+    id: text('id').primaryKey(),
+    docId: text('doc_id'),
+    grnNumber: text('grn_number').unique(),
+    poId: text('po_id').references(() => purchaseOrders.id),
+    receivedDate: text('received_date'),
+  },
+  (t) => [index('grns_po').on(t.poId)],
+);
 
-export const grnLines = sqliteTable('grn_lines', {
-  id: text('id').primaryKey(),
-  grnId: text('grn_id').references(() => grns.id),
-  poLineId: text('po_line_id').references(() => poLines.id),
-  qtyReceivedMilli: integer('qty_received_milli'),
-  qtyRejectedMilli: integer('qty_rejected_milli'),
-});
+export const grnLines = sqliteTable(
+  'grn_lines',
+  {
+    id: text('id').primaryKey(),
+    grnId: text('grn_id').references(() => grns.id),
+    poLineId: text('po_line_id').references(() => poLines.id),
+    qtyReceivedMilli: integer('qty_received_milli'),
+    qtyRejectedMilli: integer('qty_rejected_milli'),
+  },
+  (t) => [index('grn_lines_grn').on(t.grnId), index('grn_lines_po_line').on(t.poLineId)],
+);
 
 // --- Invoices ----------------------------------------------------------------------------------
 
@@ -170,31 +182,41 @@ export const invoices = sqliteTable(
   ],
 );
 
-export const invoiceLines = sqliteTable('invoice_lines', {
-  id: text('id').primaryKey(),
-  invoiceId: text('invoice_id').references(() => invoices.id),
-  lineNo: integer('line_no'),
-  sku: text('sku'),
-  hsn: text('hsn'),
-  description: text('description'),
-  uom: text('uom'),
-  qtyMilli: integer('qty_milli'),
-  unitPricePaise: integer('unit_price_paise'),
-  taxablePaise: integer('taxable_paise'),
-  gstRateBp: integer('gst_rate_bp'),
-  taxPaise: integer('tax_paise'),
-});
+export const invoiceLines = sqliteTable(
+  'invoice_lines',
+  {
+    id: text('id').primaryKey(),
+    invoiceId: text('invoice_id').references(() => invoices.id),
+    lineNo: integer('line_no'),
+    sku: text('sku'),
+    hsn: text('hsn'),
+    description: text('description'),
+    uom: text('uom'),
+    qtyMilli: integer('qty_milli'),
+    unitPricePaise: integer('unit_price_paise'),
+    taxablePaise: integer('taxable_paise'),
+    gstRateBp: integer('gst_rate_bp'),
+    taxPaise: integer('tax_paise'),
+  },
+  (t) => [index('invoice_lines_invoice').on(t.invoiceId)],
+);
 
 // --- Evidence and results ----------------------------------------------------------------------
 
+/**
+ * One row per extracted value. The key is the composite below and the table is WITHOUT ROWID
+ * (migration 0005): a row is one B-tree write instead of three (table, primary key and unique
+ * key). Field rows are the bulk of a batch's D1 writes (decision 0047). `id` is kept as a plain
+ * column (deterministic, nothing looks it up).
+ */
 export const fieldExtractions = sqliteTable(
   'field_extractions',
   {
-    id: text('id').primaryKey(),
-    invoiceId: text('invoice_id'),
-    /** 0 is a header field. NOT NULL so the UNIQUE key below works (NULLs are all distinct). */
+    id: text('id').notNull(),
+    invoiceId: text('invoice_id').notNull(),
+    /** 0 is a header field. */
     lineNo: integer('line_no').notNull().default(0),
-    field: text('field'),
+    field: text('field').notNull(),
     valueRaw: text('value_raw'),
     valueNorm: text('value_norm'),
     /** JSON int[] */
@@ -205,9 +227,11 @@ export const fieldExtractions = sqliteTable(
     confidence: real('confidence'),
     grounded: integer('grounded'),
     attempt: integer('attempt'),
-    promptVersion: text('prompt_version'),
+    promptVersion: text('prompt_version').notNull(),
+    /** Why grounding failed (UNKNOWN_SPAN, VALUE_NOT_IN_SPANS, NULL_WITH_SPANS, NULL_BUT_PRINTED, LOW_CONFIDENCE, ...); null when grounded. */
+    failReason: text('fail_reason'),
   },
-  (t) => [unique('field_extractions_key').on(t.invoiceId, t.lineNo, t.field, t.promptVersion)],
+  (t) => [primaryKey({ columns: [t.invoiceId, t.lineNo, t.field, t.promptVersion] })],
 );
 
 export const lineMatches = sqliteTable(
@@ -237,6 +261,8 @@ export const exceptions = sqliteTable(
     /** JSON of computed numbers */
     facts: text('facts'),
     explanation: text('explanation'),
+    /** Where the sentence came from: `agent`, or `template:` and why (`QUOTA`, `BUDGET`, `LIMIT`, `UNVERIFIED`). */
+    explanationSource: text('explanation_source'),
     suggestedAction: text('suggested_action'),
     approverRole: text('approver_role'),
     /** JSON */
@@ -315,7 +341,23 @@ export const llmCalls = sqliteTable('llm_calls', {
   paidEquivMicroUsd: integer('paid_equiv_micro_usd'),
   latencyMs: integer('latency_ms'),
   cacheHit: integer('cache_hit'),
+  /** `live` (a provider request was made) or `replay` (a recorded response answered; decision 0043). */
+  source: text('source').notNull().default('live'),
+  /** Provider requests this call made, 429 retries included; 0 for a replay (decision 0044). */
+  attempts: integer('attempts').notNull().default(1),
+  /** Model steps in the last request: 1 for a plain call, more for the agent's tool loop. */
+  steps: integer('steps').notNull().default(1),
   createdAt: integer('created_at'),
+});
+
+/**
+ * Recorded model responses for the sample documents (decision 0043). `key` is
+ * `docSha256|prompt@version|model|kind`; `record` is a JSON `ReplayRecord`.
+ */
+export const llmRecordings = sqliteTable('llm_recordings', {
+  key: text('key').primaryKey(),
+  record: text('record').notNull(),
+  createdAt: integer('created_at').notNull(),
 });
 
 export const evalRuns = sqliteTable('eval_runs', {

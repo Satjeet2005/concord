@@ -13,7 +13,7 @@ const LABEL: Record<Role, string> = { clerk: 'Clerk', manager: 'Manager', cfo: '
  * `required_role` and the approval limit. A role without a token asks for one to be pasted.
  */
 export function RoleSwitcher() {
-  const { role, setRole, tokenFor, setToken, hasToken } = useSession();
+  const { role, setRole, tokenFor, setToken, hasToken, visitor } = useSession();
   const [draft, setDraft] = useState('');
 
   function save(e: FormEvent) {
@@ -51,7 +51,7 @@ export function RoleSwitcher() {
           >
             <span className="text-ink">
               {LABEL[r]}
-              {tokenFor(r) === null && (
+              {tokenFor(r) === null && !visitor && (
                 <span className="ml-2 text-[12px] text-ink-muted">no token</span>
               )}
             </span>
@@ -59,6 +59,11 @@ export function RoleSwitcher() {
           </button>
         ))}
       </div>
+      {visitor && (
+        <p className="mt-2 border-t border-border p-2 pt-3 text-[12px] text-ink-secondary">
+          This sample batch is yours: the role only changes what you may decide.
+        </p>
+      )}
       {!hasToken && (
         <form onSubmit={save} className="mt-2 flex flex-col gap-2 border-t border-border p-2 pt-3">
           <label htmlFor="role-token" className="text-[12px] text-ink-secondary">

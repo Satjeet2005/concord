@@ -7,7 +7,8 @@ import { ROLE_ORDER, type Role } from './route';
 
 export type DecisionAction = 'approve' | 'hold' | 'reject' | 'request_credit_note' | 'release';
 
-export type HoldReason = 'AWAITING_RECEIPT' | 'MANUAL' | 'CREDIT_NOTE_REQUESTED';
+export type HoldReason =
+  'AWAITING_RECEIPT' | 'AWAITING_DOCUMENT' | 'MANUAL' | 'CREDIT_NOTE_REQUESTED';
 
 export interface DecideInput {
   readonly action: DecisionAction;
@@ -72,10 +73,13 @@ export function decide(i: DecideInput): DecideResult {
       allowed = status === 'ready' || status === 'exception';
       break;
     case 'release':
-      // A person's hold (manual or credit note) is theirs to release; a receipt hold is the system's.
+      // A person's hold (manual or credit note) is theirs to release, and so is a hold for a failed
+      // document of the vendor (a manager's call). A receipt hold is the system's own and runs out.
       allowed =
         status === 'on_hold' &&
-        (i.invoice.holdReason === 'MANUAL' || i.invoice.holdReason === 'CREDIT_NOTE_REQUESTED');
+        (i.invoice.holdReason === 'MANUAL' ||
+          i.invoice.holdReason === 'CREDIT_NOTE_REQUESTED' ||
+          i.invoice.holdReason === 'AWAITING_DOCUMENT');
       break;
     case 'request_credit_note':
       // Only where an open exception's suggested actions include it (price, quantity, tax codes).
@@ -96,6 +100,12 @@ export function decide(i: DecideInput): DecideResult {
     // manager's call, because a clerk could not have placed it past the invoice's own tier.
     if (i.invoice.holdReason === 'CREDIT_NOTE_REQUESTED' && rank(i.actor.role) < rank('manager')) {
       return no('FORBIDDEN_ROLE', 'Only a manager or above may release a credit-note hold.');
+    }
+    if (i.invoice.holdReason === 'AWAITING_DOCUMENT' && rank(i.actor.role) < rank('manager')) {
+      return no(
+        'FORBIDDEN_ROLE',
+        'Only a manager or above may release an invoice waiting for a failed document.',
+      );
     }
     return { ok: true, nextStatus: 'reroute', waive: [] };
   }

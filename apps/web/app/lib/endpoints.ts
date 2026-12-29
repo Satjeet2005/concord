@@ -48,6 +48,8 @@ export type XhrLike = Pick<
 export function createEndpoints(opts: {
   baseUrl: string;
   getToken: () => string | null;
+  /** Extra request headers, e.g. `X-Concord-Role` for a visitor token. */
+  getExtraHeaders?: () => Record<string, string>;
   fetch?: typeof fetch;
   xhr?: () => XhrLike;
 }) {
@@ -55,7 +57,11 @@ export function createEndpoints(opts: {
   const url = (path: string) => `${opts.baseUrl.replace(/\/$/, '')}${path}`;
   const headers = (extra?: Record<string, string>): Record<string, string> => {
     const t = opts.getToken();
-    return { ...(t ? { Authorization: `Bearer ${t}` } : {}), ...extra };
+    return {
+      ...(t ? { Authorization: `Bearer ${t}` } : {}),
+      ...(t ? (opts.getExtraHeaders?.() ?? {}) : {}),
+      ...extra,
+    };
   };
   const json = async <T>(res: Promise<Response>, schema: z.ZodType<T>): Promise<T> =>
     schema.parse(await (await ok(await res)).json());

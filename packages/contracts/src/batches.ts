@@ -11,7 +11,15 @@ export type CreateBatchBody = z.infer<typeof CreateBatchBody>;
 export const CreateBatchResponse = z.object({ batchId: z.string() });
 export const UploadResponse = z.object({ docId: z.string(), deduped: z.boolean() });
 export const StartResponse = z.object({ batchId: z.string(), workflowId: z.string() });
-export const SampleResponse = z.object({ batchId: z.string() });
+export const SampleResponse = z.object({
+  batchId: z.string(),
+  /**
+   * Bearer token bound to this sample batch, valid 24 h (decision 0048). It reads the batch and
+   * decides on its invoices; send `X-Concord-Role: clerk | manager | cfo` to act as that role. For the
+   * WebSocket, offer it as the `bearer.<token>` subprotocol.
+   */
+  visitorToken: z.string().min(1),
+});
 
 export const Batch = z.object({
   id: z.string(),

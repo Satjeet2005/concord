@@ -11,6 +11,7 @@
       "!.cache",
       "!.claude",
       "!evals/reports",
+      "!docs/evals/t26b",
       "!pnpm-lock.yaml",
       "!uv.lock",
       "!**/*.md",

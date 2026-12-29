@@ -2,12 +2,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ConcordEvent } from '@concord/contracts';
 import { type ParsedDocument, pacificDate, type RoutePolicy } from '@concord/core';
+import { APICallError } from 'ai';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import policy from '../config/policy/ap_policy.json';
 import { makeDb } from '../src/db/client';
 import type { InvoiceLabel } from '../src/extract/accuracy';
 import { oracleModel } from '../src/extract/oracle';
-import { memorySink } from '../src/llm';
+import { d1Replay, memorySink } from '../src/llm';
 import { d1RequestGate } from '../src/llm/budget';
 import { parseBytes } from '../src/parse/parse-document';
 import { UnpdfExtractor } from '../src/parse/unpdf-extractor';
@@ -44,6 +45,16 @@ const dir = join(import.meta.dirname, 'fixtures/parse');
 const LAYOUTS = ['classic', 'landscape_hsn', 'minimal', 'tally', 'two_page'] as const;
 const NOW = Date.UTC(2026, 11, 20, 6, 0, 0);
 
+const rateLimited = () =>
+  new APICallError({
+    message: 'quota',
+    url: 'https://example.test',
+    requestBodyValues: {},
+    statusCode: 429,
+    responseHeaders: {},
+    isRetryable: true,
+  });
+
 const clear = async () => {
   for (const table of [
     'line_matches',
@@ -58,6 +69,7 @@ const clear = async () => {
     'batches',
     'blobs',
     'llm_calls',
+    'llm_recordings',
     'model_usage',
   ]) {
     await t.d1.prepare(`DELETE FROM ${table}`).run();
@@ -328,6 +340,71 @@ describe('reconcileBatch', () => {
     expect(used?.count).toBe(2);
   });
 
+  it('waits out a 429: the document is retried by its step and extracted, not failed', async () => {
+    await seedBatch();
+    const { deps } = await makeDeps();
+    const inner = deps.llm.resolve('x')?.model as unknown as {
+      doGenerate: (o: never) => Promise<unknown>;
+    };
+    let calls = 0;
+    deps.llm = {
+      ...deps.llm,
+      retries: 0,
+      resolve: () => ({
+        model: {
+          ...inner,
+          doGenerate: async (o: never) => {
+            // The first two extraction requests (their prompt carries `sha256:`) get a 429, then the
+            // model recovers.
+            if (JSON.stringify(o).includes('sha256:') && calls++ < 2) throw rateLimited();
+            return inner.doGenerate(o);
+          },
+        } as never,
+      }),
+    };
+    const steps = new FakeSteps();
+    const state = await reconcileBatch(deps, steps, 'bat_1');
+    expect(state.status).toBe('done');
+    expect(await count('invoice_failures')).toBe(0);
+    expect(await count('field_extractions')).toBeGreaterThan(0);
+    // At least one extract step ran twice or more: the retry, not a fresh failure.
+    expect([...steps.attempts.entries()].some(([n, a]) => n.startsWith('extract:') && a > 1)).toBe(
+      true,
+    );
+  });
+
+  it('records PROVIDER_QUOTA only after every retry of a persistent 429, with the reason in full', async () => {
+    await seedBatch();
+    const { deps } = await makeDeps();
+    const inner = deps.llm.resolve('x')?.model as unknown as {
+      doGenerate: (o: never) => Promise<unknown>;
+    };
+    deps.llm = {
+      ...deps.llm,
+      retries: 0,
+      resolve: () => ({
+        model: {
+          ...inner,
+          doGenerate: async () => {
+            throw rateLimited();
+          },
+        } as never,
+      }),
+    };
+    const steps = new FakeSteps();
+    const state = await reconcileBatch(deps, steps, 'bat_1');
+    expect(state.status).toBe('done');
+    const f = await t.d1
+      .prepare('SELECT reason, step, detail FROM invoice_failures')
+      .all<{ reason: string; step: string; detail: string }>();
+    expect(f.results).toHaveLength(LAYOUTS.length);
+    for (const r of f.results) {
+      expect(r.reason).toBe('PROVIDER_QUOTA');
+      expect(r.detail).toContain('still rate limited');
+    }
+    expect(steps.attempts.get('extract:doc_classic')).toBe(4); // the first try and three retries
+  });
+
   it('never puts document text in an event or a failure row', async () => {
     await seedBatch([{ id: 'doc_junk', bytes: fakePdf(600, 3) }]);
     const { deps, events } = await makeDeps();
@@ -512,7 +589,12 @@ describe('BatchOrchestrator (one Workflow instance per document, group and invoi
     let rec: OrchestratorRecord | null = null;
     const orch = new BatchOrchestrator(
       deps,
-      { launch: async (id, params) => void launched.push({ id, params }) },
+      {
+        // As the real launcher: starting an id that already exists is harmless.
+        launch: async (id, params) => {
+          if (!launched.some((l) => l.id === id)) launched.push({ id, params });
+        },
+      },
       {
         load: async () => (rec ? structuredClone(rec) : null),
         save: async (r) => {
@@ -606,6 +688,151 @@ describe('BatchOrchestrator (one Workflow instance per document, group and invoi
     expect(events.at(-1)?.type).toBe('batch.done');
   });
 
+  it('a repeated report of the last instance re-runs an advance that threw', async () => {
+    await seedBatch();
+    const { deps } = await makeDeps();
+    const launched: string[] = [];
+    let failNext = false;
+    let rec: OrchestratorRecord | null = null;
+    const orch = new BatchOrchestrator(
+      deps,
+      {
+        launch: async (id) => {
+          if (failNext && !id.startsWith('ingest-')) {
+            failNext = false;
+            throw new Error('launch failed');
+          }
+          launched.push(id);
+        },
+      },
+      {
+        load: async () => (rec ? structuredClone(rec) : null),
+        save: async (r) => {
+          rec = structuredClone(r);
+        },
+      },
+    );
+    await orch.start('bat_1');
+    const ingest = [...launched];
+    for (const id of ingest) {
+      const docId = id.slice('ingest-'.length);
+      await ingestDoc(deps, new FakeSteps(), docId);
+    }
+    failNext = true;
+    for (const id of ingest.slice(0, -1)) await orch.onInstanceDone(id, null);
+    const last = ingest.at(-1) as string;
+    // The advance throws after the last instance is already off the pending list...
+    await expect(orch.onInstanceDone(last, null)).rejects.toThrow('launch failed');
+    expect(rec).not.toBeNull();
+    // ...so the Workflow's retry of the same report must move the batch on, not return early.
+    await orch.onInstanceDone(last, null);
+    expect(launched.some((id) => id.startsWith('match-'))).toBe(true);
+  });
+
+  it('onInstancesDone() writes the record once and advances once for any number of reports', async () => {
+    await seedBatch();
+    const { deps } = await makeDeps();
+    const launched: string[] = [];
+    let saves = 0;
+    let rec: OrchestratorRecord | null = null;
+    const orch = new BatchOrchestrator(
+      deps,
+      { launch: async (id) => void (launched.includes(id) || launched.push(id)) },
+      {
+        load: async () => (rec ? structuredClone(rec) : null),
+        save: async (r) => {
+          saves++;
+          rec = structuredClone(r);
+        },
+      },
+    );
+    await orch.start('bat_1');
+    const ingest = [...launched];
+    for (const id of ingest) await ingestDoc(deps, new FakeSteps(), id.slice('ingest-'.length));
+    const before = saves;
+    await orch.onInstancesDone(ingest.map((id) => ({ id, error: null })));
+    // One save for the reports, one when the match stage is entered.
+    expect(saves - before).toBeLessThanOrEqual(2);
+    expect(launched.filter((id) => id.startsWith('match-')).length).toBeGreaterThan(0);
+    const matches = launched.filter((id) => id.startsWith('match-')).length;
+    await orch.onInstancesDone(ingest.map((id) => ({ id, error: null })));
+    expect(launched.filter((id) => id.startsWith('match-')).length).toBe(matches);
+  });
+
+  describe('watchdog (decision 0046)', () => {
+    async function harness(
+      status?: (id: string) => 'running' | 'complete' | 'errored' | 'unknown',
+    ) {
+      await seedBatch();
+      const { deps } = await makeDeps();
+      const launched: string[] = [];
+      let rec: OrchestratorRecord | null = null;
+      const orch = new BatchOrchestrator(
+        deps,
+        {
+          launch: async (id) => void launched.push(id),
+          ...(status ? { status } : {}),
+        },
+        {
+          load: async () => (rec ? structuredClone(rec) : null),
+          save: async (r) => {
+            rec = structuredClone(r);
+          },
+        },
+      );
+      return {
+        orch,
+        launched,
+        record: () => rec,
+        set: (r: OrchestratorRecord) => {
+          rec = r;
+        },
+      };
+    }
+
+    it('resume() settles instances the Workflow says ended although their report was lost', async () => {
+      const { orch, record } = await harness(() => 'complete');
+      await orch.start('bat_1');
+      let done = false;
+      for (let i = 0; i < 5 && !done; i++) done = await orch.resume();
+      expect(done).toBe(true);
+      expect(record()?.stage).toBe('done');
+    });
+
+    it('resume() leaves running instances alone and says the batch is not done', async () => {
+      const { orch, record } = await harness(() => 'running');
+      await orch.start('bat_1');
+      expect(await orch.resume()).toBe(false);
+      expect(record()?.stage).toBe('ingest');
+    });
+
+    it('abandon() fails the waiting documents with the reason and the batch, once', async () => {
+      const { orch, record } = await harness();
+      await orch.start('bat_1');
+      expect(await orch.abandon('did not finish in time')).toBe('failed');
+      expect((await t.d1.prepare('SELECT status FROM batches').first())?.status).toBe('failed');
+      const rows = (
+        await t.d1
+          .prepare('SELECT reason, detail FROM invoice_failures')
+          .all<{ reason: string; detail: string }>()
+      ).results;
+      expect(rows).toHaveLength(LAYOUTS.length);
+      expect(
+        rows.every((r) => r.reason === 'WATCHDOG_TIMEOUT' && r.detail.includes('in time')),
+      ).toBe(true);
+      expect(record()?.stage).toBe('done');
+      expect(await orch.abandon('again')).toBe('none');
+    });
+
+    it('abandon() after routing finishes a batch that only lacks explanations as done', async () => {
+      const { orch, set } = await harness();
+      set({ batchId: 'bat_1', stage: 'explain', pending: ['explain-inv_x'], failed: {} });
+      expect(await orch.abandon('did not finish in time')).toBe('done');
+      expect((await t.d1.prepare('SELECT status FROM batches').first())?.status).toBe('done');
+      expect(await count('invoice_failures')).toBe(0);
+    });
+  });
+
   it('resume() moves a stage whose advance was lost', async () => {
     const { orch, launched, finish, record } = await setup();
     await orch.start('bat_1');
@@ -615,5 +842,119 @@ describe('BatchOrchestrator (one Workflow instance per document, group and invoi
     await orch.resume();
     const ids = launched.map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('sample batches (decision 0043)', () => {
+  /** A batch of the five fixture PDFs whose documents point at pre-loaded `samples/` blobs, as /sample does. */
+  async function seedSample(batchId: string, source: 'sample' | 'upload' = 'sample') {
+    const blobs = new D1BlobStore(t.d1);
+    await t.d1
+      .prepare('INSERT INTO batches (id, source, status, created_at) VALUES (?1, ?2, ?3, ?4)')
+      .bind(batchId, source, 'processing', NOW)
+      .run();
+    for (const l of LAYOUTS) {
+      const bytes = new Uint8Array(readFileSync(join(dir, `${l}.pdf`)));
+      const key = `samples/${l}.pdf`;
+      if (!(await t.d1.prepare('SELECT 1 FROM blobs WHERE key = ?1').bind(key).first())) {
+        await blobs.put(key, bytes, { kind: 'pdf' });
+      }
+      await t.d1
+        .prepare(
+          'INSERT INTO documents (id, batch_id, filename, sha256, blob_key, created_at) VALUES (?1,?2,?3,?4,?5,?6)',
+        )
+        .bind(`doc_${batchId}_${l}`, batchId, `${l}.pdf`, await sha256HexBytes(bytes), key, NOW)
+        .run();
+    }
+  }
+  /** Deps whose model counts its requests and whose replay store is the Worker's D1 one. */
+  async function sampleDeps() {
+    const made = await makeDeps();
+    const inner = made.deps.llm.resolve('x')?.model as unknown as {
+      doGenerate: (o: never) => Promise<unknown>;
+    };
+    const requests = { n: 0 };
+    // The oracle model cannot write an agent answer; the agent's replay has its own test (explain.test.ts).
+    made.deps.explainLimit = 0;
+    made.deps.llm = {
+      ...made.deps.llm,
+      replay: d1Replay(made.deps.db, () => NOW),
+      resolve: () => ({
+        model: {
+          ...inner,
+          doGenerate: async (o: never) => {
+            // Extraction prompts carry the content id (`sha256:`); the oracle model answers only those,
+            // so a document the model cannot classify is asked again on every run (nothing to record).
+            if (JSON.stringify(o).includes('sha256:')) requests.n++;
+            return inner.doGenerate(o);
+          },
+        } as never,
+      }),
+    };
+    return { ...made, requests };
+  }
+  const summary = async (batchId: string) =>
+    (
+      await t.d1
+        .prepare(
+          `SELECT i.status AS status, i.supplier_gstin AS gstin, i.invoice_number AS num,
+                  (SELECT group_concat(code) FROM (SELECT code FROM exceptions e WHERE e.invoice_id = i.id AND e.code != 'AGENT_UNVERIFIED' ORDER BY code)) AS codes
+           FROM invoices i WHERE i.batch_id = ?1 ORDER BY i.supplier_gstin, i.invoice_number`,
+        )
+        .bind(batchId)
+        .all<{ status: string; gstin: string; num: string; codes: string | null }>()
+    ).results;
+
+  it('two sample batches in a row: the second replays every call, finds no duplicates and routes the same', async () => {
+    await seedSample('bat_s1');
+    await seedSample('bat_s2');
+    const a = await sampleDeps();
+    await reconcileBatch(a.deps, new FakeSteps(), 'bat_s1');
+    expect(a.requests.n).toBeGreaterThan(0); // the first run asked the model, and recorded
+    expect(await count('llm_recordings')).toBeGreaterThan(0);
+
+    const b = await sampleDeps();
+    const before = a.requests.n;
+    const state = await reconcileBatch(b.deps, new FakeSteps(), 'bat_s2');
+    expect(state.status).toBe('done');
+    // Replayed: the model was not asked, nothing counted against the day's quota.
+    expect(b.requests.n).toBe(0);
+    expect(before).toBeGreaterThan(0);
+    const extractRows = b.sink.rows.filter((r) => r.purpose === 'extract');
+    // All five extractions replayed, none asked the model: nothing counted against the quota.
+    expect(extractRows.map((r) => r.source)).toEqual(Array(5).fill('replay'));
+    expect(
+      a.sink.rows.filter((r) => r.purpose === 'extract').every((r) => r.source === 'live'),
+    ).toBe(true);
+    // Same routing, and the second batch did not see the first (no duplicate of an earlier invoice).
+    const s1 = await summary('bat_s1');
+    const s2 = await summary('bat_s2');
+    expect(s2).toEqual(s1);
+    expect(s2.every((r) => !(r.codes ?? '').includes('DUPLICATE_INVOICE'))).toBe(true);
+    expect(await count('invoices')).toBe(10);
+  });
+
+  it('a sample batch never sees a real batch, and a real batch never sees a sample', async () => {
+    await seedSample('bat_s1');
+    await seedSample('bat_real', 'upload');
+    const x = await sampleDeps();
+    await reconcileBatch(x.deps, new FakeSteps(), 'bat_s1');
+    const y = await sampleDeps();
+    await reconcileBatch(y.deps, new FakeSteps(), 'bat_real');
+    const s1 = await summary('bat_s1');
+    const real = await summary('bat_real');
+    expect(real).toEqual(s1);
+    for (const r of [...s1, ...real]) expect(r.codes ?? '').not.toContain('DUPLICATE_INVOICE');
+  });
+
+  it('without the scope the same two batches would flag each other (the check is real)', async () => {
+    // Two REAL batches of the same files share one scope: the second is a duplicate of the first.
+    await seedSample('bat_r1', 'upload');
+    await seedSample('bat_r2', 'upload');
+    const x = await sampleDeps();
+    await reconcileBatch(x.deps, new FakeSteps(), 'bat_r1');
+    await reconcileBatch(x.deps, new FakeSteps(), 'bat_r2');
+    const second = await summary('bat_r2');
+    expect(second.some((r) => (r.codes ?? '').includes('DUPLICATE_INVOICE'))).toBe(true);
   });
 });

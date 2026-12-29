@@ -8,13 +8,29 @@ import {
   MAX_FILES_PER_BATCH,
 } from '@concord/contracts';
 import { pacificDate } from '@concord/core';
-import { and, count, eq, inArray, like, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, gte, inArray, lt, type SQL, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
-import { requireUser, type UserVars } from '../auth';
+import {
+  inScope,
+  issueVisitorToken,
+  requireUser,
+  requireUserOrVisitor,
+  type UserVars,
+} from '../auth';
 import { inChunks, makeDb } from '../db/client';
 import { detId } from '../db/ids';
-import { batches, blobs, decisions, documents, exceptions, invoices, vendors } from '../db/schema';
+import {
+  batches,
+  blobs,
+  decisions,
+  documents,
+  exceptions,
+  fieldExtractions,
+  invoices,
+  vendors,
+} from '../db/schema';
 import { sampleIpLimit, takeDailySample } from '../limits';
+import { effectiveFields } from '../pipeline/fields';
 import { sweepHolds } from '../pipeline/steps';
 import { problem } from '../problem';
 import { sha256HexBytes } from '../security';
@@ -23,6 +39,8 @@ import { reviewDeps } from './invoices';
 
 /** Key prefix of the pre-loaded sample files in `blobs` (loaded by PUT /v1/samples). */
 export const SAMPLE_PREFIX = 'samples/';
+/** The first key after every `samples/...` key ('0' follows '/'). */
+const SAMPLE_PREFIX_END = 'samples0';
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d]; // %PDF-
 
 const fmt = (n: number) => n.toLocaleString('en-US');
@@ -201,7 +219,8 @@ export const batchRoutes = new Hono<UserVars>()
     const samples = await db
       .select({ key: blobs.key, sha256: blobs.sha256 })
       .from(blobs)
-      .where(like(blobs.key, `${SAMPLE_PREFIX}%`))
+      // A range, not LIKE: LIKE scans the whole table (every PDF and spans row), a range uses the key.
+      .where(and(gte(blobs.key, SAMPLE_PREFIX), lt(blobs.key, SAMPLE_PREFIX_END)))
       .orderBy(blobs.key);
     if (samples.length === 0) {
       return problem(c, 409, 'INVALID_STATE', 'The sample files are not loaded on this server.');
@@ -246,12 +265,13 @@ export const batchRoutes = new Hono<UserVars>()
         .onConflictDoNothing();
     }
     await startBatch(c.env, batchId);
-    return c.json({ batchId }, 202);
+    return c.json({ batchId, visitorToken: await issueVisitorToken(c.env, batchId) }, 202);
   })
 
-  .get('/:id', requireUser, async (c) => {
+  .get('/:id', requireUserOrVisitor, async (c) => {
     const db = makeDb(c.env.DB);
     const id = c.req.param('id');
+    if (!inScope(c.get('user'), id)) return problem(c, 404, 'NOT_FOUND', 'No such batch.');
     const [b] = await db.select().from(batches).where(eq(batches.id, id));
     if (!b) return problem(c, 404, 'NOT_FOUND', 'No such batch.');
     const [{ n: docs } = { n: 0 }] = await db
@@ -283,7 +303,7 @@ export const batchRoutes = new Hono<UserVars>()
     return c.json(body);
   })
 
-  .get('/:id/invoices', requireUser, async (c) => {
+  .get('/:id/invoices', requireUserOrVisitor, async (c) => {
     const q = InvoiceListQuery.safeParse(c.req.query());
     if (!q.success)
       return problem(c, 400, 'VALIDATION_FAILED', 'Bad status, sort, cursor or limit.');
@@ -291,6 +311,7 @@ export const batchRoutes = new Hono<UserVars>()
     const deps = reviewDeps(c.env);
     const { db } = deps;
     const batchId = c.req.param('id');
+    if (!inScope(c.get('user'), batchId)) return problem(c, 404, 'NOT_FOUND', 'No such batch.');
     const [b] = await db.select().from(batches).where(eq(batches.id, batchId));
     if (!b) return problem(c, 404, 'NOT_FOUND', 'No such batch.');
     // Listing the held invoices first routes the ones whose receipt hold has run out (decision 0021).
@@ -370,12 +391,35 @@ export const batchRoutes = new Hono<UserVars>()
           ).map((d) => d.id),
         )
       : new Set<string | null>();
+    // The printed seller name, as extracted (raw), beside the master vendor name. A person's fix wins.
+    const supplier = new Map(
+      effectiveFields(
+        page.map((r) => r.inv),
+        page.length
+          ? await inChunks(
+              page.map((r) => r.inv.id),
+              (slice) =>
+                db
+                  .select()
+                  .from(fieldExtractions)
+                  .where(
+                    and(
+                      inArray(fieldExtractions.invoiceId, slice),
+                      eq(fieldExtractions.field, 'supplierName'),
+                      eq(fieldExtractions.lineNo, 0),
+                    ),
+                  ),
+            )
+          : [],
+      ).map((f) => [f.invoiceId, f.valueRaw] as const),
+    );
     const items = page.map((r) => ({
       id: r.inv.id,
       docId: r.inv.docId ?? '',
       filename: r.filename ?? '',
       invoiceNumber: r.inv.invoiceNumber,
       vendorName: r.vendorName,
+      supplierName: supplier.get(r.inv.id) ?? null,
       invoiceDate: r.inv.invoiceDate,
       totalPaise: r.inv.totalPaise,
       status: r.inv.status as InvoiceListItem['status'],

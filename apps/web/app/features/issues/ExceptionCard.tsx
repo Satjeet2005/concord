@@ -4,6 +4,7 @@ import { HatchedStepChart } from '../../components/data/HatchedStepChart';
 import { CitationChip } from '../../components/ui/CitationChip';
 import { Eyebrow } from '../../components/ui/Eyebrow';
 import { StatusPill } from '../../components/ui/StatusPill';
+import { vendorText } from '../../components/ui/VendorLabel';
 import { cn } from '../../lib/cn';
 import { codeLabel, codeTone } from '../../lib/codes';
 import { formatDate, formatInr, formatQty } from '../../lib/money';
@@ -123,7 +124,7 @@ function Evidence({
           <p className="text-[13px] text-ink-muted">The earlier invoice is not in this batch.</p>
         );
       const cell = (i: InvoiceListItem) => ({
-        vendor: i.vendorName ?? 'Unknown vendor',
+        vendor: vendorText(i) ?? 'Unknown vendor',
         no: i.invoiceNumber ?? '—',
         date: i.invoiceDate ? formatDate(i.invoiceDate) : '—',
         total: i.totalPaise === null ? '—' : formatInr(i.totalPaise),

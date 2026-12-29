@@ -4,6 +4,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { inChunks } from '../db/client';
 import { batches, documents, exceptions, invoiceFailures, invoices } from '../db/schema';
 import type { ExtractPrompt } from '../extract/extract-invoice';
+import { isTransientQuota } from '../llm';
 import { isCpuLimitError } from '../parse/parse-document';
 import { explainInvoice } from './explain';
 import { matchGroup, planMatch } from './match';
@@ -102,9 +103,20 @@ export async function ingestDoc(
   } catch (e) {
     // A step that threw on every attempt: expected failures return `{ failed }`, so this is a
     // crash. A CPU-limit kill is named, and only now that the step's retries are exhausted.
-    const reason = isCpuLimitError(e) ? 'PARSE_CPU_LIMIT' : 'STEP_FAILED';
+    // A 429 that outlasted every retry is the provider's quota, not a bug of ours.
+    const reason = isCpuLimitError(e)
+      ? 'PARSE_CPU_LIMIT'
+      : isTransientQuota(e)
+        ? 'PROVIDER_QUOTA'
+        : 'STEP_FAILED';
     await step.do(`fail:${docId}`, { kind: 'pure' }, () =>
-      failStep(deps, docId, at === 'parse' ? reason : 'STEP_FAILED', at, errText(e).slice(0, 200)),
+      failStep(
+        deps,
+        docId,
+        at === 'parse' || reason === 'PROVIDER_QUOTA' ? reason : 'STEP_FAILED',
+        at,
+        errText(e).slice(0, 400),
+      ),
     );
     await emit(docId, at, 'failed', { summary: reason });
   }
@@ -200,9 +212,18 @@ export async function explainStage(
   const templateOnly = item.templateOnly === true;
   try {
     await emit(docId, 'explain', 'running');
-    const r = await step.do(`explain:${invoiceId}`, { kind: templateOnly ? 'pure' : 'llm' }, () =>
-      explainInvoice(deps, invoiceId, { templatesOnly: templateOnly }),
-    );
+    let r: Awaited<ReturnType<typeof explainInvoice>>;
+    try {
+      r = await step.do(`explain:${invoiceId}`, { kind: templateOnly ? 'pure' : 'llm' }, () =>
+        explainInvoice(deps, invoiceId, { templatesOnly: templateOnly }),
+      );
+    } catch (e) {
+      // Every retry of a 429 that may pass is used up: the template, marked with the reason.
+      if (!isTransientQuota(e)) throw e;
+      r = await step.do(`explain-template:${invoiceId}`, { kind: 'pure' }, () =>
+        explainInvoice(deps, invoiceId, { templatesOnly: true, reason: 'QUOTA' }),
+      );
+    }
     await emit(docId, 'explain', 'done', {
       summary: r.fallback ? `template${r.reason ? ` (${r.reason})` : ''}` : 'verified',
     });
@@ -242,6 +263,17 @@ export async function buildBatchState(
   }
   const statuses = Object.fromEntries(invRows.map((i) => [i.id, i.status]));
   return { batchId, status, docs, counts: recount(docs, statuses) };
+}
+
+/** The batch ended without finishing its stages (the watchdog): status `failed`, counts as they stand. */
+export async function failBatch(deps: PipelineDeps, batchId: string): Promise<BatchState> {
+  const state = await buildBatchState(deps, batchId, 'failed');
+  await deps.db
+    .update(batches)
+    .set({ status: 'failed', completedAt: deps.now() })
+    .where(eq(batches.id, batchId));
+  await deps.report({ v: 1, type: 'batch.done', counts: state.counts });
+  return state;
 }
 
 export async function finalizeBatch(deps: PipelineDeps, batchId: string): Promise<BatchState> {

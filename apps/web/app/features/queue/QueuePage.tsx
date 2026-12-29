@@ -29,6 +29,7 @@ import { Popover } from '../../components/ui/Popover';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
+import { VendorLabel, vendorText } from '../../components/ui/VendorLabel';
 import { useCurrentBatchId, useDecision, useInvoiceList } from '../../data/hooks';
 import { OPEN_STATUSES } from '../../lib/codes';
 import { downloadText, queueCsv } from '../../lib/csv';
@@ -308,7 +309,7 @@ export function QueuePage() {
           <Checkbox
             checked={selected.has(i.id)}
             onChange={(v) => toggle(i.id, v)}
-            label={`Select ${i.vendorName ?? 'invoice'} ${i.invoiceNumber ?? ''}`}
+            label={`Select ${vendorText(i) ?? 'invoice'} ${i.invoiceNumber ?? ''}`}
             hint={canAct(i) ? undefined : `Approving needs ${i.requiredRole}; you can still hold`}
           />
         ) : g.key === 'issues' ? (
@@ -325,16 +326,14 @@ export function QueuePage() {
       header: 'Vendor',
       cell: (i: InvoiceListItem) => (
         <span className="flex min-w-0 items-center gap-3">
-          <span title={i.vendorName ? undefined : 'Not in vendor master'}>
-            <VendorAvatar name={i.vendorName ?? '?'} />
-          </span>
+          <VendorAvatar name={vendorText(i) ?? '?'} />
           <Link
             to={`/queue/${i.id}`}
             data-row-action
-            title={i.vendorName ?? 'Not in vendor master'}
+            title={vendorText(i) ?? undefined}
             className="min-w-0 rounded-[6px] text-left font-medium text-ink"
           >
-            <span className="block truncate">{i.vendorName ?? 'Unknown vendor'}</span>
+            <VendorLabel item={i} className="flex min-w-0 items-baseline gap-2" />
             <span className="block truncate text-[12.5px] font-normal text-ink-muted">
               {i.invoiceNumber ?? i.filename}
             </span>

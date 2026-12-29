@@ -11,12 +11,13 @@ export function createApi(
   baseUrl: string,
   getToken: () => string | null,
   fetchImpl?: typeof fetch,
+  getExtraHeaders?: () => Record<string, string>,
 ): ApiClient {
   return hc<AppType>(baseUrl, {
     ...(fetchImpl ? { fetch: fetchImpl } : {}),
     headers: (): Record<string, string> => {
       const token = getToken();
-      return token ? { Authorization: `Bearer ${token}` } : {};
+      return token ? { Authorization: `Bearer ${token}`, ...(getExtraHeaders?.() ?? {}) } : {};
     },
   });
 }

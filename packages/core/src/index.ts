@@ -81,7 +81,15 @@ export {
   normaliseRate,
 } from './normalise';
 export type { ExceptionView, InvoiceView, Role, Route, RoutePolicy } from './route';
-export { addDays, amountAtRisk, maxRole, ROLE_ORDER, route, tierFor } from './route';
+export {
+  addDays,
+  amountAtRisk,
+  awaitsDocument,
+  maxRole,
+  ROLE_ORDER,
+  route,
+  tierFor,
+} from './route';
 export type {
   DupCandidate,
   EvalEnv,
