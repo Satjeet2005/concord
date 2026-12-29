@@ -39,6 +39,11 @@ export interface RateFromTotalsInput {
   /** Invoice line number to the rate of the PO line it matched; null with no PO. */
   readonly poRatesBp: Readonly<Record<number, number>> | null;
   readonly tolerancePaise: number;
+  /**
+   * Every printed CGST, SGST and IGST total is a whole number of rupees: the vendor rounds its tax to
+   * the rupee, so the no-PO search keeps the full tolerance (T-35). Absent means paise precision.
+   */
+  readonly wholeRupeeTax?: boolean;
 }
 
 export interface RateFromTotalsResult {
@@ -50,6 +55,17 @@ export interface RateFromTotalsResult {
 /** The no-PO check enumerates slab assignments in two halves: 5 slabs and up to 10 lines is 3,125 sums a half. */
 export const MAX_LINES_NO_PO_CHECK = 10;
 export const NOT_EVALUATED_TOO_MANY_LINES = 'rate check not evaluated (too many lines)';
+
+/**
+ * How close a slab mix has to come to the printed tax to count as explaining it. Each line rounds
+ * half-up (at most half a paise off) and the CGST/SGST split adds at most a paise, so a vendor that
+ * prints paise is explained within one paise a line. The policy's `taxRoundingPaise` (Rs 1) is far
+ * wider for a many-line invoice and let a coincidental mix hide a stale 28% (c_0023, T-26b). A vendor
+ * that rounds tax to the rupee keeps the full policy tolerance. Never wider than the policy value.
+ */
+function noPoSearchTolerance(i: RateFromTotalsInput): number {
+  return i.wholeRupeeTax === true ? i.tolerancePaise : Math.min(i.tolerancePaise, i.lines.length);
+}
 
 /** Every tax total the slabs can give for these lines (each line at one slab, rounded per line). */
 function achievable(taxable: readonly number[], rates: readonly number[]): number[] {
@@ -123,7 +139,7 @@ export function gstRateFromTotals(i: RateFromTotalsInput): RateFromTotalsResult 
     const rates = validRatesOn(i.invoiceDate);
     const closest = closestAchievable(taxable, rates, i.printedTaxPaise);
     const gap = Math.abs(closest - i.printedTaxPaise);
-    if (gap <= i.tolerancePaise) return none;
+    if (gap <= noPoSearchTolerance(i)) return none;
     return {
       exceptions: [
         {
@@ -205,5 +221,6 @@ export function gstRateChecks(
     printedTaxPaise: totalGstPaise(inv),
     poRatesBp,
     tolerancePaise: opts.tolerancePaise,
+    wholeRupeeTax: [inv.cgstPaise, inv.sgstPaise, inv.igstPaise].every((x) => x % 100 === 0),
   });
 }

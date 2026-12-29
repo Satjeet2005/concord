@@ -138,6 +138,7 @@ describe('gstRateFromTotals with no PO (path 3)', () => {
     lines: Array<{ lineNo: number; taxablePaise: number }>,
     printed: number,
     date = after,
+    wholeRupeeTax = false,
   ) =>
     gstRateFromTotals({
       invoiceDate: date,
@@ -145,6 +146,7 @@ describe('gstRateFromTotals with no PO (path 3)', () => {
       printedTaxPaise: printed,
       poRatesBp: null,
       tolerancePaise: TOL,
+      wholeRupeeTax,
     });
   const two = [
     { lineNo: 1, taxablePaise: 567_800 },
@@ -199,10 +201,16 @@ describe('gstRateFromTotals with no PO (path 3)', () => {
   ];
 
   it('tolerates Rs 1 around the closest achievable tax, above and below, and no more', () => {
-    expect(run(pair, 115_100).exceptions).toEqual([]);
-    expect(run(pair, 115_101).exceptions).toHaveLength(1);
-    expect(run(pair, 289_900).exceptions).toEqual([]);
-    expect(run(pair, 289_899).exceptions).toHaveLength(1);
+    // a vendor that rounds tax to the rupee keeps the policy tolerance (T-35)
+    expect(run(pair, 115_100, after, true).exceptions).toEqual([]);
+    expect(run(pair, 115_101, after, true).exceptions).toHaveLength(1);
+    expect(run(pair, 289_900, after, true).exceptions).toEqual([]);
+    expect(run(pair, 289_899, after, true).exceptions).toHaveLength(1);
+    // at paise precision the bound is one paise a line: 2 lines, so 2 paise
+    expect(run(pair, 115_002).exceptions).toEqual([]);
+    expect(run(pair, 115_003).exceptions).toHaveLength(1);
+    expect(run(pair, 289_998).exceptions).toEqual([]);
+    expect(run(pair, 289_997).exceptions).toHaveLength(1);
   });
 
   it('puts the gap to the closest achievable tax at risk, and says which tax that is', () => {
@@ -261,7 +269,7 @@ describe('gstRateFromTotals with no PO (path 3)', () => {
     expect(withPo.notEvaluated).toBeUndefined();
   });
 
-  it('property: tax built from any valid slabs per line (with rounding noise) never fires', async () => {
+  it('property: tax built from any valid slabs per line (with up to Rs 0.50 of rupee-rounding noise, whole-rupee vendor) never fires', async () => {
     await fc.assert(
       fc.property(
         fc.array(
@@ -278,7 +286,7 @@ describe('gstRateFromTotals with no PO (path 3)', () => {
             0,
             rows.reduce((n, r) => n + mulDivRoundHalfUp(r.taxablePaise, r.bp, 10_000), 0) + noise,
           );
-          expect(run(ls, tax).exceptions).toEqual([]);
+          expect(run(ls, tax, after, true).exceptions).toEqual([]);
         },
       ),
     );
@@ -364,5 +372,92 @@ describe('gstRateChecks: the rate rules for an invoice, whether or not it prints
     const r = check(mixed, null, false);
     expect(r.exceptions).toEqual([]);
     expect(r.notEvaluated).toBe('rate check not evaluated (too many lines)');
+  });
+});
+
+describe('gstRateChecks with no PO: the combination search bound is one paise a line (decision 0026, T-35)', () => {
+  // c_0023 of the fresh test split (T-26b): line 2 billed at a stale 28%, the others at 18%. Printed tax
+  // 11,798,384; the slabs 0/5/18/40 give 11,798,360 at (0,40,18,40,5,0,0,0)%, 24 paise away: inside the
+  // old Rs 1 tolerance by coincidence, outside one paise a line (8).
+  const c0023 = [118_900, 22_906_400, 8_892_000, 600, 20_700_000, 77_000, 40_500, 85_400];
+  const c0023Rates = [1800, 2800, 1800, 1800, 1800, 1800, 1800, 1800];
+  const half = (t: number, r: number) => mulDivRoundHalfUp(t, r, 10_000);
+  const tally = (taxable: number[], rates: number[], cgst: number, sgst: number): NormInvoice => ({
+    invoiceDate: '2026-09-08',
+    supplierGstin: '29HMJCG8586I1ZV',
+    buyerGstin: '29AAFCV9134M1ZM',
+    placeOfSupply: '29',
+    taxablePaise: taxable.reduce((n, x) => n + x, 0),
+    cgstPaise: cgst,
+    sgstPaise: sgst,
+    igstPaise: 0,
+    totalPaise: 0,
+    lines: taxable.map((tx, i) => ({
+      lineNo: i + 1,
+      qtyMilli: 1000,
+      unitPricePaise: tx,
+      taxablePaise: tx,
+      gstRateBp: rates[i] ?? 0,
+      taxPaise: half(tx, rates[i] ?? 0),
+      cgstPaise: 0,
+      sgstPaise: 0,
+      igstPaise: 0,
+    })),
+  });
+  const run = (i: NormInvoice) =>
+    gstRateChecks(i, null, { ratesPrinted: false, tolerancePaise: TOL });
+
+  it('fires on the c_0023 shape (a stale 28% that a coincidental slab mix would otherwise hide)', () => {
+    const r = run(tally(c0023, c0023Rates, 5_899_192, 5_899_192));
+    expect(r.exceptions).toHaveLength(1);
+    expect(r.exceptions[0]).toMatchObject({
+      code: 'GST_RATE_INVALID',
+      facts: { reason: 'NO_SLAB_COMBINATION', printedTaxPaise: 11_798_384 },
+    });
+    expect(r.exceptions[0]?.amountAtRiskPaise).toBe(24);
+  });
+
+  it('is quiet on a clean multi-rate tally invoice at paise precision', () => {
+    const rates = [1800, 4000, 1800, 4000, 1800, 1800, 4000, 1800];
+    const taxable = [
+      1_234_567, 8_765_431, 3_456_789, 987_654, 2_345_679, 7_654_321, 456_789, 1_098_765,
+    ];
+    const tax = taxable.reduce((n, t, i) => n + half(t, rates[i] ?? 0), 0);
+    expect(run(tally(taxable, rates, tax / 2, tax / 2)).exceptions).toEqual([]);
+  });
+
+  it('keeps the Rs 1 tolerance when the vendor prints whole rupees (every printed total a multiple of 100 paise)', () => {
+    const rates = [1800, 4000, 1800, 4000, 1800, 1800, 4000, 1800];
+    const taxable = [
+      1_234_567, 8_765_431, 3_456_789, 987_654, 2_345_679, 7_654_321, 456_789, 1_098_765,
+    ];
+    const exact = taxable.reduce((n, t, i) => n + half(t, rates[i] ?? 0), 0); // 6,926,172
+    const cgst = Math.round(exact / 2 / 100) * 100;
+    expect(Math.abs(exact - 2 * cgst)).toBeGreaterThan(taxable.length); // outside one paise a line
+    expect(Math.abs(exact - 2 * cgst)).toBeLessThanOrEqual(TOL);
+    expect(run(tally(taxable, rates, cgst, cgst)).exceptions).toEqual([]);
+    // the same gap printed at paise precision is not a whole-rupee vendor, so it fires
+    expect(run(tally(taxable, rates, cgst + 1, cgst - 1)).exceptions).toHaveLength(1);
+  });
+
+  it('never fires on a random valid-slab invoice with per-line half-up rounding (property)', () => {
+    fc.assert(
+      fc.property(
+        fc.array(
+          fc.record({
+            taxable: fc.integer({ min: 1, max: 500_000_000 }),
+            rate: fc.constantFrom(0, 500, 1800, 4000),
+          }),
+          { minLength: 1, maxLength: 10 },
+        ),
+        (rows) => {
+          const taxable = rows.map((r) => r.taxable);
+          const rates = rows.map((r) => r.rate);
+          const tax = taxable.reduce((n, t, i) => n + half(t, rates[i] ?? 0), 0);
+          const cgst = Math.floor(tax / 2);
+          return run(tally(taxable, rates, cgst, tax - cgst)).exceptions.length === 0;
+        },
+      ),
+    );
   });
 });
