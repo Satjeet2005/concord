@@ -148,6 +148,7 @@ export async function saveExtraction(
         bbox: c ? JSON.stringify([c.x, c.y, c.w, c.h]) : null,
         confidence: f.confidence,
         grounded: f.grounded ? 1 : 0,
+        failReason: f.grounded ? null : (f.reason ?? null),
         attempt: 1,
         promptVersion: o.promptVersion,
       };
@@ -200,6 +201,7 @@ export async function saveExtraction(
             bbox: sql`excluded.bbox`,
             confidence: sql`excluded.confidence`,
             grounded: sql`excluded.grounded`,
+            failReason: sql`excluded.fail_reason`,
           },
         }),
     ),

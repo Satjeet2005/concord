@@ -228,6 +228,8 @@ export const fieldExtractions = sqliteTable(
     grounded: integer('grounded'),
     attempt: integer('attempt'),
     promptVersion: text('prompt_version').notNull(),
+    /** Why grounding failed (UNKNOWN_SPAN, VALUE_NOT_IN_SPANS, NULL_WITH_SPANS, NULL_BUT_PRINTED, LOW_CONFIDENCE, ...); null when grounded. */
+    failReason: text('fail_reason'),
   },
   (t) => [primaryKey({ columns: [t.invoiceId, t.lineNo, t.field, t.promptVersion] })],
 );

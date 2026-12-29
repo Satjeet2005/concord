@@ -1,0 +1,1 @@
+ALTER TABLE `field_extractions` ADD `fail_reason` text;

@@ -234,6 +234,7 @@ export function toEvalInvoice(inv: InvRow, lines: LineRow[], fields: FieldRow[])
 export function unverifiedExceptions(fields: FieldRow[]): RuleException[] {
   const bad = fields.filter((f) => f.grounded === 0);
   const byLine = new Map<number, string[]>();
+  const lineReasons = new Map<number, string[]>();
   const out: RuleException[] = [];
   for (const f of bad) {
     const line = f.lineNo ?? 0;
@@ -244,11 +245,14 @@ export function unverifiedExceptions(fields: FieldRow[]): RuleException[] {
         code: 'FIELD_UNVERIFIED',
         subject: `field:${name}`,
         severity: 'review',
-        facts: { field: name },
+        facts: f.failReason ? { field: name, reason: f.failReason } : { field: name },
         amountAtRiskPaise: 0,
       });
     } else if (isCritical('line', name)) {
       byLine.set(line, [...(byLine.get(line) ?? []), name]);
+      if (f.failReason) {
+        lineReasons.set(line, [...(lineReasons.get(line) ?? []), `${name}:${f.failReason}`]);
+      }
     }
   }
   for (const [line, names] of [...byLine].sort((a, b) => a[0] - b[0])) {
@@ -256,7 +260,12 @@ export function unverifiedExceptions(fields: FieldRow[]): RuleException[] {
       code: 'FIELD_UNVERIFIED',
       subject: `line:${line}`,
       severity: 'review',
-      facts: { fields: names.sort().join(',') },
+      facts: {
+        fields: names.sort().join(','),
+        ...(lineReasons.has(line)
+          ? { reasons: (lineReasons.get(line) ?? []).sort().join(',') }
+          : {}),
+      },
       amountAtRiskPaise: 0,
     });
   }
