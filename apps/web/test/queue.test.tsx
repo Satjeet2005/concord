@@ -74,9 +74,26 @@ describe('Queue (fixtures)', () => {
     renderQueue();
     await screen.findByRole('heading', { name: /^Issues/ });
     const links = screen.getAllByRole('link');
-    expect(links.length).toBe(open().length);
+    // The ready group folds after READY_SHOWN rows until "Show N more" is pressed.
+    expect(links.length).toBe(
+      open().filter((i) => i.status !== 'ready').length +
+        Math.min(5, open().filter((i) => i.status === 'ready').length),
+    );
     expect(links[0]?.getAttribute('href')).toMatch(/^\/queue\/.+/);
     for (const row of screen.getAllByRole('row')) expect(row.getAttribute('onclick')).toBeNull();
+  });
+
+  it('folds the ready group after five rows and unfolds it on request', async () => {
+    renderQueue();
+    await screen.findByRole('heading', { name: /^Issues/ });
+    const n = ready().length;
+    expect(n).toBeGreaterThan(5);
+    const grp = screen.getByRole('table', { name: 'Ready invoices' });
+    expect(within(grp).getAllByRole('link')).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: `Show ${n - 5} more ready invoices` }));
+    expect(within(grp).getAllByRole('link')).toHaveLength(n);
+    // The group's own heading still counts every ready invoice.
+    expect(screen.getByRole('heading', { name: new RegExp(`Ready · ${n}`) })).toBeTruthy();
   });
 
   it('shows what each issue waits for: the first code, how many more, and the role needed', async () => {
@@ -123,6 +140,8 @@ describe('Queue (fixtures)', () => {
       typeof fixtureItems
     >[number];
     expect(cfoTier).toBeTruthy();
+    const more = screen.queryByRole('button', { name: /^Show \d+ more ready invoices/ });
+    if (more) fireEvent.click(more);
     fireEvent.click(
       screen.getByRole('checkbox', {
         name: new RegExp(`Select ${cfoTier.vendorName} ${cfoTier.invoiceNumber}`),

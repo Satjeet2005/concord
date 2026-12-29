@@ -23,6 +23,7 @@ const TEXT_PAIRS: [text: string, bg: string][] = [
   ['ink', 'tray'],
   ['ink', 'proven-block'],
   ['ink', 'variance'],
+  ['ink', 'badge-idle'],
   ['ink-secondary', 'surface'],
   ['ink-secondary', 'canvas'],
   ['ink-secondary', 'tray'],

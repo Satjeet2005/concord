@@ -29,32 +29,43 @@ export function IconRail({ issueCount = 0, onHelp }: { issueCount?: number; onHe
   return (
     <nav
       aria-label="Main"
-      className="flex w-[82px] shrink-0 flex-col items-center gap-2 border-r border-border bg-surface py-4"
+      className="flex w-[82px] shrink-0 flex-col items-center gap-2 border-r border-border bg-surface pt-5 pb-4"
     >
-      <div className="mb-4">
+      <div className="mb-6">
         <BrandOrb />
       </div>
-      <ul className="flex list-none flex-col gap-1.5 p-0">
+      <ul className="flex list-none flex-col gap-2 p-0">
         {NAV.map(({ to, label, icon: Icon }) => (
           <li key={to}>
             <NavLink
               to={to}
               className={({ isActive }) =>
                 cn(
-                  'relative flex h-[60px] w-[62px] flex-col items-center justify-center gap-1 rounded-[16px] text-[11px] font-medium transition-colors duration-[120ms]',
+                  'flex h-[60px] w-[62px] flex-col items-center justify-center gap-1.5 rounded-[16px] text-[11px] transition-colors duration-[120ms]',
                   isActive
-                    ? 'bg-ink text-ink-inverse shadow-rail-active'
-                    : 'text-ink-secondary hover:bg-tray',
+                    ? 'bg-ink font-semibold text-ink-inverse shadow-rail-active'
+                    : 'font-medium text-ink-secondary hover:bg-tray',
                 )
               }
             >
-              <Icon aria-hidden="true" className="size-5" strokeWidth={1.5} />
-              {label}
-              {to === '/issues' && issueCount > 0 && (
-                <span className="absolute top-1.5 right-2 flex min-w-4 items-center justify-center rounded-full bg-variance px-1 text-[10px] leading-4 font-semibold text-ink tabular-nums">
-                  {issueCount}
-                  <span className="sr-only"> open issues</span>
-                </span>
+              {({ isActive }) => (
+                <>
+                  <span className="relative inline-flex">
+                    <Icon aria-hidden="true" className="size-5" strokeWidth={1.5} />
+                    {to === '/issues' && issueCount > 0 && (
+                      <span
+                        className={cn(
+                          'absolute -top-1.5 -right-2.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10.5px] leading-none font-semibold text-ink tabular-nums',
+                          isActive ? 'bg-variance' : 'bg-badge-idle',
+                        )}
+                      >
+                        {issueCount}
+                        <span className="sr-only"> open issues</span>
+                      </span>
+                    )}
+                  </span>
+                  {label}
+                </>
               )}
             </NavLink>
           </li>
@@ -65,7 +76,7 @@ export function IconRail({ issueCount = 0, onHelp }: { issueCount?: number; onHe
           type="button"
           onClick={onHelp}
           aria-keyshortcuts="?"
-          className="mt-auto flex h-[60px] w-[62px] flex-col items-center justify-center gap-1 rounded-[16px] text-[11px] font-medium text-ink-secondary transition-colors duration-[120ms] hover:bg-tray"
+          className="mt-auto flex h-[60px] w-[62px] flex-col items-center justify-center gap-1.5 rounded-[16px] text-[11px] font-medium text-ink-secondary transition-colors duration-[120ms] hover:bg-tray"
         >
           <CircleHelp aria-hidden="true" className="size-5" strokeWidth={1.5} />
           Help

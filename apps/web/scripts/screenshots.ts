@@ -74,7 +74,7 @@ async function main() {
     await page.getByRole('heading', { level: 1 }).waitFor();
     await page.evaluate(() => document.fonts.ready);
     await shot(page, 'web', 'landing');
-    await page.getByRole('button', { name: /Inspect 3-way trace/ }).click();
+    await page.getByRole('button', { name: 'How matching works' }).click();
     await shot(page, 'web', 'landing-trace');
     await page.goto(`${base}/impact`);
     await page.getByRole('navigation', { name: 'Main' }).waitFor({ timeout: 60_000 });
@@ -135,7 +135,7 @@ async function main() {
       await page.waitForTimeout(500);
       await page.getByRole('img', { name: /of the invoice/ }).evaluate((c) => c.scrollIntoView());
       const viewer = page
-        .locator('div.rounded-card', { has: page.getByRole('button', { name: 'Fit width' }) })
+        .locator('div.rounded-tray', { has: page.getByRole('button', { name: 'Fit width' }) })
         .first();
       await page.waitForTimeout(300);
       await viewer.screenshot({ path: join(out, 'web', `viewer-${layout}.png`) });

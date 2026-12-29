@@ -217,3 +217,47 @@ describe('Review (fixtures)', () => {
     expect(JSON.parse(calls[0] ?? '{}')).toEqual({ lineNo: 1, value: '2500' });
   });
 });
+
+// A matched fixture with its master link removed: the printed supplier name is the generator's own.
+let dropMaster = false;
+vi.mock('../app/data/hooks', async (orig) => {
+  const real = await orig<typeof import('../app/data/hooks')>();
+  return {
+    ...real,
+    useInvoiceDetail: (id: string | null) => {
+      const r = real.useInvoiceDetail(id);
+      return dropMaster && r.data ? { ...r, data: { ...r.data, vendor: null } } : r;
+    },
+  };
+});
+
+describe('vendor not in the master (fidelity pass, item 5)', () => {
+  const matched = () =>
+    fixtureItems().find((i) => {
+      const d = fixtureDetail(i.id);
+      return d?.vendor && d.header.supplierName?.raw;
+    });
+  it('shows the supplier name as printed, with a "not in vendor master" marker', async () => {
+    const it = matched();
+    if (!it)
+      throw new Error('the dev split has no invoice with a master vendor and a printed name');
+    dropMaster = true;
+    try {
+      renderReview(it.id);
+      await screen.findByRole('heading', { name: 'Checks' });
+      const printed = fixtureDetail(it.id)?.header.supplierName?.raw as string;
+      expect(screen.getByRole('heading', { name: new RegExp(printed) })).toBeTruthy();
+      expect(screen.getByText('not in vendor master')).toBeTruthy();
+      expect(screen.queryByText('Unknown vendor')).toBeNull();
+    } finally {
+      dropMaster = false;
+    }
+  });
+  it('a matched vendor shows the master name and no marker', async () => {
+    const it = matched();
+    if (!it) throw new Error('no matched fixture');
+    renderReview(it.id);
+    await screen.findByRole('heading', { name: 'Checks' });
+    expect(screen.queryByText('not in vendor master')).toBeNull();
+  });
+});

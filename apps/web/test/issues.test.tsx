@@ -221,7 +221,7 @@ describe('Issues page (fixtures)', () => {
       .sort((a, b) => b.amountAtRiskPaise - a.amountAtRiskPaise)[0];
     expect(top?.requiredRole).not.toBe('clerk');
     expect(
-      (screen.getByRole('button', { name: /^Approve (as billed|and waive)$/ }) as HTMLButtonElement)
+      (screen.getByRole('radio', { name: /^Approve (as billed|and waive)/ }) as HTMLInputElement)
         .disabled,
     ).toBe(true);
   });
@@ -234,13 +234,14 @@ describe('Issues page (fixtures)', () => {
       .filter((i) => ['exception', 'failed', 'on_hold'].includes(i.status))
       .sort((a, b) => b.amountAtRiskPaise - a.amountAtRiskPaise)[0];
     expect(top?.requiredRole).not.toBe('clerk');
-    expect((screen.getByRole('button', { name: 'Hold' }) as HTMLButtonElement).disabled).toBe(
-      false,
-    );
-    expect((screen.getByRole('button', { name: /^Reject/ }) as HTMLButtonElement).disabled).toBe(
+    expect((screen.getByRole('radio', { name: /^Hold/ }) as HTMLInputElement).disabled).toBe(false);
+    expect((screen.getByRole('radio', { name: /Reject/ }) as HTMLInputElement).disabled).toBe(true);
+    // Confirm stays off until a card is picked.
+    expect((screen.getByRole('button', { name: 'Confirm' }) as HTMLButtonElement).disabled).toBe(
       true,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Hold' }));
+    fireEvent.click(screen.getByRole('radio', { name: /^Hold/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     const dlg = await screen.findByRole('dialog', { name: 'Hold this invoice?' });
     fireEvent.change(within(dlg).getByLabelText('Reason'), {
       target: { value: 'Stopping payment' },
