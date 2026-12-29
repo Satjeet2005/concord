@@ -398,3 +398,12 @@ Copy this block to the top of the list below.
 - what the code did: nothing wrong in the code. To get contracts 1.3.0 and the visitor routes before `main` had them, I merged the backend branch `t-37-visitor-token` into `u-visitor-token` (merge commit 45408c4), and from there into `ui`. The rule for the UI worktree is that only `main` is merged into `ui`.
 - how it was caught: the owner noticed it in my report.
 - fix: none in code; the owner accepted it once. Consequence: I regenerated `apps/web/test/fixtures/dev.json` and added the `supplierName` line to `scripts/make-fixtures.ts` myself, so both may conflict when `main` lands t-37 (take `main`'s and regenerate). Rule for next time: ask before merging any branch other than `main` into `ui`, and when blocked on an unmerged backend change, say so and wait.
+
+### 2026-12-29 · T-37 · a contract change broke the UI session's fixtures (cross-session edit)
+
+- status: draft
+- ticket: T-37
+- what the code did: adding the required `InvoiceListItem.supplierName` in contracts 1.3.0 made `apps/web/test/http.test.ts` fail, because the UI's `test/fixtures/dev.json` items had no such field. I had planned the contract change without checking who else parses it.
+- how it was caught: `pnpm check` (1 failed test) before the merge.
+- fix: with the owner's explicit approval ("just this once"), plus a second approval for one more line in `apps/web/app/lib/adapters.ts` (`itemOf` builds an InvoiceListItem and needed `supplierName: d.header.supplierName?.raw ?? null`), and a third for two test mocks of the sample response (`test/drop.test.tsx`, `test/landing.test.tsx`: added `visitorToken`), I edited `apps/web/scripts/make-fixtures.ts` (one line, `supplierName: vendor`, the value the detail fixture already used) and regenerated `dev.json`; the diff is only the 45 added lines. This is the one edit to `apps/web` by the API session. Rule for next time: a contract change needs a search of `apps/web` for its fixtures first, and the UI session is told in the same report.
+- also: the first visitor-token design was a public read of sample batches. The owner chose a batch-bound token instead (decision 0048).
