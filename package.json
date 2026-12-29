@@ -12,7 +12,7 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "tsc -b",
-    "openapi": "tsx scripts/generate-openapi.ts",
+    "openapi": "tsx scripts/generate-openapi.ts && biome format --write apps/api/openapi.json",
     "build:web": "tsx scripts/build-web.ts",
     "e2e:visitor": "tsx scripts/e2e-visitor.ts",
     "deploy:staging": "pnpm tsx scripts/check-replay.ts && pnpm build:web && pnpm --filter @concord/api exec wrangler deploy --env staging && pnpm tsx scripts/e2e-visitor.ts"
