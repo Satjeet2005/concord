@@ -64,10 +64,20 @@ async function main() {
 
   // 4. Live: the socket opens with the subprotocols and frames arrive.
   const wsUrl = `${base.replace(/^http/, 'ws')}/agents/batch-agent/${encodeURIComponent(batchId)}`;
-  const anon = await fetch(wsUrl.replace(/^ws/, 'http'), {
-    headers: { upgrade: 'websocket', 'sec-websocket-protocol': 'concord.v1' },
+  const anonOpened = await new Promise<boolean>((resolve) => {
+    const anon = new WebSocket(wsUrl, ['concord.v1']);
+    const timer = setTimeout(() => resolve(true), 10_000);
+    anon.onopen = () => {
+      clearTimeout(timer);
+      anon.close();
+      resolve(true);
+    };
+    anon.onerror = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
   });
-  step(anon.status === 401, 'socket without a token: 401', `${anon.status}`);
+  step(!anonOpened, 'socket without a token is refused');
   const frames: number[] = [];
   const ws = new WebSocket(wsUrl, ['concord.v1', `bearer.${visitorToken}`]);
   const opened = await new Promise<boolean>((resolve) => {
