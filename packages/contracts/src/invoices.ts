@@ -23,6 +23,8 @@ export const InvoiceListItem = z.object({
   filename: z.string().min(1),
   invoiceNumber: z.string().nullable(),
   vendorName: z.string().nullable(),
+  /** The seller's name as extracted from the invoice (the printed text), beside the master `vendorName`. */
+  supplierName: z.string().nullable(),
   invoiceDate: z.string().nullable(),
   totalPaise: z.number().int().nullable(),
   status: InvoiceStatus,
@@ -135,8 +137,16 @@ export const InvoiceCitation = z.object({
   invoiceId: z.string().optional(),
 });
 
-/** Why an invoice is on hold: a receipt is awaited, a person held it, or a credit note was requested. */
-export const HoldReason = z.enum(['AWAITING_RECEIPT', 'MANUAL', 'CREDIT_NOTE_REQUESTED']);
+/**
+ * Why an invoice is on hold: a receipt is awaited, a document of its vendor failed in the batch
+ * (`AWAITING_DOCUMENT`, 1.2.0), a person held it, or a credit note was requested.
+ */
+export const HoldReason = z.enum([
+  'AWAITING_RECEIPT',
+  'AWAITING_DOCUMENT',
+  'MANUAL',
+  'CREDIT_NOTE_REQUESTED',
+]);
 export type HoldReason = z.infer<typeof HoldReason>;
 
 /** `GET /v1/invoices/:id`: everything needed to review one invoice. */

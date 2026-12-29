@@ -1,0 +1,1743 @@
+{
+  "at": "20261229T103658Z",
+  "case_results": [
+    {
+      "actual": {
+        "codes": [
+          "GSTIN_INVALID"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0001__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "GSTIN_INVALID"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_32N1YVFG7T5P0CQCBQ7GVQ52N6",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "GST_RATE_INVALID",
+          "NO_PO"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0002__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "GST_RATE_INVALID",
+          "NO_PO"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_3T4MXS9F68NA76XVJNC7EZT3CZ",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0004__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_5VBPTKVEFMZB6QFEQKAB618MYT",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0004__invoice_2.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_0QFNCPW4WR52ZC5S8GWGDMPZDE",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "QTY_OVER_RECEIVED",
+          "TAX_TYPE_MISMATCH"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0006__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "QTY_OVER_RECEIVED",
+          "TAX_TYPE_MISMATCH"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_3BNHQJHY87T2TA0KYVJZD1EXCT",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0008__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_71HWV2WCPNYJF2P3MMK8PH0XCK",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0009__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_4V7F7HMAM2A1AP6ANTYHAA97GA",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "GSTIN_INVALID"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0011__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "GSTIN_INVALID"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_1RCK184TYTNH43YHSDEPZSEDP4",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0012__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_3W2G2SBN0H7VQ8GJ8PZJBQQHD2",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "DUPLICATE_INVOICE"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0012__invoice_2.pdf",
+      "expected": {
+        "codes": [
+          "DUPLICATE_INVOICE"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_0TNH1XM5949SVNB1HVJTJPVNMA",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "BANK_CHANGED",
+          "NO_PO"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0014__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "BANK_CHANGED",
+          "NO_PO"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_3ADPT2FTYFBYKK26JYPAXPZ73W",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0016__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_7Y9QK8RWZ4DDZBZ9F91X672TJ7",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "GSTIN_INVALID",
+          "QTY_OVER_ORDERED"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0016__invoice_2.pdf",
+      "expected": {
+        "codes": [
+          "GSTIN_INVALID",
+          "QTY_OVER_ORDERED"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_5NPYYKZ465Z8S4N8MCG2GMK2QP",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "GSTIN_INVALID",
+          "QTY_OVER_ORDERED"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0017__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "GSTIN_INVALID",
+          "QTY_OVER_ORDERED"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_5ZVRKAJ8SEQ9001YABF53C4C0W",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "GST_RATE_INVALID",
+          "NO_PO"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0023__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "GST_RATE_INVALID",
+          "NO_PO"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_4YZJ5EN12XJN4FS1853QB15QFT",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0027__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_4WPH23T318QMS0T31G724B63W4",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "DUPLICATE_INVOICE"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0027__invoice_2.pdf",
+      "expected": {
+        "codes": [
+          "DUPLICATE_INVOICE"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_3FS81G8KGCB0MZV1N6Q5NMRJ96",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0028__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_24SP84E985Y1J1HRP8G9T3ZNMV",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "NO_RECEIPT",
+          "UNMATCHED_LINE"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0029__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "NO_RECEIPT",
+          "UNMATCHED_LINE"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_4Z55FXWXHNZWM2WYP3F6K02906",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "NO_RECEIPT",
+          "PRICE_VARIANCE"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0032__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "NO_RECEIPT",
+          "PRICE_VARIANCE"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_4C6716E9WM2KSX6SVZ7PEZ3HP3",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0035__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_5B1S651P1N1DDX2VN2H1FT9XMA",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0036__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_3WQVDT0HV56MBD4HNK4Q3J20ZX",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0036__invoice_2.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_0F9SCM6VD8RQTACKDWE3M6ZHA4",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0038__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_3TEC88ZVV74KEQS5YK4FCSMPFY",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "TAX_TYPE_MISMATCH",
+          "VENDOR_MISMATCH"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0040__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "TAX_TYPE_MISMATCH",
+          "VENDOR_MISMATCH"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_6KEW29DCKHY1JAVCSCGSMF8GCK",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0041__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_54BGXDD1RR40TG0E5DBMNVRMJY",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "DUPLICATE_INVOICE"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0041__invoice_2.pdf",
+      "expected": {
+        "codes": [
+          "DUPLICATE_INVOICE"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_00BJ4BFB8VR4WTN9KW7Q839AFG",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "TAX_MATH_ERROR",
+          "VENDOR_MISMATCH"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0044__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "TAX_MATH_ERROR",
+          "VENDOR_MISMATCH"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_72W4DHNXEA05W477GDJM5ZAZK3",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0047__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_2GQ3Y62ASNAJ4SMWQVG7EMA9BG",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "GST_RATE_INVALID",
+          "QTY_OVER_RECEIVED"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0047__invoice_2.pdf",
+      "expected": {
+        "codes": [
+          "GST_RATE_INVALID",
+          "QTY_OVER_RECEIVED"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_5VS8EKMETMYP5KXAPK4YNC2B0A",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0049__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_0WASC4EK8FKGJYVWPPGR5Y9THB",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "DUPLICATE_INVOICE"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0049__invoice_2.pdf",
+      "expected": {
+        "codes": [
+          "DUPLICATE_INVOICE"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_5PJZHWR14Z8K96BF73K5G6W0ZG",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0050__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_13K2CV57SXJ9H7Q80FQD2CDRK3",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "TAX_TYPE_MISMATCH",
+          "VENDOR_MISMATCH"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0052__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "TAX_TYPE_MISMATCH",
+          "VENDOR_MISMATCH"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_1C7PPC99FSJSXEB1W8HEWSMXZD",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0058__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_78ERGMJ49HEPNR01XD7792P83G",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "GST_RATE_INVALID",
+          "NO_PO"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0059__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "GST_RATE_INVALID",
+          "NO_PO"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_67ZNPGH29MB5A6HYEJARMWXX97",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0061__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_3KFYVGT6YMTM7RHBX84TSZ04ZV",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0062__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_08Y5394KPYGXAW1BSHCS4QQ3VZ",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0067__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_5EQAESJHSE87RMS606ZYF1DF23",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0067__invoice_2.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_0BKEP9JCNWRKC7S7P9QV2PRTRT",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "TAX_TYPE_MISMATCH",
+          "VENDOR_MISMATCH"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0069__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "TAX_TYPE_MISMATCH",
+          "VENDOR_MISMATCH"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_4DEKDKEVP7NYQ1NHNEXAN7CHCC",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0071__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_1GK34X5EPHK47J2XP1MXKP26NF",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "PRICE_VARIANCE"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0071__invoice_2.pdf",
+      "expected": {
+        "codes": [
+          "PRICE_VARIANCE"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_629ARSRZAERDQYQT3RT57D6YKJ",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0072__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_6WKPBZRXWV7XBPVS7CHDHVTR8X",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "FIELD_UNVERIFIED"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0072__invoice_2.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_58475DJJJVA1PQWWSZJR2VZ1SD",
+      "passed": false
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0074__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_13P86PSZ3ZGAWNHYKXHD5Z8W3Q",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "DUPLICATE_INVOICE"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0074__invoice_2.pdf",
+      "expected": {
+        "codes": [
+          "DUPLICATE_INVOICE"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_6119FHMXWCCA3W64WVM5ZYHQRG",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0075__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_2KBX7TW8GAVWTK8P7RFPXWW13V",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0077__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_07NY0VNDMJTSSFNGEKCT8MC6YA",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0077__invoice_2.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_29M5E375BZJWNVX9H36Y42FCP0",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0078__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_21HX6PPRW5ZZQXRQW9P5BA385G",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "DUPLICATE_INVOICE"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0078__invoice_2.pdf",
+      "expected": {
+        "codes": [
+          "DUPLICATE_INVOICE"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_6EPX8FXKP1R0EXAQEYJCX1SKXY",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0080__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_5X3R13RTB22J45QQQ4C3C6BJQ1",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "BANK_CHANGED",
+          "QTY_OVER_ORDERED"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0082__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "BANK_CHANGED",
+          "QTY_OVER_ORDERED"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_7TVESQ5M3JXMSM1MS4GXNTMN56",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "NO_RECEIPT",
+          "UNMATCHED_LINE"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0091__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "NO_RECEIPT",
+          "UNMATCHED_LINE"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_2QQ7WMV881CBCSWCQ2NHK72QVR",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "UNMATCHED_LINE"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0096__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "UNMATCHED_LINE"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_3CZHBFRR4D2ZMZ9ASQ894QP3VZ",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0100__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_7DFXXSRHGMXG1S6YEY86F35PC4",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0102__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_5ZQWJPNV1X7QTM9MXPQW8W9Q0Y",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0102__invoice_2.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_35AFTD1W8YAMKKWWBSKBWZ7BRT",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0103__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_008SZHHSSCR4ZH0B4E6F747JBP",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "QTY_OVER_RECEIVED",
+          "TAX_TYPE_MISMATCH"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0103__invoice_2.pdf",
+      "expected": {
+        "codes": [
+          "QTY_OVER_RECEIVED",
+          "TAX_TYPE_MISMATCH"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_79ZA0B1PRAY7WNWNZ2CMK6Q33X",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "GST_RATE_INVALID",
+          "QTY_OVER_RECEIVED"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0105__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "GST_RATE_INVALID",
+          "QTY_OVER_RECEIVED"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_7Y2M9SBJGM8F2HFA3DCECPQ1GM",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0108__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_3PKGNGFXS4AR73G6D6D71AY41D",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "BANK_CHANGED",
+          "NO_PO"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0109__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "BANK_CHANGED",
+          "NO_PO"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_3QWG4BTF6QSD0VC5VZAZX2BS9D",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0112__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_7ADSP80HT0P946QK7C5YBS5Z8C",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0112__invoice_2.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_1MKWJE5WCVPGEEFB1DGAPK85JB",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0117__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_3DRGYQRX317P2V1PW552FEE3PH",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0118__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_2FZH5MJREVZYE747NY7VGKNFEA",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "BANK_CHANGED",
+          "QTY_OVER_ORDERED"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0118__invoice_2.pdf",
+      "expected": {
+        "codes": [
+          "BANK_CHANGED",
+          "QTY_OVER_ORDERED"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_02S92X9E66PASRRZHJRDFY2BM4",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0119__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_1MXWKYT42N2VQRMP6CBDENQDH3",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0119__invoice_2.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_6ZSRY4TC79P01Q305D9ECXHF24",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0124__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_1RMRHD66EFQJ3M1HYXD0S56051",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "QTY_OVER_RECEIVED",
+          "TAX_MATH_ERROR"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0132__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "QTY_OVER_RECEIVED",
+          "TAX_MATH_ERROR"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_13BV0JZQV7DCX952BZ12049T4Q",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "GSTIN_INVALID",
+          "QTY_OVER_ORDERED"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0133__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "GSTIN_INVALID",
+          "QTY_OVER_ORDERED"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_417XJFEPYF5DRTTT018VGQWWBW",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0135__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_25WRYQJ1R2EG5411W757YCWRXF",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0135__invoice_2.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_1AHM37AT91BPR0NECHJMSQV5QT",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "TAX_MATH_ERROR",
+          "UNMATCHED_LINE"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0138__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "TAX_MATH_ERROR",
+          "UNMATCHED_LINE"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_31G44P5B3Z9QR7GWGTQH1ECHQP",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "BANK_CHANGED",
+          "QTY_OVER_ORDERED"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0141__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "BANK_CHANGED",
+          "QTY_OVER_ORDERED"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_4KF7115PNKR8B9ZB1WA9GZKK2E",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0144__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_2HP0VJ1KD9AHT583AGX2Y97TSJ",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0146__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_50N3M1PSKEMXP0AWGXZ49W70DM",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "NO_RECEIPT",
+          "PRICE_VARIANCE"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0149__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "NO_RECEIPT",
+          "PRICE_VARIANCE"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_13FEQSY0SA7ZEBTY904R0X18DN",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "TAX_MATH_ERROR",
+          "VENDOR_MISMATCH"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0151__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "TAX_MATH_ERROR",
+          "VENDOR_MISMATCH"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_4YSGBQV7FFW0X9DFAZKKGMY16A",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0152__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_51JCEPVR621E5Q909XG3G2ZNKH",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0152__invoice_2.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_5FGAZZ5MCWPRHE9P2666JBFN1W",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0157__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_2D6AHFAC5ZY3FV5ZT4R238TKZA",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "GST_RATE_INVALID",
+          "QTY_OVER_RECEIVED"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0157__invoice_2.pdf",
+      "expected": {
+        "codes": [
+          "GST_RATE_INVALID",
+          "QTY_OVER_RECEIVED"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_5N26Y2B2X4SM67X6CVM99854N2",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "TAX_MATH_ERROR",
+          "VENDOR_MISMATCH"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0161__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "TAX_MATH_ERROR",
+          "VENDOR_MISMATCH"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_69WWB1ARYBPQZYY261DY432EA8",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0165__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_5TQFGH7R5EBK2F8EW7YP5DWTHP",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "PRICE_VARIANCE"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0165__invoice_2.pdf",
+      "expected": {
+        "codes": [
+          "PRICE_VARIANCE"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_05PKP1F44JCVFVTDVPSVZ4SA14",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "NO_RECEIPT"
+        ],
+        "status": "on_hold"
+      },
+      "caseId": "c_0166__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "NO_RECEIPT"
+        ],
+        "status": "on_hold"
+      },
+      "invoiceId": "inv_7RZR4K5GNY3KXV0KN1BJA867M4",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "NO_RECEIPT",
+          "PRICE_VARIANCE"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0166__invoice_2.pdf",
+      "expected": {
+        "codes": [
+          "NO_RECEIPT",
+          "PRICE_VARIANCE"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_63QHZ03V5E3Y1H5TTE1NPBYP5J",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0168__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_7CRPDX5FFAV32VG52XQ84QAM2B",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "GSTIN_INVALID",
+          "UNMATCHED_LINE"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0173__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "GSTIN_INVALID",
+          "UNMATCHED_LINE"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_6BD0JPWYPKV16M2CKWQCXG42EX",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0175__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_740HRGPRD7NNQFH78GSXGWJ2X6",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0176__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_1Y5E7D521J0WDKGDKHB13GHR5W",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0176__invoice_2.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_2T1AYVBARJWNF5ZT68SFAZDNKX",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "QTY_OVER_RECEIVED",
+          "TAX_TYPE_MISMATCH"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0180__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "QTY_OVER_RECEIVED",
+          "TAX_TYPE_MISMATCH"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_1NV1D9F9TQ437PFF9CSC5BBN87",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "NO_RECEIPT",
+          "PRICE_VARIANCE"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0181__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "NO_RECEIPT",
+          "PRICE_VARIANCE"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_2NE476YXVWG1BA6W0W5EQG4W8V",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0185__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_0B0KN07CY7PF5DKJ363Q18WEMG",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "BANK_CHANGED",
+          "NO_PO"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0188__invoice_1.pdf",
+      "expected": {
+        "codes": [
+          "BANK_CHANGED",
+          "NO_PO"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_598DJRJE7YB6YJXZZY72MBY9KT",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0195__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_7Y20P8J8DCM7BTES9BRR9GCAM6",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0195__invoice_2.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_4MSMR94RRZ0RGGE3BQ45Z3ARV7",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0196__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_7HBXJ809DF05JKVVGHB36VDHP8",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "UNMATCHED_LINE"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0196__invoice_2.pdf",
+      "expected": {
+        "codes": [
+          "UNMATCHED_LINE"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_15JW765VNS4NDAVY33CP4F4HBK",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0197__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_25EAN2YNTNCDFH6YTE76GHKN7W",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [
+          "QTY_OVER_RECEIVED",
+          "TAX_MATH_ERROR"
+        ],
+        "status": "exception"
+      },
+      "caseId": "c_0197__invoice_2.pdf",
+      "expected": {
+        "codes": [
+          "QTY_OVER_RECEIVED",
+          "TAX_MATH_ERROR"
+        ],
+        "status": "exception"
+      },
+      "invoiceId": "inv_067Y75RQ44XVF3WYCMA7M6RW6G",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0198__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_0J13M8S7E0S2W480GXKYGDBWH6",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0199__invoice_1.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_0HQ1VHCGKXQYZ9QNH371VBMSZ8",
+      "passed": true
+    },
+    {
+      "actual": {
+        "codes": [],
+        "status": "ready"
+      },
+      "caseId": "c_0199__invoice_2.pdf",
+      "expected": {
+        "codes": [],
+        "status": "ready"
+      },
+      "invoiceId": "inv_7V4CJSD0FECZ6VHZ8X3MHRKAJ8",
+      "passed": true
+    }
+  ],
+  "cases": 109,
+  "changed_invoices": [
+    "inv_4YZJ5EN12XJN4FS1853QB15QFT"
+  ],
+  "gates_passed": true,
+  "label": "post-fix re-score, NOT held-out",
+  "metrics": {
+    "exception_precision": 0.9878048780487805,
+    "exception_recall": 1.0,
+    "false_approval_cases": [],
+    "false_approval_rate": 0.0,
+    "false_approvals_per_invoice": 0.0,
+    "field_accuracy": 0.9986893840104849,
+    "gates": {
+      "exception_precision": true,
+      "exception_recall": true,
+      "false_approval_rate": true,
+      "field_accuracy": true,
+      "grounded_rate": true,
+      "line_match_f1": true,
+      "min_recall_by_code": true
+    },
+    "grounded_rate": 1.0,
+    "invoices": 109,
+    "line_match_f1": 1.0,
+    "min_recall_by_code": 1.0,
+    "missing_results": 0,
+    "precision_by_code": {
+      "BANK_CHANGED": 1.0,
+      "DUPLICATE_INVOICE": 1.0,
+      "FIELD_UNVERIFIED": 0.0,
+      "GSTIN_INVALID": 1.0,
+      "GST_RATE_INVALID": 1.0,
+      "NO_PO": 1.0,
+      "NO_RECEIPT": 1.0,
+      "PRICE_VARIANCE": 1.0,
+      "QTY_OVER_ORDERED": 1.0,
+      "QTY_OVER_RECEIVED": 1.0,
+      "TAX_MATH_ERROR": 1.0,
+      "TAX_TYPE_MISMATCH": 1.0,
+      "UNMATCHED_LINE": 1.0,
+      "VENDOR_MISMATCH": 1.0
+    },
+    "problem_invoices": 47,
+    "recall_by_code": {
+      "BANK_CHANGED": 1.0,
+      "DUPLICATE_INVOICE": 1.0,
+      "GSTIN_INVALID": 1.0,
+      "GST_RATE_INVALID": 1.0,
+      "NO_PO": 1.0,
+      "NO_RECEIPT": 1.0,
+      "PRICE_VARIANCE": 1.0,
+      "QTY_OVER_ORDERED": 1.0,
+      "QTY_OVER_RECEIVED": 1.0,
+      "TAX_MATH_ERROR": 1.0,
+      "TAX_TYPE_MISMATCH": 1.0,
+      "UNMATCHED_LINE": 1.0,
+      "VENDOR_MISMATCH": 1.0
+    },
+    "route_accuracy": 0.9908256880733946
+  },
+  "sha": "9337b9e",
+  "split": "test"
+}

@@ -12,6 +12,8 @@ export interface Env {
   POLICY_INDEX: VectorizeIndex;
   /** The batch's live-state Durable Object (Agents SDK). */
   BATCH_AGENT: DurableObjectNamespace<BatchAgent>;
+  /** The web build (static assets). Absent in an API-only deploy and in tests. */
+  ASSETS?: Fetcher;
   /** Secrets, set with `wrangler secret put` */
   HASH_PEPPER: string;
   CI_TOKEN: string;

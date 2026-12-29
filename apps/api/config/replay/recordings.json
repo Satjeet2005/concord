@@ -1,0 +1,5187 @@
+{
+  "0943228926065f88abe5b7fa33502f12c0035928b45e7640258fe90156999f43|agent.exception@v4|gemini-3.5-flash-lite|agent": {
+    "output": {
+      "perException": [
+        {
+          "exceptionId": "@exc:BANK_CHANGED|invoice",
+          "summary": "The bank account on the invoice differs from the vendor master, triggering a block requiring manager approval after a vendor call-back.",
+          "suggestedAction": "hold",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-8.2"
+            },
+            {
+              "kind": "field",
+              "field": "bankAccount"
+            }
+          ]
+        },
+        {
+          "exceptionId": "@exc:NO_PO|invoice",
+          "summary": "The invoice is missing a valid purchase order reference.",
+          "suggestedAction": "hold",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-3.3"
+            },
+            {
+              "kind": "field",
+              "field": "poNumber"
+            }
+          ]
+        }
+      ]
+    },
+    "inputTokens": 1522,
+    "outputTokens": 244,
+    "latencyMs": 1601,
+    "toolCalls": [],
+    "meta": []
+  },
+  "0943228926065f88abe5b7fa33502f12c0035928b45e7640258fe90156999f43|extract.invoice@v4|gemini-3.5-flash-lite|extract": {
+    "output": {
+      "entries": [
+        {
+          "f": "invoiceNumber",
+          "l": 0,
+          "v": "00077/2026",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "invoiceDate",
+          "l": 0,
+          "v": "25/09/2026",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "poNumber",
+          "l": 0,
+          "v": "PO/26-27/9932",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "supplierName",
+          "l": 0,
+          "v": "Sami Impex Ltd",
+          "s": [2],
+          "c": 1
+        },
+        {
+          "f": "supplierGstin",
+          "l": 0,
+          "v": "27NPNCS1299P1Z5",
+          "s": [2],
+          "c": 1
+        },
+        {
+          "f": "buyerGstin",
+          "l": 0,
+          "v": "27AAFCV9134M1ZQ",
+          "s": [5],
+          "c": 1
+        },
+        {
+          "f": "placeOfSupply",
+          "l": 0,
+          "v": "MH",
+          "s": [5],
+          "c": 1
+        },
+        {
+          "f": "bankAccount",
+          "l": 0,
+          "v": "87821979551867",
+          "s": [43],
+          "c": 1
+        },
+        {
+          "f": "ifsc",
+          "l": 0,
+          "v": "SBIN0ZAH4R8",
+          "s": [43],
+          "c": 1
+        },
+        {
+          "f": "taxableTotal",
+          "l": 0,
+          "v": "INR 5,016.00",
+          "s": [36],
+          "c": 1
+        },
+        {
+          "f": "cgstTotal",
+          "l": 0,
+          "v": "INR 451.44",
+          "s": [38],
+          "c": 1
+        },
+        {
+          "f": "sgstTotal",
+          "l": 0,
+          "v": "INR 451.44",
+          "s": [40],
+          "c": 1
+        },
+        {
+          "f": "igstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "grandTotal",
+          "l": 0,
+          "v": "INR 5,918.88",
+          "s": [42],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 1,
+          "v": "Power Strip 4 Way 2 Metre",
+          "s": [17],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 1,
+          "v": "EXT-4S",
+          "s": [16],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 1,
+          "v": "8536",
+          "s": [18],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 1,
+          "v": "19.000",
+          "s": [19],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 1,
+          "v": "PCS",
+          "s": [20],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 1,
+          "v": "264.00",
+          "s": [21],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 1,
+          "v": "18%",
+          "s": [23],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 1,
+          "v": "5,016.00",
+          "s": [22],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 1,
+          "v": "",
+          "s": [],
+          "c": 1
+        }
+      ]
+    },
+    "inputTokens": 1428,
+    "outputTokens": 1239,
+    "latencyMs": 600,
+    "toolCalls": []
+  },
+  "207ed57f30d7ab4ab4e9981201a152d1bfe8cf0c4533b964ea1c0b7e6437efff|agent.exception@v4|gemini-3.5-flash-lite|agent": {
+    "output": {
+      "perException": [
+        {
+          "exceptionId": "@exc:GST_RATE_INVALID|line:1",
+          "summary": "Line 1 specifies a GST rate of 2800 (28%), which is not valid for invoices dated 2026-09-05 under clause AP-5.3.",
+          "suggestedAction": "fix_field",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-5.3"
+            },
+            {
+              "kind": "field",
+              "field": "gstRate",
+              "lineNo": 1
+            },
+            {
+              "kind": "field",
+              "field": "invoiceDate"
+            }
+          ]
+        },
+        {
+          "exceptionId": "@exc:NO_PO|invoice",
+          "summary": "The invoice is missing a valid purchase order reference under clause AP-3.3.",
+          "suggestedAction": "hold",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-3.3"
+            },
+            {
+              "kind": "field",
+              "field": "poNumber"
+            }
+          ]
+        }
+      ]
+    },
+    "inputTokens": 1729,
+    "outputTokens": 294,
+    "latencyMs": 1303,
+    "toolCalls": [],
+    "meta": []
+  },
+  "207ed57f30d7ab4ab4e9981201a152d1bfe8cf0c4533b964ea1c0b7e6437efff|extract.invoice@v4|gemini-3.5-flash-lite|extract": {
+    "output": {
+      "entries": [
+        {
+          "f": "invoiceNumber",
+          "l": 0,
+          "v": "INV81",
+          "s": [4],
+          "c": 1
+        },
+        {
+          "f": "invoiceDate",
+          "l": 0,
+          "v": "2026-09-05",
+          "s": [7],
+          "c": 1
+        },
+        {
+          "f": "poNumber",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "supplierName",
+          "l": 0,
+          "v": "Dash Associates Ltd",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "supplierGstin",
+          "l": 0,
+          "v": "19MUZCD3602I1ZR",
+          "s": [9],
+          "c": 1
+        },
+        {
+          "f": "buyerGstin",
+          "l": 0,
+          "v": "27AAFCV9134M1ZQ",
+          "s": [8],
+          "c": 1
+        },
+        {
+          "f": "placeOfSupply",
+          "l": 0,
+          "v": "27-Maharashtra",
+          "s": [11],
+          "c": 1
+        },
+        {
+          "f": "bankAccount",
+          "l": 0,
+          "v": "39898718565",
+          "s": [70],
+          "c": 1
+        },
+        {
+          "f": "ifsc",
+          "l": 0,
+          "v": "PUNB0UF6JTM",
+          "s": [70],
+          "c": 1
+        },
+        {
+          "f": "taxableTotal",
+          "l": 0,
+          "v": "17,388",
+          "s": [46],
+          "c": 1
+        },
+        {
+          "f": "cgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "sgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "igstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "grandTotal",
+          "l": 0,
+          "v": "21,824.64",
+          "s": [47],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 1,
+          "v": "Nitrile Gloves Box",
+          "s": [25],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 1,
+          "v": "GLV-NIT",
+          "s": [24],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 1,
+          "v": "4015",
+          "s": [26],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 1,
+          "v": "27.000",
+          "s": [27],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 1,
+          "v": "PCS",
+          "s": [28],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 1,
+          "v": "484",
+          "s": [29],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 1,
+          "v": "28%",
+          "s": [31],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 1,
+          "v": "13,068",
+          "s": [30],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 1,
+          "v": "3,659.04",
+          "s": [32],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 2,
+          "v": "Hand Wash 500ml",
+          "s": [36],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 2,
+          "v": "SOP-HND",
+          "s": [35],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 2,
+          "v": "3401",
+          "s": [37],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 2,
+          "v": "32.000",
+          "s": [38],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 2,
+          "v": "PCS",
+          "s": [39],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 2,
+          "v": "135",
+          "s": [40],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 2,
+          "v": "18%",
+          "s": [42],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 2,
+          "v": "4,320",
+          "s": [41],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 2,
+          "v": "777.60",
+          "s": [43],
+          "c": 1
+        },
+        {
+          "f": "hsn.hsn",
+          "l": 1,
+          "v": "3401",
+          "s": [56],
+          "c": 1
+        },
+        {
+          "f": "hsn.taxable",
+          "l": 1,
+          "v": "4,320",
+          "s": [57],
+          "c": 1
+        },
+        {
+          "f": "hsn.rate",
+          "l": 1,
+          "v": "18%",
+          "s": [58],
+          "c": 1
+        },
+        {
+          "f": "hsn.cgst",
+          "l": 1,
+          "v": "0",
+          "s": [59],
+          "c": 1
+        },
+        {
+          "f": "hsn.sgst",
+          "l": 1,
+          "v": "0",
+          "s": [60],
+          "c": 1
+        },
+        {
+          "f": "hsn.igst",
+          "l": 1,
+          "v": "777.60",
+          "s": [61],
+          "c": 1
+        },
+        {
+          "f": "hsn.hsn",
+          "l": 2,
+          "v": "4015",
+          "s": [63],
+          "c": 1
+        },
+        {
+          "f": "hsn.taxable",
+          "l": 2,
+          "v": "13,068",
+          "s": [64],
+          "c": 1
+        },
+        {
+          "f": "hsn.rate",
+          "l": 2,
+          "v": "28%",
+          "s": [65],
+          "c": 1
+        },
+        {
+          "f": "hsn.cgst",
+          "l": 2,
+          "v": "0",
+          "s": [66],
+          "c": 1
+        },
+        {
+          "f": "hsn.sgst",
+          "l": 2,
+          "v": "0",
+          "s": [67],
+          "c": 1
+        },
+        {
+          "f": "hsn.igst",
+          "l": 2,
+          "v": "3,659.04",
+          "s": [68],
+          "c": 1
+        }
+      ]
+    },
+    "inputTokens": 1669,
+    "outputTokens": 2444,
+    "latencyMs": 3966,
+    "toolCalls": []
+  },
+  "3516c1cfc07e3dedc710910539c8b58800b03dbc34650ebe270d90e0d027d4d1|extract.invoice@v4|gemini-3.5-flash-lite|extract": {
+    "output": {
+      "entries": [
+        {
+          "f": "invoiceNumber",
+          "l": 0,
+          "v": "INV/26-27/0249",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "invoiceDate",
+          "l": 0,
+          "v": "28/09/2026",
+          "s": [5],
+          "c": 1
+        },
+        {
+          "f": "poNumber",
+          "l": 0,
+          "v": "PO/26-27/0019",
+          "s": [7],
+          "c": 1
+        },
+        {
+          "f": "supplierName",
+          "l": 0,
+          "v": "Chanda Solutions Private Limited",
+          "s": [2],
+          "c": 1
+        },
+        {
+          "f": "supplierGstin",
+          "l": 0,
+          "v": "09ZUDCC0328T1ZF",
+          "s": [6],
+          "c": 1
+        },
+        {
+          "f": "buyerGstin",
+          "l": 0,
+          "v": "29AAFCV9134M1ZM",
+          "s": [17],
+          "c": 1
+        },
+        {
+          "f": "placeOfSupply",
+          "l": 0,
+          "v": "Karnataka",
+          "s": [9],
+          "c": 1
+        },
+        {
+          "f": "bankAccount",
+          "l": 0,
+          "v": "630794172045",
+          "s": [14],
+          "c": 1
+        },
+        {
+          "f": "ifsc",
+          "l": 0,
+          "v": "HDFC0Y8N2JZ",
+          "s": [16],
+          "c": 1
+        },
+        {
+          "f": "taxableTotal",
+          "l": 0,
+          "v": "\u20b9 3,38,854.00",
+          "s": [49],
+          "c": 1
+        },
+        {
+          "f": "cgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "sgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "igstTotal",
+          "l": 0,
+          "v": "\u20b9 60,993.72",
+          "s": [51],
+          "c": 1
+        },
+        {
+          "f": "grandTotal",
+          "l": 0,
+          "v": "\u20b9 3,99,847.72",
+          "s": [53],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 1,
+          "v": "Drawer Pedestal 3 Drawer",
+          "s": [30],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 1,
+          "v": "CAB-PED",
+          "s": [29],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 1,
+          "v": "9403",
+          "s": [31],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 1,
+          "v": "10",
+          "s": [32],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 1,
+          "v": "PCS",
+          "s": [33],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 1,
+          "v": "6,757.00",
+          "s": [34],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 1,
+          "v": "18%",
+          "s": [36],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 1,
+          "v": "67,570.00",
+          "s": [35],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 1,
+          "v": "12,162.60",
+          "s": [37],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 2,
+          "v": "Standing Desk Electric",
+          "s": [40],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 2,
+          "v": "DSK-STD",
+          "s": [39],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 2,
+          "v": "9403",
+          "s": [41],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 2,
+          "v": "13",
+          "s": [42],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 2,
+          "v": "PCS",
+          "s": [43],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 2,
+          "v": "20,868.00",
+          "s": [43],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 2,
+          "v": "18%",
+          "s": [46],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 2,
+          "v": "2,71,284.00",
+          "s": [45],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 2,
+          "v": "48,831.12",
+          "s": [47],
+          "c": 1
+        }
+      ]
+    },
+    "inputTokens": 1543,
+    "outputTokens": 1840,
+    "latencyMs": 559,
+    "toolCalls": []
+  },
+  "3516c1cfc07e3dedc710910539c8b58800b03dbc34650ebe270d90e0d027d4d1|extract.repair@v2|gemini-3.5-flash-lite|repair": {
+    "output": {
+      "entries": [
+        {
+          "f": "line.unitPrice",
+          "l": 2,
+          "v": "20,868.00",
+          "s": [44],
+          "c": 1
+        }
+      ]
+    },
+    "inputTokens": 727,
+    "outputTokens": 37,
+    "latencyMs": 642,
+    "toolCalls": []
+  },
+  "35f0eb0db7c2a89f956eebcbbe7e56d87bf6556d75b4c01b7f4417d6112f2d74|agent.exception@v4|gemini-3.5-flash-lite|agent": {
+    "output": {
+      "perException": [
+        {
+          "exceptionId": "@exc:GSTIN_INVALID|field:supplier_gstin",
+          "summary": "The supplier GSTIN 27NPNCS1299P2Z5 is invalid due to a check digit failure.",
+          "suggestedAction": "fix_field",
+          "citations": [
+            {
+              "kind": "field",
+              "field": "supplierGstin"
+            },
+            {
+              "kind": "clause",
+              "clauseId": "AP-3.2"
+            }
+          ]
+        },
+        {
+          "exceptionId": "@exc:QTY_OVER_ORDERED|line:3",
+          "summary": "Line 3 bills 6 units of quantity, exceeding the ordered quantity of 4 units on the PO line.",
+          "suggestedAction": "hold",
+          "citations": [
+            {
+              "kind": "po_line",
+              "lineNo": 3,
+              "poNumber": "PO/26-27/0022"
+            },
+            {
+              "kind": "field",
+              "field": "quantity",
+              "lineNo": 3
+            },
+            {
+              "kind": "clause",
+              "clauseId": "AP-4.4"
+            }
+          ]
+        }
+      ]
+    },
+    "inputTokens": 1888,
+    "outputTokens": 343,
+    "latencyMs": 1269,
+    "toolCalls": [],
+    "meta": []
+  },
+  "35f0eb0db7c2a89f956eebcbbe7e56d87bf6556d75b4c01b7f4417d6112f2d74|extract.invoice@v4|gemini-3.5-flash-lite|extract": {
+    "output": {
+      "entries": [
+        {
+          "f": "invoiceNumber",
+          "l": 0,
+          "v": "00134/2026",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "invoiceDate",
+          "l": 0,
+          "v": "15/10/2026",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "poNumber",
+          "l": 0,
+          "v": "PO/26-27/0022",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "supplierName",
+          "l": 0,
+          "v": "Sami Impex Ltd",
+          "s": [2],
+          "c": 1
+        },
+        {
+          "f": "supplierGstin",
+          "l": 0,
+          "v": "27NPNCS1299P2Z5",
+          "s": [2],
+          "c": 1
+        },
+        {
+          "f": "buyerGstin",
+          "l": 0,
+          "v": "29AAFCV9134M1ZM",
+          "s": [5],
+          "c": 1
+        },
+        {
+          "f": "placeOfSupply",
+          "l": 0,
+          "v": "KA",
+          "s": [5],
+          "c": 1
+        },
+        {
+          "f": "bankAccount",
+          "l": 0,
+          "v": "639195516261",
+          "s": [59],
+          "c": 1
+        },
+        {
+          "f": "ifsc",
+          "l": 0,
+          "v": "SBIN0ZAH4R8",
+          "s": [59],
+          "c": 1
+        },
+        {
+          "f": "taxableTotal",
+          "l": 0,
+          "v": "INR 2,81,268.00",
+          "s": [53, 54],
+          "c": 1
+        },
+        {
+          "f": "cgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "sgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "igstTotal",
+          "l": 0,
+          "v": "INR 50,838.12",
+          "s": [55, 56],
+          "c": 1
+        },
+        {
+          "f": "grandTotal",
+          "l": 0,
+          "v": "INR 3,32,106.12",
+          "s": [57, 58],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 1,
+          "v": "Flavoured Soda Lemon 600 ml",
+          "s": [17],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 1,
+          "v": "SOD-600",
+          "s": [16],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 1,
+          "v": "2202",
+          "s": [18],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 1,
+          "v": "18.000",
+          "s": [19],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 1,
+          "v": "PCS",
+          "s": [20],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 1,
+          "v": "53.00",
+          "s": [21],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 1,
+          "v": "40%",
+          "s": [23],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 1,
+          "v": "954.00",
+          "s": [22],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 1,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 2,
+          "v": "Dell 27 inch QHD Monitor",
+          "s": [37],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 2,
+          "v": "MON-27",
+          "s": [36],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 2,
+          "v": "8528",
+          "s": [38],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 2,
+          "v": "12.000",
+          "s": [39],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 2,
+          "v": "PCS",
+          "s": [40],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 2,
+          "v": "23,326.00",
+          "s": [41],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 2,
+          "v": "18%",
+          "s": [43],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 2,
+          "v": "2,79,912.00",
+          "s": [42],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 2,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 3,
+          "v": "Soft Tissue Paper Box 2 Ply",
+          "s": [46],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 3,
+          "v": "TIS-BOX",
+          "s": [45],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 3,
+          "v": "4818",
+          "s": [47],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 3,
+          "v": "6.000",
+          "s": [48],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 3,
+          "v": "PCS",
+          "s": [49],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 3,
+          "v": "67.00",
+          "s": [50],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 3,
+          "v": "18%",
+          "s": [52],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 3,
+          "v": "402.00",
+          "s": [51],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 3,
+          "v": "",
+          "s": [],
+          "c": 1
+        }
+      ]
+    },
+    "inputTokens": 1615,
+    "outputTokens": 2176,
+    "latencyMs": 530,
+    "toolCalls": []
+  },
+  "3efb8c6203f442bb8cbd4ddccdff594d72d691ca059de0346dadcee431ac82fe|extract.invoice@v4|gemini-3.5-flash-lite|extract": {
+    "output": {
+      "entries": [
+        {
+          "f": "invoiceNumber",
+          "l": 0,
+          "v": "INV428",
+          "s": [4],
+          "c": 1
+        },
+        {
+          "f": "invoiceDate",
+          "l": 0,
+          "v": "07-Sep-26",
+          "s": [7],
+          "c": 1
+        },
+        {
+          "f": "poNumber",
+          "l": 0,
+          "v": "PO/26-27/0012",
+          "s": [10],
+          "c": 1
+        },
+        {
+          "f": "supplierName",
+          "l": 0,
+          "v": "Balay Solutions Private Limited",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "supplierGstin",
+          "l": 0,
+          "v": "27FTFCB0743X1ZR",
+          "s": [9],
+          "c": 1
+        },
+        {
+          "f": "buyerGstin",
+          "l": 0,
+          "v": "27AAFCV9134M1ZQ",
+          "s": [8],
+          "c": 1
+        },
+        {
+          "f": "placeOfSupply",
+          "l": 0,
+          "v": "27-Maharashtra",
+          "s": [11],
+          "c": 1
+        },
+        {
+          "f": "bankAccount",
+          "l": 0,
+          "v": "3556721429680809",
+          "s": [106],
+          "c": 1
+        },
+        {
+          "f": "ifsc",
+          "l": 0,
+          "v": "UTIB0YC3QKD",
+          "s": [106],
+          "c": 1
+        },
+        {
+          "f": "taxableTotal",
+          "l": 0,
+          "v": "26,119/-",
+          "s": [68],
+          "c": 1
+        },
+        {
+          "f": "cgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "sgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "igstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "grandTotal",
+          "l": 0,
+          "v": "31,586.02",
+          "s": [69],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 1,
+          "v": "Nitrile Gloves Powder Free Medium",
+          "s": [25],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 1,
+          "v": "GLV-NIT",
+          "s": [24],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 1,
+          "v": "4015",
+          "s": [26],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 1,
+          "v": "34",
+          "s": [27],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 1,
+          "v": "PCS",
+          "s": [28],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 1,
+          "v": "556",
+          "s": [29],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 1,
+          "v": "18%",
+          "s": [31],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 1,
+          "v": "18,904",
+          "s": [30],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 1,
+          "v": "3,402.72",
+          "s": [32],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 2,
+          "v": "Eveready LED Torch Rechargeable",
+          "s": [36],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 2,
+          "v": "TRC-LED",
+          "s": [35],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 2,
+          "v": "8513",
+          "s": [37],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 2,
+          "v": "7",
+          "s": [38],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 2,
+          "v": "PCS",
+          "s": [39],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 2,
+          "v": "281",
+          "s": [40],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 2,
+          "v": "18%",
+          "s": [42],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 2,
+          "v": "1,967",
+          "s": [41],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 2,
+          "v": "354.06",
+          "s": [43],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 3,
+          "v": "Dry Erase Marker Black",
+          "s": [47],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 3,
+          "v": "MRK-WB",
+          "s": [46],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 3,
+          "v": "9608",
+          "s": [48],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 3,
+          "v": "52",
+          "s": [49],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 3,
+          "v": "PCS",
+          "s": [50],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 3,
+          "v": "34",
+          "s": [51],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 3,
+          "v": "18%",
+          "s": [53],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 3,
+          "v": "1,768",
+          "s": [52],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 3,
+          "v": "318.24",
+          "s": [54],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 4,
+          "v": "Energy Drink 250ml",
+          "s": [58],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 4,
+          "v": "ENR-250",
+          "s": [57],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 4,
+          "v": "2202",
+          "s": [59],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 4,
+          "v": "30",
+          "s": [60],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 4,
+          "v": "PCS",
+          "s": [61],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 4,
+          "v": "116",
+          "s": [62],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 4,
+          "v": "40%",
+          "s": [64],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 4,
+          "v": "3,480",
+          "s": [63],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 4,
+          "v": "1,392",
+          "s": [65],
+          "c": 1
+        },
+        {
+          "f": "hsn.hsn",
+          "l": 1,
+          "v": "2202",
+          "s": [78],
+          "c": 1
+        },
+        {
+          "f": "hsn.taxable",
+          "l": 1,
+          "v": "3,480",
+          "s": [79],
+          "c": 1
+        },
+        {
+          "f": "hsn.rate",
+          "l": 1,
+          "v": "40%",
+          "s": [80],
+          "c": 1
+        },
+        {
+          "f": "hsn.cgst",
+          "l": 1,
+          "v": "696",
+          "s": [81],
+          "c": 1
+        },
+        {
+          "f": "hsn.sgst",
+          "l": 1,
+          "v": "696",
+          "s": [82],
+          "c": 1
+        },
+        {
+          "f": "hsn.igst",
+          "l": 1,
+          "v": "0",
+          "s": [83],
+          "c": 1
+        },
+        {
+          "f": "hsn.hsn",
+          "l": 2,
+          "v": "4015",
+          "s": [85],
+          "c": 1
+        },
+        {
+          "f": "hsn.taxable",
+          "l": 2,
+          "v": "18,904",
+          "s": [86],
+          "c": 1
+        },
+        {
+          "f": "hsn.rate",
+          "l": 2,
+          "v": "18%",
+          "s": [87],
+          "c": 1
+        },
+        {
+          "f": "hsn.cgst",
+          "l": 2,
+          "v": "1,701.36",
+          "s": [88],
+          "c": 1
+        },
+        {
+          "f": "hsn.sgst",
+          "l": 2,
+          "v": "1,701.36",
+          "s": [89],
+          "c": 1
+        },
+        {
+          "f": "hsn.igst",
+          "l": 2,
+          "v": "0",
+          "s": [90],
+          "c": 1
+        },
+        {
+          "f": "hsn.hsn",
+          "l": 3,
+          "v": "8513",
+          "s": [92],
+          "c": 1
+        },
+        {
+          "f": "hsn.taxable",
+          "l": 3,
+          "v": "1,967",
+          "s": [93],
+          "c": 1
+        },
+        {
+          "f": "hsn.rate",
+          "l": 3,
+          "v": "18%",
+          "s": [94],
+          "c": 1
+        },
+        {
+          "f": "hsn.cgst",
+          "l": 3,
+          "v": "177.03",
+          "s": [95],
+          "c": 1
+        },
+        {
+          "f": "hsn.sgst",
+          "l": 3,
+          "v": "177.03",
+          "s": [96],
+          "c": 1
+        },
+        {
+          "f": "hsn.igst",
+          "l": 3,
+          "v": "0",
+          "s": [97],
+          "c": 1
+        },
+        {
+          "f": "hsn.hsn",
+          "l": 4,
+          "v": "9608",
+          "s": [99],
+          "c": 1
+        },
+        {
+          "f": "hsn.taxable",
+          "l": 4,
+          "v": "1,768",
+          "s": [100],
+          "c": 1
+        },
+        {
+          "f": "hsn.rate",
+          "l": 4,
+          "v": "18%",
+          "s": [101],
+          "c": 1
+        },
+        {
+          "f": "hsn.cgst",
+          "l": 4,
+          "v": "159.12",
+          "s": [102],
+          "c": 1
+        },
+        {
+          "f": "hsn.sgst",
+          "l": 4,
+          "v": "159.12",
+          "s": [103],
+          "c": 1
+        },
+        {
+          "f": "hsn.igst",
+          "l": 4,
+          "v": "0",
+          "s": [104],
+          "c": 1
+        }
+      ]
+    },
+    "inputTokens": 2088,
+    "outputTokens": 4302,
+    "latencyMs": 531,
+    "toolCalls": []
+  },
+  "5664140efda18de57dd52ca78955e706b5a652f9d4f251b695b8d4ca45d094b0|agent.exception@v4|gemini-3.5-flash-lite|agent": {
+    "output": {
+      "perException": [
+        {
+          "exceptionId": "@exc:PRICE_VARIANCE|line:2",
+          "summary": "Line 2 unit price is \u20b991.56, exceeding the PO price of \u20b988 by more than the allowed 2% tolerance.",
+          "suggestedAction": "hold",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-4.2"
+            },
+            {
+              "kind": "field",
+              "field": "unitPrice",
+              "lineNo": 2
+            },
+            {
+              "kind": "po_line",
+              "lineNo": 2,
+              "poNumber": "PO/26-27/0034"
+            }
+          ]
+        }
+      ]
+    },
+    "inputTokens": 1897,
+    "outputTokens": 185,
+    "latencyMs": 1043,
+    "toolCalls": [],
+    "meta": []
+  },
+  "5664140efda18de57dd52ca78955e706b5a652f9d4f251b695b8d4ca45d094b0|extract.invoice@v4|gemini-3.5-flash-lite|extract": {
+    "output": {
+      "entries": [
+        {
+          "f": "invoiceNumber",
+          "l": 0,
+          "v": "TI/214/26-27",
+          "s": [4],
+          "c": 1
+        },
+        {
+          "f": "invoiceDate",
+          "l": 0,
+          "v": "23-Aug-26",
+          "s": [7],
+          "c": 1
+        },
+        {
+          "f": "poNumber",
+          "l": 0,
+          "v": "PO/26-27/0034",
+          "s": [10],
+          "c": 1
+        },
+        {
+          "f": "supplierName",
+          "l": 0,
+          "v": "Padmanabhan Impex Pvt Ltd",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "supplierGstin",
+          "l": 0,
+          "v": "09GWJCP6990T1ZN",
+          "s": [9],
+          "c": 1
+        },
+        {
+          "f": "buyerGstin",
+          "l": 0,
+          "v": "29AAFCV9134M1ZM",
+          "s": [8],
+          "c": 1
+        },
+        {
+          "f": "placeOfSupply",
+          "l": 0,
+          "v": "KA",
+          "s": [11],
+          "c": 1
+        },
+        {
+          "f": "bankAccount",
+          "l": 0,
+          "v": "644073937295600",
+          "s": [86],
+          "c": 1
+        },
+        {
+          "f": "ifsc",
+          "l": 0,
+          "v": "HDFC0LRHVW7",
+          "s": [86],
+          "c": 1
+        },
+        {
+          "f": "taxableTotal",
+          "l": 0,
+          "v": "\u20b9 19,420.12",
+          "s": [55],
+          "c": 1
+        },
+        {
+          "f": "cgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "sgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "igstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "grandTotal",
+          "l": 0,
+          "v": "\u20b9 22,915.74",
+          "s": [56],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 1,
+          "v": "M8 Plain Washer",
+          "s": [24],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 1,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 1,
+          "v": "7318",
+          "s": [25],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 1,
+          "v": "100.000",
+          "s": [26],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 1,
+          "v": "PCS",
+          "s": [27],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 1,
+          "v": "1.00",
+          "s": [28],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 1,
+          "v": "18%",
+          "s": [30],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 1,
+          "v": "100.00",
+          "s": [29],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 1,
+          "v": "18.00",
+          "s": [31],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 2,
+          "v": "PVC Conduit 25mm",
+          "s": [35],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 2,
+          "v": "CNT-25",
+          "s": [34],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 2,
+          "v": "3917",
+          "s": [36],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 2,
+          "v": "27.000",
+          "s": [37],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 2,
+          "v": "PCS",
+          "s": [38],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 2,
+          "v": "91.56",
+          "s": [39],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 2,
+          "v": "18%",
+          "s": [41],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 2,
+          "v": "2,472.12",
+          "s": [40],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 2,
+          "v": "444.98",
+          "s": [42],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 3,
+          "v": "Timer Switch 24 Hour Digital",
+          "s": [45],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 3,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 3,
+          "v": "9107",
+          "s": [46],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 3,
+          "v": "16.000",
+          "s": [47],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 3,
+          "v": "PCS",
+          "s": [48],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 3,
+          "v": "1,053.00",
+          "s": [49],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 3,
+          "v": "18%",
+          "s": [51],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 3,
+          "v": "16,848.00",
+          "s": [50],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 3,
+          "v": "3,032.64",
+          "s": [52],
+          "c": 1
+        },
+        {
+          "f": "hsn.hsn",
+          "l": 1,
+          "v": "3917",
+          "s": [65],
+          "c": 1
+        },
+        {
+          "f": "hsn.taxable",
+          "l": 1,
+          "v": "2,472.12",
+          "s": [66],
+          "c": 1
+        },
+        {
+          "f": "hsn.rate",
+          "l": 1,
+          "v": "18%",
+          "s": [67],
+          "c": 1
+        },
+        {
+          "f": "hsn.cgst",
+          "l": 1,
+          "v": "0.00",
+          "s": [68],
+          "c": 1
+        },
+        {
+          "f": "hsn.sgst",
+          "l": 1,
+          "v": "0.00",
+          "s": [69],
+          "c": 1
+        },
+        {
+          "f": "hsn.igst",
+          "l": 1,
+          "v": "444.98",
+          "s": [70],
+          "c": 1
+        },
+        {
+          "f": "hsn.hsn",
+          "l": 2,
+          "v": "7318",
+          "s": [72],
+          "c": 1
+        },
+        {
+          "f": "hsn.taxable",
+          "l": 2,
+          "v": "100.00",
+          "s": [73],
+          "c": 1
+        },
+        {
+          "f": "hsn.rate",
+          "l": 2,
+          "v": "18%",
+          "s": [74],
+          "c": 1
+        },
+        {
+          "f": "hsn.cgst",
+          "l": 2,
+          "v": "0.00",
+          "s": [75],
+          "c": 1
+        },
+        {
+          "f": "hsn.sgst",
+          "l": 2,
+          "v": "0.00",
+          "s": [76],
+          "c": 1
+        },
+        {
+          "f": "hsn.igst",
+          "l": 2,
+          "v": "18.00",
+          "s": [77],
+          "c": 1
+        },
+        {
+          "f": "hsn.hsn",
+          "l": 3,
+          "v": "9107",
+          "s": [79],
+          "c": 1
+        },
+        {
+          "f": "hsn.taxable",
+          "l": 3,
+          "v": "16,848.00",
+          "s": [80],
+          "c": 1
+        },
+        {
+          "f": "hsn.rate",
+          "l": 3,
+          "v": "18%",
+          "s": [81],
+          "c": 1
+        },
+        {
+          "f": "hsn.cgst",
+          "l": 3,
+          "v": "0.00",
+          "s": [82],
+          "c": 1
+        },
+        {
+          "f": "hsn.sgst",
+          "l": 3,
+          "v": "0.00",
+          "s": [83],
+          "c": 1
+        },
+        {
+          "f": "hsn.igst",
+          "l": 3,
+          "v": "3,032.64",
+          "s": [84],
+          "c": 1
+        }
+      ]
+    },
+    "inputTokens": 1908,
+    "outputTokens": 3335,
+    "latencyMs": 549,
+    "toolCalls": []
+  },
+  "6480b0df8634fa32c9a05bbd98f6937f899bae1c09f34fc83d43fca81f693f49|agent.exception@v4|gemini-3.5-flash-lite|agent": {
+    "output": {
+      "perException": [
+        {
+          "exceptionId": "@exc:NO_RECEIPT|line:2",
+          "summary": "Line 2 has no goods receipt recorded yet in the system.",
+          "suggestedAction": "hold",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-7.3"
+            },
+            {
+              "kind": "po_line",
+              "lineNo": 2,
+              "poNumber": "PO/26-27/0011"
+            }
+          ]
+        },
+        {
+          "exceptionId": "@exc:UNMATCHED_LINE|line:3",
+          "summary": "Line 3 could not be matched to any purchase order line.",
+          "suggestedAction": "reject",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-4.1"
+            },
+            {
+              "kind": "field",
+              "field": "description",
+              "lineNo": 3
+            }
+          ]
+        }
+      ]
+    },
+    "inputTokens": 1782,
+    "outputTokens": 259,
+    "latencyMs": 2335,
+    "toolCalls": [],
+    "meta": []
+  },
+  "6480b0df8634fa32c9a05bbd98f6937f899bae1c09f34fc83d43fca81f693f49|extract.invoice@v4|gemini-3.5-flash-lite|extract": {
+    "output": {
+      "entries": [
+        {
+          "f": "invoiceNumber",
+          "l": 0,
+          "v": "00101/2026",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "invoiceDate",
+          "l": 0,
+          "v": "13/09/2026",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "poNumber",
+          "l": 0,
+          "v": "PO/26-27/0011",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "supplierName",
+          "l": 0,
+          "v": "Sami Impex Ltd",
+          "s": [2],
+          "c": 1
+        },
+        {
+          "f": "supplierGstin",
+          "l": 0,
+          "v": "27NPNCS1299P1Z5",
+          "s": [2],
+          "c": 1
+        },
+        {
+          "f": "buyerGstin",
+          "l": 0,
+          "v": "27AAFCV9134M1ZQ",
+          "s": [5],
+          "c": 1
+        },
+        {
+          "f": "placeOfSupply",
+          "l": 0,
+          "v": "MH",
+          "s": [5],
+          "c": 1
+        },
+        {
+          "f": "bankAccount",
+          "l": 0,
+          "v": "639195516261",
+          "s": [61],
+          "c": 1
+        },
+        {
+          "f": "ifsc",
+          "l": 0,
+          "v": "SBIN0ZAH4R8",
+          "s": [61],
+          "c": 1
+        },
+        {
+          "f": "taxableTotal",
+          "l": 0,
+          "v": "INR 6,634.00",
+          "s": [53, 54],
+          "c": 1
+        },
+        {
+          "f": "cgstTotal",
+          "l": 0,
+          "v": "INR 597.06",
+          "s": [55, 56],
+          "c": 1
+        },
+        {
+          "f": "sgstTotal",
+          "l": 0,
+          "v": "INR 597.06",
+          "s": [57, 58],
+          "c": 1
+        },
+        {
+          "f": "igstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "grandTotal",
+          "l": 0,
+          "v": "INR 7,828.12",
+          "s": [59, 60],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 1,
+          "v": "PVC Electrical Tape Black",
+          "s": [17],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 1,
+          "v": "TPE-INS",
+          "s": [16],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 1,
+          "v": "3919",
+          "s": [18],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 1,
+          "v": "25.000",
+          "s": [19],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 1,
+          "v": "PCS",
+          "s": [20],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 1,
+          "v": "16.00",
+          "s": [21],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 1,
+          "v": "18%",
+          "s": [23],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 1,
+          "v": "400.00",
+          "s": [22],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 1,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 2,
+          "v": "Dustbin Liner Bags Medium",
+          "s": [37],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 2,
+          "v": "BAG-DST",
+          "s": [36],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 2,
+          "v": "3923",
+          "s": [38],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 2,
+          "v": "15.000",
+          "s": [39],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 2,
+          "v": "PCS",
+          "s": [40],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 2,
+          "v": "90.00",
+          "s": [41],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 2,
+          "v": "18%",
+          "s": [43],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 2,
+          "v": "1,350.00",
+          "s": [42],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 2,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 3,
+          "v": "Pedestal Fan",
+          "s": [46],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 3,
+          "v": "FAN-PED",
+          "s": [45],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 3,
+          "v": "8414",
+          "s": [47],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 3,
+          "v": "2.000",
+          "s": [48],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 3,
+          "v": "PCS",
+          "s": [49],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 3,
+          "v": "2,442.00",
+          "s": [50],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 3,
+          "v": "18%",
+          "s": [52],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 3,
+          "v": "4,884.00",
+          "s": [51],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 3,
+          "v": "",
+          "s": [],
+          "c": 1
+        }
+      ]
+    },
+    "inputTokens": 1612,
+    "outputTokens": 2165,
+    "latencyMs": 586,
+    "toolCalls": []
+  },
+  "6e8314c97cc29970e73c1798db92fea49ddbc42e3f6de9afa6c81cebb0104c62|agent.exception@v4|gemini-3.5-flash-lite|agent": {
+    "output": {
+      "perException": [
+        {
+          "exceptionId": "@exc:NO_RECEIPT|line:2",
+          "summary": "Line 2 has no goods receipt recorded, violating missing receipts policy.",
+          "suggestedAction": "hold",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-7.3"
+            },
+            {
+              "kind": "po_line",
+              "lineNo": 2,
+              "poNumber": "PO/26-27/0010"
+            }
+          ]
+        },
+        {
+          "exceptionId": "@exc:PRICE_VARIANCE|line:1",
+          "summary": "Line 1 unit price \u20b978.91 exceeds the PO price \u20b976 by more than the 2% tolerance.",
+          "suggestedAction": "hold",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-4.2"
+            },
+            {
+              "kind": "po_line",
+              "lineNo": 1,
+              "poNumber": "PO/26-27/0010"
+            },
+            {
+              "kind": "field",
+              "field": "unitPrice",
+              "lineNo": 1
+            }
+          ]
+        }
+      ]
+    },
+    "inputTokens": 1921,
+    "outputTokens": 352,
+    "latencyMs": 2780,
+    "toolCalls": [],
+    "meta": []
+  },
+  "6e8314c97cc29970e73c1798db92fea49ddbc42e3f6de9afa6c81cebb0104c62|extract.invoice@v4|gemini-3.5-flash-lite|extract": {
+    "output": {
+      "entries": [
+        {
+          "f": "invoiceNumber",
+          "l": 0,
+          "v": "LAL/0038",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "invoiceDate",
+          "l": 0,
+          "v": "23/09/2026",
+          "s": [5],
+          "c": 1
+        },
+        {
+          "f": "poNumber",
+          "l": 0,
+          "v": "PO/26-27/0010",
+          "s": [7],
+          "c": 1
+        },
+        {
+          "f": "supplierName",
+          "l": 0,
+          "v": "Lalla Distributors Pvt Ltd",
+          "s": [2],
+          "c": 1
+        },
+        {
+          "f": "supplierGstin",
+          "l": 0,
+          "v": "19IITCL6460H1Z6",
+          "s": [6],
+          "c": 1
+        },
+        {
+          "f": "buyerGstin",
+          "l": 0,
+          "v": "29AAFCV9134M1ZM",
+          "s": [17],
+          "c": 1
+        },
+        {
+          "f": "placeOfSupply",
+          "l": 0,
+          "v": "KA",
+          "s": [9],
+          "c": 1
+        },
+        {
+          "f": "bankAccount",
+          "l": 0,
+          "v": "4745534659515568",
+          "s": [14],
+          "c": 1
+        },
+        {
+          "f": "ifsc",
+          "l": 0,
+          "v": "UTIB0KSM3A1",
+          "s": [16],
+          "c": 1
+        },
+        {
+          "f": "taxableTotal",
+          "l": 0,
+          "v": "\u20b9 36,194.03",
+          "s": [68],
+          "c": 1
+        },
+        {
+          "f": "cgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "sgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "igstTotal",
+          "l": 0,
+          "v": "\u20b9 6,514.93",
+          "s": [70],
+          "c": 1
+        },
+        {
+          "f": "grandTotal",
+          "l": 0,
+          "v": "\u20b9 42,708.96",
+          "s": [72],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 1,
+          "v": "Disposable Paper Cup 150ml Pack",
+          "s": [29],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 1,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 1,
+          "v": "4823",
+          "s": [30],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 1,
+          "v": "33",
+          "s": [31],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 1,
+          "v": "PCS",
+          "s": [32],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 1,
+          "v": "78.91",
+          "s": [33],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 1,
+          "v": "18%",
+          "s": [35],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 1,
+          "v": "2,604.03",
+          "s": [34],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 1,
+          "v": "468.73",
+          "s": [36],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 2,
+          "v": "Nitrile Gloves Powder Free Medium",
+          "s": [39],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 2,
+          "v": "GLV-NIT",
+          "s": [38],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 2,
+          "v": "4015",
+          "s": [40],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 2,
+          "v": "57",
+          "s": [41],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 2,
+          "v": "PCS",
+          "s": [42],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 2,
+          "v": "556.00",
+          "s": [43],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 2,
+          "v": "18%",
+          "s": [45],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 2,
+          "v": "31,692.00",
+          "s": [44],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 2,
+          "v": "5,704.56",
+          "s": [46],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 3,
+          "v": "B22 Batten Holder",
+          "s": [49],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 3,
+          "v": "HLD-B22",
+          "s": [48],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 3,
+          "v": "8536",
+          "s": [50],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 3,
+          "v": "8",
+          "s": [51],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 3,
+          "v": "PCS",
+          "s": [52],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 3,
+          "v": "26.00",
+          "s": [53],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 3,
+          "v": "18%",
+          "s": [55],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 3,
+          "v": "208.00",
+          "s": [54],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 3,
+          "v": "37.44",
+          "s": [56],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 4,
+          "v": "Carton 5 Ply 18x12x10",
+          "s": [59],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 4,
+          "v": "CTN-5P",
+          "s": [58],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 4,
+          "v": "4819",
+          "s": [60],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 4,
+          "v": "26",
+          "s": [61],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 4,
+          "v": "PCS",
+          "s": [62],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 4,
+          "v": "65.00",
+          "s": [63],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 4,
+          "v": "18%",
+          "s": [65],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 4,
+          "v": "1,690.00",
+          "s": [64],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 4,
+          "v": "304.20",
+          "s": [66],
+          "c": 1
+        }
+      ]
+    },
+    "inputTokens": 1746,
+    "outputTokens": 2830,
+    "latencyMs": 532,
+    "toolCalls": []
+  },
+  "6eca9cbdea21f8d5fa51275ab74a79f5716f6c31e1e45bfaa93ee694c124ac62|agent.exception@v4|gemini-3.5-flash-lite|agent": {
+    "output": {
+      "perException": [
+        {
+          "exceptionId": "@exc:BANK_CHANGED|invoice",
+          "summary": "The bank account on the invoice differs from the vendor master entry on file.",
+          "suggestedAction": "hold",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-8.2"
+            },
+            {
+              "kind": "field",
+              "field": "bankAccount"
+            }
+          ]
+        },
+        {
+          "exceptionId": "@exc:QTY_OVER_ORDERED|line:2",
+          "summary": "Line 2 billed 40 units while only 39 units were ordered on the PO line.",
+          "suggestedAction": "reject",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-4.4"
+            },
+            {
+              "kind": "po_line",
+              "lineNo": 2,
+              "poNumber": "PO/26-27/0004"
+            },
+            {
+              "kind": "field",
+              "field": "quantity",
+              "lineNo": 2
+            }
+          ]
+        }
+      ]
+    },
+    "inputTokens": 2136,
+    "outputTokens": 283,
+    "latencyMs": 1521,
+    "toolCalls": [],
+    "meta": []
+  },
+  "6eca9cbdea21f8d5fa51275ab74a79f5716f6c31e1e45bfaa93ee694c124ac62|extract.invoice@v4|gemini-3.5-flash-lite|extract": {
+    "output": {
+      "entries": [
+        {
+          "f": "invoiceNumber",
+          "l": 0,
+          "v": "LAL/0020",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "invoiceDate",
+          "l": 0,
+          "v": "02/09/2026",
+          "s": [5],
+          "c": 1
+        },
+        {
+          "f": "poNumber",
+          "l": 0,
+          "v": "PO/26-27/0004",
+          "s": [7],
+          "c": 1
+        },
+        {
+          "f": "supplierName",
+          "l": 0,
+          "v": "Lalla Distributors Pvt Ltd",
+          "s": [2],
+          "c": 1
+        },
+        {
+          "f": "supplierGstin",
+          "l": 0,
+          "v": "19IITCL6460H1Z6",
+          "s": [6],
+          "c": 1
+        },
+        {
+          "f": "buyerGstin",
+          "l": 0,
+          "v": "29AAFCV9134M1ZM",
+          "s": [17],
+          "c": 1
+        },
+        {
+          "f": "placeOfSupply",
+          "l": 0,
+          "v": "KA",
+          "s": [9],
+          "c": 1
+        },
+        {
+          "f": "bankAccount",
+          "l": 0,
+          "v": "3998125054387011",
+          "s": [14],
+          "c": 1
+        },
+        {
+          "f": "ifsc",
+          "l": 0,
+          "v": "UTIB0KSM3A1",
+          "s": [16],
+          "c": 1
+        },
+        {
+          "f": "taxableTotal",
+          "l": 0,
+          "v": "\u20b9 33,549.00",
+          "s": [89],
+          "c": 1
+        },
+        {
+          "f": "cgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "sgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "igstTotal",
+          "l": 0,
+          "v": "\u20b9 5,570.82",
+          "s": [91],
+          "c": 1
+        },
+        {
+          "f": "grandTotal",
+          "l": 0,
+          "v": "\u20b9 39,119.82",
+          "s": [93],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 1,
+          "v": "Rechargeable LED Flashlight",
+          "s": [30],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 1,
+          "v": "TRC-LED",
+          "s": [29],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 1,
+          "v": "8513",
+          "s": [31],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 1,
+          "v": "12",
+          "s": [32],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 1,
+          "v": "PCS",
+          "s": [33],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 1,
+          "v": "263.00",
+          "s": [34],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 1,
+          "v": "18%",
+          "s": [36],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 1,
+          "v": "3,156.00",
+          "s": [35],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 1,
+          "v": "568.08",
+          "s": [37],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 2,
+          "v": "Milk 1L Packet",
+          "s": [40],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 2,
+          "v": "MLK-1L",
+          "s": [39],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 2,
+          "v": "0401",
+          "s": [41],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 2,
+          "v": "40",
+          "s": [42],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 2,
+          "v": "PCS",
+          "s": [43],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 2,
+          "v": "65.00",
+          "s": [44],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 2,
+          "v": "0%",
+          "s": [46],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 2,
+          "v": "2,600.00",
+          "s": [45],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 2,
+          "v": "0.00",
+          "s": [47],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 3,
+          "v": "Disposable Nitrile Gloves Box",
+          "s": [50],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 3,
+          "v": "GLV-NIT",
+          "s": [49],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 3,
+          "v": "4015",
+          "s": [51],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 3,
+          "v": "32",
+          "s": [52],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 3,
+          "v": "PCS",
+          "s": [53],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 3,
+          "v": "556.00",
+          "s": [54],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 3,
+          "v": "18%",
+          "s": [56],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 3,
+          "v": "17,792.00",
+          "s": [55],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 3,
+          "v": "3,202.56",
+          "s": [57],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 4,
+          "v": "HDMI Cable 2m",
+          "s": [60],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 4,
+          "v": "CBL-HDMI",
+          "s": [59],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 4,
+          "v": "8544",
+          "s": [61],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 4,
+          "v": "23",
+          "s": [62],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 4,
+          "v": "PCS",
+          "s": [63],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 4,
+          "v": "393.00",
+          "s": [64],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 4,
+          "v": "18%",
+          "s": [66],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 4,
+          "v": "9,039.00",
+          "s": [65],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 4,
+          "v": "1,627.02",
+          "s": [67],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 5,
+          "v": "Cello Tape Clear",
+          "s": [70],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 5,
+          "v": "TPE-CLR",
+          "s": [69],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 5,
+          "v": "3919",
+          "s": [71],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 5,
+          "v": "11",
+          "s": [72],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 5,
+          "v": "PCS",
+          "s": [73],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 5,
+          "v": "39.00",
+          "s": [74],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 5,
+          "v": "18%",
+          "s": [76],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 5,
+          "v": "429.00",
+          "s": [75],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 5,
+          "v": "77.22",
+          "s": [77],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 6,
+          "v": "Black Ball Point Pen 0.7mm",
+          "s": [80],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 6,
+          "v": "PEN-BLK",
+          "s": [79],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 6,
+          "v": "9608",
+          "s": [81],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 6,
+          "v": "41",
+          "s": [82],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 6,
+          "v": "PCS",
+          "s": [83],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 6,
+          "v": "13.00",
+          "s": [84],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 6,
+          "v": "18%",
+          "s": [86],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 6,
+          "v": "533.00",
+          "s": [85],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 6,
+          "v": "95.94",
+          "s": [87],
+          "c": 1
+        }
+      ]
+    },
+    "inputTokens": 1952,
+    "outputTokens": 3569,
+    "latencyMs": 582,
+    "toolCalls": []
+  },
+  "76d6a7e4bdf14ff8e266168564c6059706710c77081640e297af1bb70f7abf94|agent.exception@v4|gemini-3.5-flash-lite|agent": {
+    "output": {
+      "perException": [
+        {
+          "exceptionId": "@exc:QTY_OVER_RECEIVED|line:1",
+          "summary": "Line 1 quantity billed to date 10 units plus this line 1 units exceeds the accepted quantity 10 units.",
+          "suggestedAction": "hold",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-4.3"
+            },
+            {
+              "kind": "field",
+              "field": "quantity",
+              "lineNo": 1
+            },
+            {
+              "kind": "po_line",
+              "lineNo": 1,
+              "poNumber": "PO/26-27/0019"
+            }
+          ]
+        },
+        {
+          "exceptionId": "@exc:TAX_TYPE_MISMATCH|invoice",
+          "summary": "The supplier state 09 and place of supply 29 differ, but the invoice charges CGST \u20b9608.13 and SGST \u20b9608.13 instead of IGST.",
+          "suggestedAction": "hold",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-5.2"
+            },
+            {
+              "kind": "field",
+              "field": "placeOfSupply"
+            },
+            {
+              "kind": "field",
+              "field": "cgstTotal"
+            },
+            {
+              "kind": "field",
+              "field": "sgstTotal"
+            },
+            {
+              "kind": "field",
+              "field": "igstTotal"
+            }
+          ]
+        }
+      ]
+    },
+    "inputTokens": 1781,
+    "outputTokens": 364,
+    "latencyMs": 1289,
+    "toolCalls": [],
+    "meta": []
+  },
+  "76d6a7e4bdf14ff8e266168564c6059706710c77081640e297af1bb70f7abf94|extract.invoice@v4|gemini-3.5-flash-lite|extract": {
+    "output": {
+      "entries": [
+        {
+          "f": "invoiceNumber",
+          "l": 0,
+          "v": "INV/26-27/9207",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "invoiceDate",
+          "l": 0,
+          "v": "09/10/2026",
+          "s": [5],
+          "c": 1
+        },
+        {
+          "f": "poNumber",
+          "l": 0,
+          "v": "PO/26-27/0019",
+          "s": [7],
+          "c": 1
+        },
+        {
+          "f": "supplierName",
+          "l": 0,
+          "v": "Chanda Solutions Private Limited",
+          "s": [2],
+          "c": 1
+        },
+        {
+          "f": "supplierGstin",
+          "l": 0,
+          "v": "09ZUDCC0328T1ZF",
+          "s": [6],
+          "c": 1
+        },
+        {
+          "f": "buyerGstin",
+          "l": 0,
+          "v": "29AAFCV9134M1ZM",
+          "s": [17],
+          "c": 1
+        },
+        {
+          "f": "placeOfSupply",
+          "l": 0,
+          "v": "Karnataka",
+          "s": [9],
+          "c": 1
+        },
+        {
+          "f": "bankAccount",
+          "l": 0,
+          "v": "630794172045",
+          "s": [14],
+          "c": 1
+        },
+        {
+          "f": "ifsc",
+          "l": 0,
+          "v": "HDFC0Y8N2JZ",
+          "s": [16],
+          "c": 1
+        },
+        {
+          "f": "taxableTotal",
+          "l": 0,
+          "v": "6,757.00",
+          "s": [41],
+          "c": 1
+        },
+        {
+          "f": "cgstTotal",
+          "l": 0,
+          "v": "608.13",
+          "s": [43],
+          "c": 1
+        },
+        {
+          "f": "sgstTotal",
+          "l": 0,
+          "v": "608.13",
+          "s": [45],
+          "c": 1
+        },
+        {
+          "f": "igstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "grandTotal",
+          "l": 0,
+          "v": "7,973.26",
+          "s": [47],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 1,
+          "v": "Drawer Pedestal 3 Drawer",
+          "s": [31],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 1,
+          "v": "CAB-PED",
+          "s": [30],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 1,
+          "v": "9403",
+          "s": [32],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 1,
+          "v": "1",
+          "s": [33],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 1,
+          "v": "PCS",
+          "s": [34],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 1,
+          "v": "6,757.00",
+          "s": [35],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 1,
+          "v": "18%",
+          "s": [37],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 1,
+          "v": "6,757.00",
+          "s": [36],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 1,
+          "v": "",
+          "s": [],
+          "c": 1
+        }
+      ]
+    },
+    "inputTokens": 1459,
+    "outputTokens": 1224,
+    "latencyMs": 560,
+    "toolCalls": []
+  },
+  "999e39cc7dc09f7e23a558ddb42e7cfece15143046a95c883748795cc0aaf342|agent.exception@v4|gemini-3.5-flash-lite|agent": {
+    "output": {
+      "perException": [
+        {
+          "exceptionId": "@exc:FIELD_UNVERIFIED|field:bankAccount",
+          "summary": "The bankAccount field is unverified under rule AP-2.3.",
+          "suggestedAction": "fix_field",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-2.3"
+            },
+            {
+              "kind": "field",
+              "field": "bankAccount"
+            }
+          ]
+        },
+        {
+          "exceptionId": "@exc:FIELD_UNVERIFIED|field:ifsc",
+          "summary": "The ifsc field is unverified under rule AP-2.3.",
+          "suggestedAction": "fix_field",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-2.3"
+            },
+            {
+              "kind": "field",
+              "field": "ifsc"
+            }
+          ]
+        },
+        {
+          "exceptionId": "@exc:TAX_MATH_ERROR|invoice",
+          "summary": "Tax math error on the grandTotal of \u20b95,61,455.7 exceeds the gap of \u20b963.62 under AP-5.1.",
+          "suggestedAction": "hold",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-5.1"
+            },
+            {
+              "kind": "field",
+              "field": "grandTotal"
+            }
+          ]
+        },
+        {
+          "exceptionId": "@exc:VENDOR_MISMATCH|invoice",
+          "summary": "The supplier GSTIN 24QGZCY6543Y1ZU is not in the vendor master under AP-3.1.",
+          "suggestedAction": "hold",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-3.1"
+            },
+            {
+              "kind": "field",
+              "field": "supplierGstin"
+            }
+          ]
+        }
+      ]
+    },
+    "inputTokens": 2168,
+    "outputTokens": 495,
+    "latencyMs": 4547,
+    "toolCalls": [],
+    "meta": []
+  },
+  "999e39cc7dc09f7e23a558ddb42e7cfece15143046a95c883748795cc0aaf342|extract.invoice@v4|gemini-3.5-flash-lite|extract": {
+    "output": {
+      "entries": [
+        {
+          "f": "invoiceNumber",
+          "l": 0,
+          "v": "INV/26-27/0323",
+          "s": [4],
+          "c": 1
+        },
+        {
+          "f": "invoiceDate",
+          "l": 0,
+          "v": "2026-09-06",
+          "s": [7],
+          "c": 1
+        },
+        {
+          "f": "poNumber",
+          "l": 0,
+          "v": "PO/26-27/0045",
+          "s": [10],
+          "c": 1
+        },
+        {
+          "f": "supplierName",
+          "l": 0,
+          "v": "Pioneer Bulk Traders Ltd",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "supplierGstin",
+          "l": 0,
+          "v": "24QGZCY6543Y1ZU",
+          "s": [9],
+          "c": 1
+        },
+        {
+          "f": "buyerGstin",
+          "l": 0,
+          "v": "29AAFCV9134M1ZM",
+          "s": [8],
+          "c": 1
+        },
+        {
+          "f": "placeOfSupply",
+          "l": 0,
+          "v": "Karnataka",
+          "s": [11],
+          "c": 1
+        },
+        {
+          "f": "bankAccount",
+          "l": 0,
+          "v": "8490828877192763",
+          "s": [89],
+          "c": 1
+        },
+        {
+          "f": "ifsc",
+          "l": 0,
+          "v": "YESB0LYNPLW",
+          "s": [89],
+          "c": 1
+        },
+        {
+          "f": "taxableTotal",
+          "l": 0,
+          "v": "INR 4,75,756.00",
+          "s": [57],
+          "c": 1
+        },
+        {
+          "f": "cgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "sgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "igstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "grandTotal",
+          "l": 0,
+          "v": "INR 5,61,455.70",
+          "s": [58],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 1,
+          "v": "Surf Excel Detergent Powder 1kg",
+          "s": [25],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 1,
+          "v": "DET-1K",
+          "s": [24],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 1,
+          "v": "3402",
+          "s": [26],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 1,
+          "v": "4.000",
+          "s": [27],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 1,
+          "v": "PCS",
+          "s": [28],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 1,
+          "v": "142.00",
+          "s": [29],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 1,
+          "v": "18%",
+          "s": [31],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 1,
+          "v": "568.00",
+          "s": [30],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 1,
+          "v": "102.24",
+          "s": [32],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 2,
+          "v": "Lenovo ThinkPad T14 Gen4",
+          "s": [36],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 2,
+          "v": "LAP-T14",
+          "s": [35],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 2,
+          "v": "8471",
+          "s": [37],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 2,
+          "v": "6.000",
+          "s": [38],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 2,
+          "v": "PCS",
+          "s": [39],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 2,
+          "v": "78,578.00",
+          "s": [40],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 2,
+          "v": "18%",
+          "s": [42],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 2,
+          "v": "4,71,468.00",
+          "s": [41],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 2,
+          "v": "84,864.24",
+          "s": [43],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 3,
+          "v": "Havells Ceiling Fan 1200 mm White",
+          "s": [47],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 3,
+          "v": "FAN-CLG",
+          "s": [46],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 3,
+          "v": "8414",
+          "s": [48],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 3,
+          "v": "1.000",
+          "s": [49],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 3,
+          "v": "PCS",
+          "s": [50],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 3,
+          "v": "3,720.00",
+          "s": [51],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 3,
+          "v": "18%",
+          "s": [53],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 3,
+          "v": "3,720.00",
+          "s": [52],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 3,
+          "v": "669.60",
+          "s": [54],
+          "c": 1
+        },
+        {
+          "f": "hsn.hsn",
+          "l": 1,
+          "v": "3402",
+          "s": [67],
+          "c": 1
+        },
+        {
+          "f": "hsn.taxable",
+          "l": 1,
+          "v": "568.00",
+          "s": [68],
+          "c": 1
+        },
+        {
+          "f": "hsn.rate",
+          "l": 1,
+          "v": "18%",
+          "s": [69],
+          "c": 1
+        },
+        {
+          "f": "hsn.cgst",
+          "l": 1,
+          "v": "0.00",
+          "s": [70],
+          "c": 1
+        },
+        {
+          "f": "hsn.sgst",
+          "l": 1,
+          "v": "0.00",
+          "s": [71],
+          "c": 1
+        },
+        {
+          "f": "hsn.igst",
+          "l": 1,
+          "v": "102.24",
+          "s": [72],
+          "c": 1
+        },
+        {
+          "f": "hsn.hsn",
+          "l": 2,
+          "v": "8414",
+          "s": [74],
+          "c": 1
+        },
+        {
+          "f": "hsn.taxable",
+          "l": 2,
+          "v": "3,720.00",
+          "s": [75],
+          "c": 1
+        },
+        {
+          "f": "hsn.rate",
+          "l": 2,
+          "v": "18%",
+          "s": [76],
+          "c": 1
+        },
+        {
+          "f": "hsn.cgst",
+          "l": 2,
+          "v": "0.00",
+          "s": [77],
+          "c": 1
+        },
+        {
+          "f": "hsn.sgst",
+          "l": 2,
+          "v": "0.00",
+          "s": [78],
+          "c": 1
+        },
+        {
+          "f": "hsn.igst",
+          "l": 2,
+          "v": "669.60",
+          "s": [79],
+          "c": 1
+        },
+        {
+          "f": "hsn.hsn",
+          "l": 3,
+          "v": "8471",
+          "s": [81],
+          "c": 1
+        },
+        {
+          "f": "hsn.taxable",
+          "l": 3,
+          "v": "4,71,468.00",
+          "s": [82],
+          "c": 1
+        },
+        {
+          "f": "hsn.rate",
+          "l": 3,
+          "v": "18%",
+          "s": [83],
+          "c": 1
+        },
+        {
+          "f": "hsn.cgst",
+          "l": 3,
+          "v": "0.00",
+          "s": [84],
+          "c": 1
+        },
+        {
+          "f": "hsn.sgst",
+          "l": 3,
+          "v": "0.00",
+          "s": [85],
+          "c": 1
+        },
+        {
+          "f": "hsn.igst",
+          "l": 3,
+          "v": "84,864.24",
+          "s": [86],
+          "c": 1
+        }
+      ]
+    },
+    "inputTokens": 1960,
+    "outputTokens": 3164,
+    "latencyMs": 552,
+    "toolCalls": []
+  },
+  "999e39cc7dc09f7e23a558ddb42e7cfece15143046a95c883748795cc0aaf342|extract.repair@v2|gemini-3.5-flash-lite|repair": {
+    "output": {
+      "entries": [
+        {
+          "f": "bankAccount",
+          "l": 0,
+          "v": "8490828877192763",
+          "s": [89],
+          "c": 1
+        },
+        {
+          "f": "ifsc",
+          "l": 0,
+          "v": "YESB0LYNPLW",
+          "s": [89],
+          "c": 1
+        }
+      ]
+    },
+    "inputTokens": 1453,
+    "outputTokens": 127,
+    "latencyMs": 933,
+    "toolCalls": []
+  },
+  "9f6d1c9ba39026394314f13941f4126e2eb7b354ca9ff428f33ad75c42298d7e|classify.doc@v1|gemini-3.5-flash-lite|classify": {
+    "output": {
+      "kind": "invoice"
+    },
+    "inputTokens": 488,
+    "outputTokens": 11,
+    "latencyMs": 832,
+    "toolCalls": []
+  },
+  "9f6d1c9ba39026394314f13941f4126e2eb7b354ca9ff428f33ad75c42298d7e|extract.invoice@v4|gemini-3.5-flash-lite|extract": {
+    "output": {
+      "entries": [
+        {
+          "f": "invoiceNumber",
+          "l": 0,
+          "v": "INV179",
+          "s": [7],
+          "c": 1
+        },
+        {
+          "f": "invoiceDate",
+          "l": 0,
+          "v": "2026-09-29",
+          "s": [10],
+          "c": 1
+        },
+        {
+          "f": "poNumber",
+          "l": 0,
+          "v": "PO/26-27/0014",
+          "s": [13],
+          "c": 1
+        },
+        {
+          "f": "supplierName",
+          "l": 0,
+          "v": "Ahuja Impex Ltd",
+          "s": [5],
+          "c": 1
+        },
+        {
+          "f": "supplierGstin",
+          "l": 0,
+          "v": "24QFHCA6289G1ZS",
+          "s": [11],
+          "c": 1
+        },
+        {
+          "f": "buyerGstin",
+          "l": 0,
+          "v": "27AAFCV9134M1ZQ",
+          "s": [14],
+          "c": 1
+        },
+        {
+          "f": "placeOfSupply",
+          "l": 0,
+          "v": "MH",
+          "s": [15],
+          "c": 1
+        },
+        {
+          "f": "bankAccount",
+          "l": 0,
+          "v": "490659041933",
+          "s": [45],
+          "c": 1
+        },
+        {
+          "f": "ifsc",
+          "l": 0,
+          "v": "PUNB0AP9KPU",
+          "s": [45],
+          "c": 1
+        },
+        {
+          "f": "taxableTotal",
+          "l": 0,
+          "v": "Rs.8271",
+          "s": [40],
+          "c": 1
+        },
+        {
+          "f": "cgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "sgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "igstTotal",
+          "l": 0,
+          "v": "Rs.1488.78",
+          "s": [42],
+          "c": 1
+        },
+        {
+          "f": "grandTotal",
+          "l": 0,
+          "v": "Rs.9759.78",
+          "s": [44],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 1,
+          "v": "Wedge Anchor Bolt 12 mm",
+          "s": [21],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 1,
+          "v": "ANC-12",
+          "s": [26],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 1,
+          "v": "7318",
+          "s": [26],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 1,
+          "v": "7.000 PCS",
+          "s": [22],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 1,
+          "v": "PCS",
+          "s": [22],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 1,
+          "v": "16",
+          "s": [23],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 1,
+          "v": "18%",
+          "s": [24],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 1,
+          "v": "112",
+          "s": [25],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 1,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 2,
+          "v": "16 Amp SP MCB C Curve",
+          "s": [27],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 2,
+          "v": "MCB-16",
+          "s": [32],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 2,
+          "v": "8536",
+          "s": [32],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 2,
+          "v": "27.000 PCS",
+          "s": [28],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 2,
+          "v": "PCS",
+          "s": [28],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 2,
+          "v": "243",
+          "s": [29],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 2,
+          "v": "18%",
+          "s": [30],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 2,
+          "v": "6561",
+          "s": [31],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 2,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 3,
+          "v": "Switch 6A",
+          "s": [33],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 3,
+          "v": "SWT-6A",
+          "s": [38],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 3,
+          "v": "8536",
+          "s": [38],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 3,
+          "v": "34.000 PCS",
+          "s": [34],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 3,
+          "v": "PCS",
+          "s": [34],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 3,
+          "v": "47",
+          "s": [35],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 3,
+          "v": "18%",
+          "s": [36],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 3,
+          "v": "1598",
+          "s": [37],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 3,
+          "v": "",
+          "s": [],
+          "c": 1
+        }
+      ]
+    },
+    "inputTokens": 1432,
+    "outputTokens": 2269,
+    "latencyMs": 551,
+    "toolCalls": []
+  },
+  "b8b8f4946b40380d03c6e18e19d82f3d3f8a97d04bedb83bd09984b68c7a0887|agent.exception@v4|gemini-3.5-flash-lite|agent": {
+    "output": {
+      "perException": [
+        {
+          "exceptionId": "@exc:QTY_OVER_RECEIVED|line:3",
+          "summary": "Line 3 bills 17 units of Bubble Wrap Roll 50m, but only 14 units were accepted on GRN-0006-1.",
+          "suggestedAction": "hold",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-4.3"
+            },
+            {
+              "kind": "field",
+              "field": "quantity",
+              "lineNo": 3
+            },
+            {
+              "kind": "po_line",
+              "lineNo": 3,
+              "poNumber": "PO/26-27/0006"
+            },
+            {
+              "kind": "grn",
+              "grnNumber": "GRN-0006-1"
+            }
+          ]
+        },
+        {
+          "exceptionId": "@exc:TAX_TYPE_MISMATCH|invoice",
+          "summary": "The supplier state is 19 and place of supply is 29, so IGST should be charged instead of CGST and SGST.",
+          "suggestedAction": "hold",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-5.2"
+            },
+            {
+              "kind": "field",
+              "field": "placeOfSupply"
+            },
+            {
+              "kind": "field",
+              "field": "cgstTotal"
+            },
+            {
+              "kind": "field",
+              "field": "sgstTotal"
+            },
+            {
+              "kind": "field",
+              "field": "igstTotal"
+            }
+          ]
+        }
+      ]
+    },
+    "inputTokens": 1925,
+    "outputTokens": 384,
+    "latencyMs": 1269,
+    "toolCalls": [],
+    "meta": []
+  },
+  "b8b8f4946b40380d03c6e18e19d82f3d3f8a97d04bedb83bd09984b68c7a0887|extract.invoice@v4|gemini-3.5-flash-lite|extract": {
+    "output": {
+      "entries": [
+        {
+          "f": "invoiceNumber",
+          "l": 0,
+          "v": "00408/2026",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "invoiceDate",
+          "l": 0,
+          "v": "30/08/2026",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "poNumber",
+          "l": 0,
+          "v": "PO/26-27/0006",
+          "s": [3],
+          "c": 1
+        },
+        {
+          "f": "supplierName",
+          "l": 0,
+          "v": "Yadav Impex Pvt Ltd",
+          "s": [2],
+          "c": 1
+        },
+        {
+          "f": "supplierGstin",
+          "l": 0,
+          "v": "19WIFCY8996P1ZR",
+          "s": [2],
+          "c": 1
+        },
+        {
+          "f": "buyerGstin",
+          "l": 0,
+          "v": "29AAFCV9134M1ZM",
+          "s": [5],
+          "c": 1
+        },
+        {
+          "f": "placeOfSupply",
+          "l": 0,
+          "v": "KA",
+          "s": [5],
+          "c": 1
+        },
+        {
+          "f": "bankAccount",
+          "l": 0,
+          "v": "10459721992725",
+          "s": [61],
+          "c": 1
+        },
+        {
+          "f": "ifsc",
+          "l": 0,
+          "v": "BARB0M3XYFV",
+          "s": [61],
+          "c": 1
+        },
+        {
+          "f": "taxableTotal",
+          "l": 0,
+          "v": "\u20b9 2,06,147",
+          "s": [54],
+          "c": 1
+        },
+        {
+          "f": "cgstTotal",
+          "l": 0,
+          "v": "\u20b9 18,553.23",
+          "s": [56],
+          "c": 1
+        },
+        {
+          "f": "sgstTotal",
+          "l": 0,
+          "v": "\u20b9 18,553.23",
+          "s": [58],
+          "c": 1
+        },
+        {
+          "f": "igstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "grandTotal",
+          "l": 0,
+          "v": "\u20b9 2,43,253.46",
+          "s": [60],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 1,
+          "v": "Latitude 7440 Ultrabook",
+          "s": [17],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 1,
+          "v": "LAP-7440",
+          "s": [16],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 1,
+          "v": "8471",
+          "s": [18],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 1,
+          "v": "2",
+          "s": [19],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 1,
+          "v": "PCS",
+          "s": [20],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 1,
+          "v": "95,459",
+          "s": [21],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 1,
+          "v": "18%",
+          "s": [23],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 1,
+          "v": "1,90,918",
+          "s": [22],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 1,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 2,
+          "v": "Duracell AAA Alkaline Battery",
+          "s": [37],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 2,
+          "v": "BAT-AAA",
+          "s": [36],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 2,
+          "v": "8506",
+          "s": [38],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 2,
+          "v": "12",
+          "s": [39],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 2,
+          "v": "PCS",
+          "s": [40],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 2,
+          "v": "21",
+          "s": [41],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 2,
+          "v": "18%",
+          "s": [43],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 2,
+          "v": "252",
+          "s": [42],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 2,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 3,
+          "v": "Bubble Film 1m x 50m",
+          "s": [46],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 3,
+          "v": "BUB-WRP",
+          "s": [45],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 3,
+          "v": "3920",
+          "s": [47],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 3,
+          "v": "17",
+          "s": [48],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 3,
+          "v": "PCS",
+          "s": [49],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 3,
+          "v": "881",
+          "s": [50],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 3,
+          "v": "18%",
+          "s": [52],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 3,
+          "v": "14,977",
+          "s": [51],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 3,
+          "v": "",
+          "s": [],
+          "c": 1
+        }
+      ]
+    },
+    "inputTokens": 1619,
+    "outputTokens": 2151,
+    "latencyMs": 3780,
+    "toolCalls": []
+  },
+  "d9381f13f48c5c81146407b817703f89b5ca1ea67468a66ab8c3b32139358639|agent.exception@v4|gemini-3.5-flash-lite|agent": {
+    "output": {
+      "perException": [
+        {
+          "exceptionId": "@exc:DUPLICATE_INVOICE|invoice",
+          "summary": "This invoice is a duplicate of @inv:9f6d1c9ba39026394314f13941f4126e2eb7b354ca9ff428f33ad75c42298d7e with the total \u20b99,759.78.",
+          "suggestedAction": "reject",
+          "citations": [
+            {
+              "kind": "clause",
+              "clauseId": "AP-6.1"
+            },
+            {
+              "kind": "invoice",
+              "invoiceId": "@inv:9f6d1c9ba39026394314f13941f4126e2eb7b354ca9ff428f33ad75c42298d7e"
+            },
+            {
+              "kind": "field",
+              "field": "grandTotal"
+            }
+          ]
+        }
+      ]
+    },
+    "inputTokens": 1756,
+    "outputTokens": 210,
+    "latencyMs": 917,
+    "toolCalls": [],
+    "meta": []
+  },
+  "d9381f13f48c5c81146407b817703f89b5ca1ea67468a66ab8c3b32139358639|classify.doc@v1|gemini-3.5-flash-lite|classify": {
+    "output": {
+      "kind": "invoice"
+    },
+    "inputTokens": 507,
+    "outputTokens": 11,
+    "latencyMs": 955,
+    "toolCalls": []
+  },
+  "d9381f13f48c5c81146407b817703f89b5ca1ea67468a66ab8c3b32139358639|extract.invoice@v4|gemini-3.5-flash-lite|extract": {
+    "output": {
+      "entries": [
+        {
+          "f": "invoiceNumber",
+          "l": 0,
+          "v": "INV 179",
+          "s": [8],
+          "c": 1
+        },
+        {
+          "f": "invoiceDate",
+          "l": 0,
+          "v": "2026-10-07",
+          "s": [11],
+          "c": 1
+        },
+        {
+          "f": "poNumber",
+          "l": 0,
+          "v": "PO/26-27/0014",
+          "s": [14],
+          "c": 1
+        },
+        {
+          "f": "supplierName",
+          "l": 0,
+          "v": "Ahuja Impex Ltd",
+          "s": [6],
+          "c": 1
+        },
+        {
+          "f": "supplierGstin",
+          "l": 0,
+          "v": "24QFHCA6289G1ZS",
+          "s": [12],
+          "c": 1
+        },
+        {
+          "f": "buyerGstin",
+          "l": 0,
+          "v": "27AAFCV9134M1ZQ",
+          "s": [15],
+          "c": 1
+        },
+        {
+          "f": "placeOfSupply",
+          "l": 0,
+          "v": "MH",
+          "s": [16],
+          "c": 1
+        },
+        {
+          "f": "bankAccount",
+          "l": 0,
+          "v": "490659041933",
+          "s": [46],
+          "c": 1
+        },
+        {
+          "f": "ifsc",
+          "l": 0,
+          "v": "PUNB0AP9KPU",
+          "s": [46],
+          "c": 1
+        },
+        {
+          "f": "taxableTotal",
+          "l": 0,
+          "v": "Rs.8271",
+          "s": [41],
+          "c": 1
+        },
+        {
+          "f": "cgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "sgstTotal",
+          "l": 0,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "igstTotal",
+          "l": 0,
+          "v": "Rs.1488.78",
+          "s": [43],
+          "c": 1
+        },
+        {
+          "f": "grandTotal",
+          "l": 0,
+          "v": "Rs.9759.78",
+          "s": [45],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 1,
+          "v": "Wedge Anchor Bolt 12 mm",
+          "s": [22],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 1,
+          "v": "ANC-12",
+          "s": [27],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 1,
+          "v": "7318",
+          "s": [27],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 1,
+          "v": "7.000 PCS",
+          "s": [23],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 1,
+          "v": "PCS",
+          "s": [23],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 1,
+          "v": "16",
+          "s": [24],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 1,
+          "v": "18%",
+          "s": [25],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 1,
+          "v": "112",
+          "s": [26],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 1,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 2,
+          "v": "16 Amp SP MCB C Curve",
+          "s": [28],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 2,
+          "v": "MCB-16",
+          "s": [33],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 2,
+          "v": "8536",
+          "s": [33],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 2,
+          "v": "27.000 PCS",
+          "s": [29],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 2,
+          "v": "PCS",
+          "s": [29],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 2,
+          "v": "243",
+          "s": [30],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 2,
+          "v": "18%",
+          "s": [31],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 2,
+          "v": "6561",
+          "s": [32],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 2,
+          "v": "",
+          "s": [],
+          "c": 1
+        },
+        {
+          "f": "line.description",
+          "l": 3,
+          "v": "Switch 6A",
+          "s": [34],
+          "c": 1
+        },
+        {
+          "f": "line.sku",
+          "l": 3,
+          "v": "SWT-6A",
+          "s": [39],
+          "c": 1
+        },
+        {
+          "f": "line.hsn",
+          "l": 3,
+          "v": "8536",
+          "s": [39],
+          "c": 1
+        },
+        {
+          "f": "line.quantity",
+          "l": 3,
+          "v": "34.000 PCS",
+          "s": [35],
+          "c": 1
+        },
+        {
+          "f": "line.uom",
+          "l": 3,
+          "v": "PCS",
+          "s": [35],
+          "c": 1
+        },
+        {
+          "f": "line.unitPrice",
+          "l": 3,
+          "v": "47",
+          "s": [36],
+          "c": 1
+        },
+        {
+          "f": "line.gstRate",
+          "l": 3,
+          "v": "18%",
+          "s": [37],
+          "c": 1
+        },
+        {
+          "f": "line.lineTaxable",
+          "l": 3,
+          "v": "1598",
+          "s": [38],
+          "c": 1
+        },
+        {
+          "f": "line.taxAmount",
+          "l": 3,
+          "v": "",
+          "s": [],
+          "c": 1
+        }
+      ]
+    },
+    "inputTokens": 1461,
+    "outputTokens": 2270,
+    "latencyMs": 542,
+    "toolCalls": []
+  }
+}

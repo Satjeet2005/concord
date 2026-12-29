@@ -1,10 +1,12 @@
 import { getAgentByName, routeAgentRequest } from 'agents';
 import { BatchAgent } from './agent/batch-agent';
 import { app } from './app';
-import { userForToken } from './auth';
+import { userForToken, visitorMaySocket } from './auth';
+import { cleanupSamples } from './cleanup';
 import type { Env } from './env';
 import { setBatchStarter } from './routes/batches';
 import { setEventPublisher, setReprocessStarter } from './routes/invoices';
+import { serveWeb } from './web';
 import { ReconcileWorkflow } from './workflow/reconcile-workflow';
 
 export { BatchAgent, ReconcileWorkflow };
@@ -44,12 +46,18 @@ export default {
       onBeforeConnect: async (req) => {
         const header = req.headers.get('authorization') ?? '';
         const token = header.startsWith('Bearer ') ? header.slice(7).trim() : wsProtocolToken(req);
-        if (!(await userForToken(env, token))) return new Response('Unauthorized', { status: 401 });
+        const user = await userForToken(env, token);
+        if (!user) return new Response('Unauthorized', { status: 401 });
+        // A visitor token opens the socket of its own sample batch and no other (decision 0048).
+        if (user.batchId && !(await visitorMaySocket(env, user, new URL(req.url).pathname))) {
+          return new Response('Unauthorized', { status: 401 });
+        }
       },
       onBeforeRequest: async (req) => {
         const header = req.headers.get('authorization') ?? '';
         const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-        if (!(await userForToken(env, token))) return new Response('Unauthorized', { status: 401 });
+        const user = await userForToken(env, token);
+        if (!user || user.batchId) return new Response('Unauthorized', { status: 401 });
       },
     });
     if (routed?.status === 101 && routed.webSocket) {
@@ -59,6 +67,15 @@ export default {
       }
       return new Response(null, { status: 101, webSocket: routed.webSocket, headers });
     }
-    return routed ?? app.fetch(request, env, ctx);
+    if (routed) return routed;
+    // Everything outside /v1 is the web app.
+    if (!new URL(request.url).pathname.startsWith('/v1/')) return serveWeb(request, env.ASSETS);
+    return app.fetch(request, env, ctx);
+  },
+  // The daily cron (wrangler `triggers.crons`): sample batches older than 24 h are deleted.
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(
+      cleanupSamples(env).then((r) => console.log(JSON.stringify({ ev: 'cleanup_samples', ...r }))),
+    );
   },
 };

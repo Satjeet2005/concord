@@ -8,6 +8,7 @@ import argparse
 import json
 from pathlib import Path
 
+from . import plan
 from .catalogue import generate_catalogue
 from .generate import generate
 from .vendors import generate_vendors
@@ -32,6 +33,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--limit", type=int, default=None, help="Render PDFs for only the first N cases per split."
     )
+    p.add_argument(
+        "--number-offset",
+        type=int,
+        default=0,
+        help="Added to the case index in PO and GRN numbers (a second dataset in one database).",
+    )
     return p
 
 
@@ -42,6 +49,7 @@ def _write(path: Path, data: object) -> None:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
+    plan.NUMBER_OFFSET = args.number_offset
     vendors = generate_vendors(args.seed)
     catalogue = generate_catalogue(args.seed)
     _write(args.out / "vendors.json", vendors)

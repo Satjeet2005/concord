@@ -1,8 +1,9 @@
 import { pacificDate } from '@concord/core';
-import { eq } from 'drizzle-orm';
-import { documents } from '../db/schema';
+import { and, eq, inArray } from 'drizzle-orm';
+import { documents, invoices } from '../db/schema';
 import {
   type ExplainItem,
+  failBatch,
   finalizeBatch,
   instanceId,
   planExplainStage,
@@ -22,6 +23,14 @@ export interface OrchestratorRecord {
   pending: string[];
   /** Instances that ended in an error, by id, with the stage they belonged to. */
   failed: Record<string, string>;
+  /** The parameters of the pending instances, so a lost start can be repeated (absent in older records). */
+  params?: Record<string, StageParams>;
+}
+
+/** One instance's end: `error` is null when it completed. */
+export interface Report {
+  id: string;
+  error: string | null;
 }
 
 export interface OrchestratorStore {
@@ -32,6 +41,15 @@ export interface OrchestratorStore {
 export interface Launcher {
   /** Starts one Workflow instance. Starting an id that already exists must be harmless. */
   launch(id: string, params: StageParams): Promise<void>;
+  /** The Workflow's own view of an instance, when it can be asked: a report may have been lost. */
+  status?(
+    id: string,
+  ):
+    | Promise<'running' | 'complete' | 'errored' | 'unknown'>
+    | 'running'
+    | 'complete'
+    | 'errored'
+    | 'unknown';
 }
 
 /**
@@ -57,23 +75,100 @@ export class BatchOrchestrator {
     await this.enter({ batchId, stage: 'ingest', pending: [], failed: {} }, 'ingest', params);
   }
 
-  /** Moves on when a stage has nothing pending (an advance that threw can be retried by calling this). */
-  async resume(): Promise<void> {
+  /**
+   * Moves on when a stage has nothing pending (an advance that threw can be retried by calling
+   * this). It also settles instances the Workflow says have ended whose report never arrived, and
+   * starts pending ones again (starting an existing id is harmless). Returns whether the batch is done.
+   */
+  async resume(): Promise<boolean> {
+    let rec = await this.store.load();
+    if (!rec) return false;
+    for (const id of [...rec.pending]) {
+      const st = await this.launcher.status?.(id);
+      if (st === 'complete') await this.onInstanceDone(id, null);
+      else if (st === 'errored') await this.onInstanceDone(id, 'workflow ended in error');
+    }
+    rec = await this.store.load();
+    if (rec && rec.stage !== 'done') await this.redrive(rec);
+    return ((await this.store.load())?.stage ?? 'ingest') === 'done';
+  }
+
+  /**
+   * The watchdog's last resort (decision 0046): the batch did not finish and a resume did not help.
+   * Documents still waiting at ingest or match fail with `reason`, which the UI shows on the
+   * document; the batch is `failed`. A batch that only lacks explanations is finished as `done`:
+   * the template sentence reads in their place (decision 0037), so nothing is wrong with its routing.
+   */
+  async abandon(reason: string): Promise<'failed' | 'done' | 'none'> {
     const rec = await this.store.load();
-    if (rec && rec.stage !== 'done' && rec.pending.length === 0) await this.advance(rec);
+    if (!rec || rec.stage === 'done') return 'none';
+    const detail = reason.slice(0, 300);
+    if (rec.stage === 'explain') {
+      rec.stage = 'done';
+      await this.store.save(rec);
+      await finalizeBatch(this.deps, rec.batchId);
+      return 'done';
+    }
+    let docIds: string[];
+    if (rec.stage === 'ingest') {
+      docIds = rec.pending
+        .filter((p) => p.startsWith('ingest-'))
+        .map((p) => p.slice('ingest-'.length));
+    } else {
+      const rows = await this.deps.db
+        .select({ docId: invoices.docId })
+        .from(invoices)
+        .where(and(eq(invoices.batchId, rec.batchId), inArray(invoices.status, ['extracted'])));
+      docIds = rows.map((r) => r.docId ?? '').filter(Boolean);
+    }
+    for (const docId of docIds)
+      await failStep(this.deps, docId, 'WATCHDOG_TIMEOUT', rec.stage, detail);
+    rec.stage = 'done';
+    rec.pending = [];
+    await this.store.save(rec);
+    await failBatch(this.deps, rec.batchId);
+    return 'failed';
   }
 
   /** An instance ended. `error` is set when it errored; null when it completed. */
   async onInstanceDone(id: string, error: string | null): Promise<void> {
+    await this.onInstancesDone([{ id, error }]);
+  }
+
+  /**
+   * Several instances ended: one write of the record and at most one advance, however many
+   * reports there are (decision 0047). A report already counted finishes what it triggered.
+   */
+  async onInstancesDone(reports: Report[]): Promise<void> {
     const rec = await this.store.load();
-    if (!rec || rec.stage === 'done' || !rec.pending.includes(id)) return;
-    rec.pending = rec.pending.filter((p) => p !== id);
-    if (error !== null) {
-      rec.failed[id] = error.slice(0, 200);
-      await this.recordFailure(rec, id);
+    if (!rec || rec.stage === 'done') return;
+    let counted = false;
+    for (const { id, error } of reports) {
+      if (!rec.pending.includes(id)) continue;
+      counted = true;
+      rec.pending = rec.pending.filter((p) => p !== id);
+      if (error !== null) {
+        rec.failed[id] = error.slice(0, 200);
+        await this.recordFailure(rec, id);
+      }
+    }
+    if (!counted) {
+      // A report the orchestrator has already counted. When the work it triggered threw (the next
+      // stage's planning or a launch), the Workflow repeats this report: finish that work.
+      await this.redrive(rec);
+      return;
     }
     await this.store.save(rec);
     if (rec.pending.length === 0) await this.advance(rec);
+  }
+
+  /** Repeats what a stage change may have left undone: the advance, or the start of pending instances. */
+  private async redrive(rec: OrchestratorRecord): Promise<void> {
+    if (rec.pending.length === 0) return this.advance(rec);
+    for (const id of rec.pending) {
+      const params = rec.params?.[id];
+      if (params) await this.launcher.launch(id, params);
+    }
   }
 
   private async recordFailure(rec: OrchestratorRecord, id: string): Promise<void> {
@@ -112,6 +207,7 @@ export class BatchOrchestrator {
   private async enter(rec: OrchestratorRecord, stage: Stage, params: StageParams[]): Promise<void> {
     rec.stage = stage;
     rec.pending = params.map(instanceId);
+    rec.params = Object.fromEntries(params.map((p) => [instanceId(p), p]));
     await this.store.save(rec);
     for (const p of params) await this.launcher.launch(instanceId(p), p);
     if (params.length === 0) await this.advance(rec);

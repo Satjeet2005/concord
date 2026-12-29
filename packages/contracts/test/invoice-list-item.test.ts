@@ -7,6 +7,7 @@ const row = {
   filename: 'c_0001__invoice_1.pdf',
   invoiceNumber: null,
   vendorName: null,
+  supplierName: null,
   invoiceDate: null,
   totalPaise: null,
   status: 'received',
@@ -34,6 +35,18 @@ describe('InvoiceListItem', () => {
 describe('InvoiceListItem.autoApproved', () => {
   it('is required: a client must be able to tell an auto-approval from a person', () => {
     const { autoApproved: _omit, ...rest } = row;
+    expect(InvoiceListItem.safeParse(rest).success).toBe(false);
+  });
+});
+
+describe('InvoiceListItem.supplierName', () => {
+  it('carries the printed seller name beside the master vendor name, or null', () => {
+    expect(InvoiceListItem.parse({ ...row, supplierName: 'Choudhury Distribs' }).supplierName).toBe(
+      'Choudhury Distribs',
+    );
+  });
+  it('is required (null when nothing was extracted), never defaulted', () => {
+    const { supplierName: _omit, ...rest } = row;
     expect(InvoiceListItem.safeParse(rest).success).toBe(false);
   });
 });

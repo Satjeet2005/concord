@@ -115,6 +115,7 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 - `pnpm install`: install workspace dependencies
 - `pnpm check`: Biome, `tsc -b`, Vitest
 - `pnpm test`: Vitest only
+- `pnpm tsx scripts/export-replay.ts`: copies the recordings a real sample run left in staging `llm_recordings` into `apps/api/config/replay/` (read-only SELECT); `pnpm tsx scripts/check-replay.ts`: exit 1 unless every sample invoice has a recording for the current prompt and model (gates `deploy:staging`)
 - `pnpm tsx scripts/push-config.ts --target local|staging [--only limits,models] [--dry-run]`: validate limits and models with their zod schemas and write them to KV (decision 0040)
 - `pnpm format`: Biome with `--write`
 - `uv sync`: install Python workspace dependencies
@@ -205,3 +206,9 @@ Keep this list accurate as commands become real; mark anything not built yet as 
 | 0040 | 2026-12-27 | Config is pushed by `scripts/push-config.ts`, not API routes (`PUT /v1/config/*` removed from the PRD); REST decisions and corrections publish `invoice.status` through the BatchAgent | `docs/decisions/0040-config-script-and-rest-events.md` |
 | 0041 | 2026-12-27 | T-25: free PR gate re-scores committed raw model output (2-point rule, no false-approval rise), PR comment via `gh`; real-model gate manual | `docs/decisions/0041-t25-eval-gate.md` |
 | 0042 | 2026-12-27 | `release` decision (manual hold: any role; credit-note hold: manager+), routed again to ready or exception, never touchless; `allowedDecisions` in core; contracts 1.1.0; decisions CHECK migration needs staging OK | `docs/decisions/0042-release-decision.md` |
+| 0043 | 2026-12-28 | Sample batches replay recorded model responses (key doc hash, prompt, model, kind), isolated scope, 24 h cleanup cron, daily cap 300; recordings bundled and CI-checked | `docs/decisions/0043-sample-replay-isolation-cleanup.md` |
+| 0044 | 2026-12-28 | One per-minute model budget across all Workflow instances (D1 ten-second slots), a 429 that outlasts the in-call retries is retried by the step (15 s to 240 s) before `PROVIDER_QUOTA` | `docs/decisions/0044-global-rpm-budget.md` |
+| 0045 | 2026-12-28 | `AWAITING_DOCUMENT` hold: an invoice whose vendor has a failed document in the batch goes `on_hold` (no expiry, auto-clears on reprocess, manager+ release); contracts 1.2.0 | `docs/decisions/0045-awaiting-document-hold.md` |
+| 0046 | 2026-12-28 | Batch watchdog: a batch in processing is resumed once after 5 min (samples) or 15 min (uploads), then failed with `WATCHDOG_TIMEOUT` on its documents; explain-only gaps finish as done | `docs/decisions/0046-batch-watchdog.md` |
+| 0047 | 2026-12-28 | T-33: DO and D1 write budget per sample batch (state in memory, untracked Workflows, one drain, `WITHOUT ROWID`, indexes), sample cap 50 per UTC day, explanation source recorded | `docs/decisions/0047-write-budget.md` |
+| 0048 | 2026-12-29 | Visitor token: `POST /v1/batches/sample` returns a 24 h bearer token bound to that sample batch (read, WebSocket, decisions as the role in `X-Concord-Role`, Ask under a shared daily cap of 10, per-token rate limit); contracts 1.3.0 with `supplierName` | `docs/decisions/0048-visitor-token.md` |

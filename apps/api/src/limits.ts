@@ -1,5 +1,4 @@
 import { LimitsConfig } from '@concord/contracts';
-import { pacificDate } from '@concord/core';
 import type { MiddlewareHandler } from 'hono';
 import limitsDefault from '../config/limits.default.json';
 import type { Env } from './env';
@@ -96,5 +95,24 @@ export const askIpLimit: MiddlewareHandler<{ Bindings: Env }> = async (c, next) 
 /** Takes one of today's sample batches (Pacific day, the Gemini quota's day). False when none left. */
 export async function takeDailySample(env: Env, now = Date.now()): Promise<boolean> {
   const limits = await loadLimits(env.CONFIG);
-  return consume(env.DB, 'sample:day', pacificDate(now), limits.sample.batchesPerDay, now);
+  // The UTC day: Cloudflare's free-plan daily limits (D1 and Durable Object rows) reset at 00:00 UTC.
+  return consume(
+    env.DB,
+    'sample:day',
+    new Date(now).toISOString().slice(0, 10),
+    limits.sample.batchesPerDay,
+    now,
+  );
+}
+
+/** Takes one of today's Ask questions for visitor tokens (UTC day, shared by every visitor). */
+export async function takeVisitorAsk(env: Env, now = Date.now()): Promise<boolean> {
+  const limits = await loadLimits(env.CONFIG);
+  return consume(
+    env.DB,
+    'ask:visitor:day',
+    new Date(now).toISOString().slice(0, 10),
+    limits.visitor.askPerDay,
+    now,
+  );
 }

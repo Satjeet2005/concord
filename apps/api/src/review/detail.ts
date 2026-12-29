@@ -61,12 +61,22 @@ function cited(f: FieldRow | undefined, correctedBy: Role | null): CitedValue {
   };
 }
 
-/** Why an invoice is on hold, from the decision that put it there (none: routing is waiting for a receipt). */
-export function holdReasonOf(status: string, lastAction: string | undefined): HoldReason | null {
+/**
+ * Why an invoice is on hold. A person's decision says so; otherwise routing put it there: while a
+ * receipt is awaited it has an open `NO_RECEIPT` exception, and while a document of its vendor in
+ * the batch has failed it has no open exception at all (decision 0045).
+ */
+export function holdReasonOf(
+  status: string,
+  lastAction: string | undefined,
+  openCodes: readonly string[] = ['NO_RECEIPT'],
+): HoldReason | null {
   if (status !== 'on_hold') return null;
   if (lastAction === 'request_credit_note') return 'CREDIT_NOTE_REQUESTED';
   if (lastAction === 'hold') return 'MANUAL';
-  return 'AWAITING_RECEIPT';
+  return openCodes.filter((c) => c !== 'AGENT_UNVERIFIED').length === 0
+    ? 'AWAITING_DOCUMENT'
+    : 'AWAITING_RECEIPT';
 }
 
 /** `GET /v1/invoices/:id`. Reads only: it never calls a model; a missing explanation is the template. */
@@ -153,8 +163,11 @@ export async function buildDetail(
     : [];
 
   const asOf = pacificDate(Date.now());
+  const openCodes = excRows.filter((e) => (e.status ?? 'open') === 'open').map((e) => e.code ?? '');
+  const holdReason = holdReasonOf(inv.status, decisionRows.at(-1)?.action ?? undefined, openCodes);
+  // A hold for a failed document has no expiry: it clears when the document is resolved.
   const holdExpiresOn =
-    inv.status === 'on_hold'
+    inv.status === 'on_hold' && holdReason !== 'AWAITING_DOCUMENT'
       ? addDays(pacificDate(inv.createdAt), routePolicy.receiptHoldDays.value)
       : null;
   void asOf;
@@ -169,7 +182,7 @@ export async function buildDetail(
     amountAtRiskPaise: inv.amountAtRiskPaise ?? 0,
     totalPaise: inv.totalPaise,
     promptVersion: inv.promptVersion,
-    holdReason: holdReasonOf(inv.status, decisionRows.at(-1)?.action ?? undefined),
+    holdReason,
     holdExpiresOn,
     failure: failure ? { reason: failure.reason, detail: failure.detail } : null,
     vendor: vendor ? { id: vendor.id, name: vendor.name ?? '', gstin: vendor.gstin ?? '' } : null,

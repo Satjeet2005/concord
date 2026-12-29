@@ -1,0 +1,153 @@
+/**
+ * Fresh-visitor smoke test (decision 0048): no stored token, no account. Landing page, then the
+ * sample batch, then Live over the WebSocket with the visitor token, then a hold and a release.
+ *
+ *   pnpm tsx scripts/e2e-visitor.ts [baseUrl]      (default: CONCORD_BASE_URL, else staging)
+ *
+ * Costs one sample batch from the daily cap and no model request (samples replay recordings).
+ * Exit 0 when every step holds, 1 otherwise. It never prints the token.
+ */
+const base = (
+  process.argv[2] ??
+  process.env.CONCORD_BASE_URL ??
+  'https://concord-api-staging.satjeet2005.workers.dev'
+).replace(/\/$/, '');
+
+let failed = 0;
+const step = (ok: boolean, what: string, extra = '') => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${extra ? ` (${extra})` : ''}`);
+  if (!ok) failed++;
+};
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function api(path: string, token: string | null, init: RequestInit = {}, role?: string) {
+  const headers = new Headers(init.headers);
+  if (token) headers.set('authorization', `Bearer ${token}`);
+  if (role) headers.set('x-concord-role', role);
+  if (init.body) headers.set('content-type', 'application/json');
+  return fetch(`${base}${path}`, { ...init, headers });
+}
+
+interface Item {
+  id: string;
+  status: string;
+  supplierName: string | null;
+}
+
+async function main() {
+  // 1. Landing.
+  const landing = await fetch(`${base}/`);
+  step(landing.status === 200, 'landing page loads', `${landing.status}`);
+  step((await api('/v1/health', null)).status === 200, '/v1/health is 200');
+
+  // 2. Sample, as a visitor with nothing stored.
+  const sample = await api('/v1/batches/sample', null, { method: 'POST' });
+  step(sample.status === 202, 'POST /v1/batches/sample', `${sample.status}`);
+  if (sample.status !== 202) return;
+  const { batchId, visitorToken } = (await sample.json()) as {
+    batchId: string;
+    visitorToken?: string;
+  };
+  step(
+    typeof visitorToken === 'string' && visitorToken.length > 20,
+    'response carries visitorToken',
+  );
+  if (!visitorToken) return;
+
+  // 3. The token is scoped: no token, another batch, and an unlisted route are refused.
+  step((await api(`/v1/batches/${batchId}`, null)).status === 401, 'no token: 401');
+  step((await api('/v1/batches/bat_other', visitorToken)).status === 404, 'another batch: 404');
+  step(
+    (await api('/v1/batches', visitorToken, { method: 'POST', body: '{}' })).status === 403,
+    'create batch with a visitor token: 403',
+  );
+
+  // 4. Live: the socket opens with the subprotocols and frames arrive.
+  const wsUrl = `${base.replace(/^http/, 'ws')}/agents/batch-agent/${encodeURIComponent(batchId)}`;
+  const anon = await fetch(wsUrl.replace(/^ws/, 'http'), {
+    headers: { upgrade: 'websocket', 'sec-websocket-protocol': 'concord.v1' },
+  });
+  step(anon.status === 401, 'socket without a token: 401', `${anon.status}`);
+  const frames: number[] = [];
+  const ws = new WebSocket(wsUrl, ['concord.v1', `bearer.${visitorToken}`]);
+  const opened = await new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => resolve(false), 15_000);
+    ws.onopen = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    ws.onerror = () => resolve(false);
+  });
+  step(opened && ws.protocol === 'concord.v1', 'Live socket opens, server echoes concord.v1');
+  ws.onmessage = () => frames.push(Date.now());
+
+  // 5. Wait for the batch to finish.
+  let status = '';
+  for (let i = 0; i < 40 && status !== 'done'; i++) {
+    await sleep(3000);
+    const b = (await (await api(`/v1/batches/${batchId}`, visitorToken)).json()) as {
+      status: string;
+    };
+    status = b.status;
+  }
+  step(status === 'done', 'batch finishes', status);
+  step(frames.length > 0, 'Live received frames', `${frames.length}`);
+  ws.close();
+
+  // 6. Read, hold, release.
+  const list = (await (
+    await api(`/v1/batches/${batchId}/invoices?limit=100`, visitorToken)
+  ).json()) as {
+    items: Item[];
+  };
+  step(list.items.length > 0, 'invoice list readable', `${list.items.length} invoices`);
+  step(
+    list.items.some((i) => i.supplierName),
+    'supplierName present on the list',
+  );
+  const target = list.items.find((i) => i.status === 'ready' || i.status === 'exception');
+  if (!target) return step(false, 'an invoice to hold');
+  step(
+    (await api(`/v1/invoices/${target.id}`, visitorToken)).status === 200,
+    'invoice detail readable',
+  );
+  const hold = await api(
+    `/v1/invoices/${target.id}/decision`,
+    visitorToken,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'hold',
+        reason: 'e2e visitor check',
+        reviewMs: 1000,
+        expectedStatus: target.status,
+      }),
+    },
+    'clerk',
+  );
+  step(hold.status === 200, 'visitor as clerk holds an invoice', `${hold.status}`);
+  const release = await api(
+    `/v1/invoices/${target.id}/decision`,
+    visitorToken,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'release',
+        reason: 'e2e visitor check',
+        reviewMs: 1000,
+        expectedStatus: 'on_hold',
+      }),
+    },
+    'clerk',
+  );
+  step(release.status === 200, 'and releases it', `${release.status}`);
+}
+
+main()
+  .catch((e) => step(false, 'script error', e instanceof Error ? e.message : String(e)))
+  .finally(() => {
+    console.log(
+      failed === 0 ? 'visitor e2e: all steps ok' : `visitor e2e: ${failed} step(s) failed`,
+    );
+    process.exit(failed === 0 ? 0 : 1);
+  });

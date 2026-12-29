@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   addDays,
   amountAtRisk,
+  awaitsDocument,
   type ExceptionView,
   maxRole,
   type RoutePolicy,
@@ -435,5 +436,81 @@ describe('route (properties)', () => {
         expect(route(inv(t), [...e].reverse(), POLICY, d)).toEqual(route(inv(t), e, POLICY, d));
       }),
     );
+  });
+});
+
+describe('route: a document of the vendor failed in this batch (AWAITING_DOCUMENT)', () => {
+  const waiting = (
+    total: number,
+    e: ExceptionView[] = [],
+    over: Partial<ReturnType<typeof inv>> = {},
+  ) => route({ ...inv(total), awaitingDocument: true, ...over }, e, POLICY, AS_OF);
+
+  it('an invoice with no exceptions is held, not ready (the c_0073 shape: a duplicate whose original failed)', () => {
+    expect(waiting(5_000_000)).toEqual({
+      status: 'on_hold',
+      requiredRole: 'clerk',
+      awaitingDocument: true,
+    });
+  });
+  it('and not auto-approved either', () => {
+    const policy = { ...POLICY, autoApproveBelowPaise: { value: 10_000_000 } };
+    const r = route({ ...inv(5_000_000), awaitingDocument: true }, [], policy, AS_OF);
+    expect(r).toMatchObject({ status: 'on_hold', awaitingDocument: true });
+    expect(route(inv(5_000_000), [], policy, AS_OF).status).toBe('approved');
+  });
+  it('the hold has no expiry: it does not run out with the days', () => {
+    expect(waiting(5_000_000, [], { receivedOn: '2020-01-01' })).toMatchObject({
+      status: 'on_hold',
+      awaitingDocument: true,
+    });
+  });
+  it('the required role is the amount tier', () => {
+    expect(waiting(200_000_000)).toMatchObject({ requiredRole: 'cfo' });
+  });
+  it('an invoice that already has an exception goes to a person as before', () => {
+    expect(waiting(5_000_000, [REVIEW])).toEqual(route(inv(5_000_000), [REVIEW], POLICY, AS_OF));
+    expect(waiting(5_000_000, [BLOCK])).toEqual(route(inv(5_000_000), [BLOCK], POLICY, AS_OF));
+  });
+  it('a waived exception still keeps it out of ready, and the missing document holds it', () => {
+    expect(waiting(5_000_000, [exc('PRICE_VARIANCE', 'review', 'waived')])).toMatchObject({
+      status: 'exception',
+    });
+  });
+  it('a receipt hold keeps its own expiry', () => {
+    expect(waiting(5_000_000, [HOLD])).toMatchObject({
+      status: 'on_hold',
+      holdExpiresOn: '2026-12-16',
+    });
+  });
+  it('an invoice that itself failed stays failed', () => {
+    expect(waiting(5_000_000, [], { failedReason: 'PROVIDER_QUOTA' })).toEqual({
+      status: 'failed',
+      requiredRole: null,
+    });
+  });
+  it('without the flag nothing changes', () => {
+    expect(route({ ...inv(5_000_000), awaitingDocument: false }, [], POLICY, AS_OF)).toEqual(
+      route(inv(5_000_000), [], POLICY, AS_OF),
+    );
+  });
+});
+
+describe('awaitsDocument: which invoices a failed document holds (decision 0045)', () => {
+  const failedOf = (...g: (string | null)[]) => g.map((gstin) => ({ vendorGstin: gstin }));
+  it('holds only the vendor of an attributed failed document', () => {
+    expect(awaitsDocument('29AAA', failedOf('29AAA'))).toBe(true);
+    expect(awaitsDocument('29BBB', failedOf('29AAA'))).toBe(false);
+  });
+  it('an unattributable failed document holds every invoice, with or without a supplier', () => {
+    expect(awaitsDocument('29BBB', failedOf(null))).toBe(true);
+    expect(awaitsDocument(null, failedOf(null))).toBe(true);
+  });
+  it('nothing failed holds nothing', () => {
+    expect(awaitsDocument('29AAA', [])).toBe(false);
+    expect(awaitsDocument(null, [])).toBe(false);
+  });
+  it('an invoice with no supplier is not held by an attributed failure of someone else', () => {
+    expect(awaitsDocument(null, failedOf('29AAA'))).toBe(false);
   });
 });

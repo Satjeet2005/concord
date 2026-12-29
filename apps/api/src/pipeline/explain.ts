@@ -9,10 +9,11 @@ import {
   verifyAgent,
 } from '@concord/core';
 import { tool } from 'ai';
-import { and, desc, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { exceptionId } from '../db/ids';
 import {
+  documents,
   exceptions,
   fieldExtractions,
   grnLines,
@@ -23,9 +24,10 @@ import {
   purchaseOrders,
   vendors,
 } from '../db/schema';
-import { BatchBudgetError, callLlm, QuotaExhaustedError } from '../llm';
+import { BatchBudgetError, callLlm, isTransientQuota, QuotaExhaustedError } from '../llm';
 import { PROMPTS } from '../prompts';
 import { searchPolicy } from '../rag';
+import { isSampleBatch, sameScope } from './scope';
 import type { PipelineDeps } from './types';
 
 export const PROMPT_AGENT = 'agent.exception@v4';
@@ -41,7 +43,7 @@ export interface ExplainOutcome {
   /** The stored sentences are the deterministic templates. */
   fallback: boolean;
   /** Why no model was used: the batch request budget (`BUDGET`) or the daily quota (`QUOTA`). */
-  reason?: 'BUDGET' | 'QUOTA';
+  reason?: 'BUDGET' | 'QUOTA' | 'LIMIT';
   attempts: number;
 }
 
@@ -89,11 +91,19 @@ async function load(deps: PipelineDeps, invoiceId: string) {
   const [vendor] = inv.vendorId
     ? await db.select().from(vendors).where(eq(vendors.id, inv.vendorId))
     : [];
+  // A sample batch sees only itself, and a real batch no sample (decision 0043).
+  const sampleBatchId = (await isSampleBatch(db, inv.batchId)) ? inv.batchId : null;
   const earlier = inv.vendorId
     ? await db
         .select()
         .from(invoices)
-        .where(and(eq(invoices.vendorId, inv.vendorId), ne(invoices.id, invoiceId)))
+        .where(
+          and(
+            eq(invoices.vendorId, inv.vendorId),
+            ne(invoices.id, invoiceId),
+            sameScope(db, sampleBatchId),
+          ),
+        )
         .orderBy(desc(invoices.createdAt))
         .limit(5)
     : [];
@@ -355,6 +365,39 @@ function bindTools(deps: PipelineDeps, d: NonNullable<Loaded>, seen: Set<string>
   };
 }
 
+/**
+ * Ids that differ from batch to batch (an invoice's, an exception's) are swapped for tokens that do
+ * not: a recording made in one sample batch must replay in another (decision 0043). An exception is
+ * `code|subject`, an invoice is the sha256 of its document.
+ */
+async function idTokens(
+  deps: PipelineDeps,
+  d: NonNullable<Loaded>,
+  ctxEx: AgentExceptionCtx[],
+): Promise<{ enc: (v: unknown) => unknown; dec: (v: unknown) => unknown }> {
+  const pairs: Array<[string, string]> = ctxEx.map((e) => [e.id, `@exc:${e.code}|${e.subject}`]);
+  const named = ctxEx.flatMap((e) =>
+    Object.values(e.facts).filter(
+      (v): v is string => typeof v === 'string' && v.startsWith('inv_'),
+    ),
+  );
+  const ids = [...new Set([d.inv.id, ...d.earlier.map((e) => e.id), ...named])];
+  const rows = ids.length
+    ? await deps.db
+        .select({ id: invoices.id, sha: documents.sha256 })
+        .from(invoices)
+        .innerJoin(documents, eq(invoices.docId, documents.id))
+        .where(inArray(invoices.id, ids))
+    : [];
+  for (const r of rows) if (r.sha) pairs.push([r.id, `@inv:${r.sha}`]);
+  const swap = (v: unknown, from: 0 | 1) => {
+    let text = JSON.stringify(v);
+    for (const p of pairs) text = text.split(p[from]).join(p[1 - from] as string);
+    return JSON.parse(text) as unknown;
+  };
+  return { enc: (v) => swap(v, 0), dec: (v) => swap(v, 1) };
+}
+
 function toCore(out: AgentModelOutput): { result: AgentResultT; errors: string[] } {
   const errors: string[] = [];
   const result: AgentResultT = {
@@ -396,7 +439,7 @@ function toCore(out: AgentModelOutput): { result: AgentResultT; errors: string[]
 export async function explainInvoice(
   deps: PipelineDeps,
   invoiceId: string,
-  opts: { templatesOnly?: boolean } = {},
+  opts: { templatesOnly?: boolean; reason?: 'BUDGET' | 'QUOTA' | 'LIMIT' } = {},
 ): Promise<ExplainOutcome> {
   const d = await load(deps, invoiceId);
   if (!d || d.excRows.length === 0)
@@ -413,7 +456,16 @@ export async function explainInvoice(
   // because the same request would fail the same way at temperature 0.
   let structured = false;
   let quota = opts.templatesOnly === true;
-  let reason: 'BUDGET' | 'QUOTA' | undefined;
+  let reason: 'BUDGET' | 'QUOTA' | 'LIMIT' | undefined =
+    opts.templatesOnly === true ? (opts.reason ?? 'LIMIT') : undefined;
+  // A sample document replays a recorded answer; anything else asks the model.
+  const [docRow] = d.inv.docId
+    ? await deps.db
+        .select({ sha: documents.sha256 })
+        .from(documents)
+        .where(eq(documents.id, d.inv.docId))
+    : [];
+  const ids = docRow?.sha ? await idTokens(deps, d, ctxEx) : null;
 
   for (let n = 1; n <= 2 && accepted === null && !quota; n++) {
     attempts = n;
@@ -436,6 +488,17 @@ export async function explainInvoice(
             }),
         maxOutputTokens: AGENT_MAX_OUTPUT_TOKENS,
         abortSignal: AbortSignal.timeout(AGENT_TIMEOUT_MS),
+        ...(docRow?.sha && ids
+          ? {
+              replay: {
+                docHash: docRow.sha,
+                // Not the attempt: only an accepted answer is recorded, so a replay asks for it first.
+                kind: 'agent',
+                meta: () => ids.enc([...seen]),
+                deferRecord: true,
+              },
+            }
+          : {}),
         onStep: (st) => {
           for (const c of st.toolCalls) {
             void deps.report({
@@ -448,10 +511,23 @@ export async function explainInvoice(
           }
         },
       });
-      const { result, errors: shape } = toCore(res.output);
+      // A replayed answer carries the tokens of the batch it was recorded in, and the ids its
+      // tools returned: put this batch's ids back before it is checked like any other answer.
+      const output = res.replayed && ids ? (ids.dec(res.output) as AgentModelOutput) : res.output;
+      if (res.replayed && ids && Array.isArray(res.meta)) {
+        for (const x of ids.dec(res.meta) as string[]) seen.add(x);
+      }
+      const { result, errors: shape } = toCore(output);
       errors = [...shape, ...verifyAgent(result, vctx)];
-      if (errors.length === 0) accepted = result;
+      if (errors.length === 0) {
+        accepted = result;
+        // A live answer about a sample document is recorded only now that it has passed the checks.
+        if (res.record && ids) await res.record(ids.enc(res.output));
+      }
     } catch (e) {
+      // A 429 that may pass is thrown: the Workflow retries the step with a growing delay, as it does
+      // for extraction (decision 0044), and only the last resort stores the template.
+      if (isTransientQuota(e)) throw e;
       if (e instanceof QuotaExhaustedError || e instanceof BatchBudgetError) {
         quota = true;
         reason = e instanceof BatchBudgetError ? 'BUDGET' : 'QUOTA';
@@ -487,6 +563,7 @@ export async function explainInvoice(
         .update(exceptions)
         .set({
           explanation: r.summary,
+          explanationSource: accepted ? 'agent' : `template:${reason ?? 'UNVERIFIED'}`,
           suggestedAction: r.action,
           citations: JSON.stringify(r.citations),
         })

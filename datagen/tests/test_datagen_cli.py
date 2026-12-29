@@ -32,3 +32,27 @@ def test_main_output_is_byte_identical_for_the_same_seed(tmp_path):
     main(["--seed", "42", "--out", str(b), "--no-pdf"])
     for name in ("vendors.json", "catalogue.json"):
         assert (a / name).read_bytes() == (b / name).read_bytes()
+
+
+def test_number_offset_shifts_po_and_grn_numbers_only(tmp_path):
+    """A second dataset in one database needs PO and GRN numbers that do not repeat the first's."""
+    import datagen.plan as plan
+    from datagen.catalogue import generate_catalogue
+    from datagen.plan import plan_case
+    from datagen.vendors import generate_vendors
+
+    vendors, cat = generate_vendors(7), generate_catalogue(7)
+    try:
+        plan.NUMBER_OFFSET = 0
+        base = plan_case(7, 12, vendors, cat)
+        plan.NUMBER_OFFSET = 1000
+        moved = plan_case(7, 12, vendors, cat)
+    finally:
+        plan.NUMBER_OFFSET = 0
+    assert base.po.po_number == "PO/26-27/0012"
+    assert moved.po.po_number == "PO/26-27/1012"
+    assert [g.grn_number for g in base.grns][0] == "GRN-0012-1"
+    assert [g.grn_number for g in moved.grns][0] == "GRN-1012-1"
+    # Nothing else moves: same lines, same ids.
+    assert base.po.lines == moved.po.lines
+    assert base.po.po_id == moved.po.po_id

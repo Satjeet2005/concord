@@ -1,7 +1,7 @@
 import { ModelsConfig, PricesConfig } from '@concord/contracts';
 import { APICallError } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import models from '../config/models.default.json';
 import prices from '../config/prices.default.json';
@@ -9,10 +9,12 @@ import { makeDb } from '../src/db/client';
 import {
   callLlm,
   isFatalProviderError,
+  isTransientQuota,
   type LlmDeps,
   ModelOutputError,
   QuotaExhaustedError,
 } from '../src/llm/call';
+import { MAX_REPLAY_WAIT_MS, mapReplay } from '../src/llm/replay';
 import { d1Sink, memorySink } from '../src/llm/sinks';
 import { Throttle } from '../src/llm/throttle';
 import { openDb } from './helpers/d1';
@@ -215,6 +217,15 @@ describe('callLlm', () => {
     const err = await callLlm(dead.deps, request()).catch((e) => e);
     expect(err).toBeInstanceOf(QuotaExhaustedError);
     expect(err.detail).toContain('still rate limited');
+    // A 429 may pass; a spent daily quota or a model this runtime lacks will not.
+    expect(err.transient).toBe(true);
+    expect(isTransientQuota(err)).toBe(true);
+    // A Workflow step rethrows the error without its class: the text still says what it was.
+    expect(isTransientQuota(new Error(err.message))).toBe(true);
+    expect(isTransientQuota(new QuotaExhaustedError('m: 400 of 400 requests used today'))).toBe(
+      false,
+    );
+    expect(isTransientQuota(new Error('boom'))).toBe(false);
   });
 
   it('skips a model this runtime cannot build, and fails clearly when none is left', async () => {
@@ -461,6 +472,9 @@ describe('d1Sink', () => {
       paidEquivMicroUsd: 4,
       latencyMs: 120,
       cacheHit: false,
+      source: 'live' as const,
+      attempts: 2,
+      steps: 3,
       createdAt: T0,
     };
     await sink.log(row);
@@ -469,6 +483,10 @@ describe('d1Sink', () => {
       .prepare('SELECT COUNT(*) AS n, MAX(latency_ms) AS l, MAX(cache_hit) AS c FROM llm_calls')
       .first<{ n: number; l: number; c: number }>();
     expect(n).toEqual({ n: 1, l: 130, c: 0 });
+    const counts = await t.d1
+      .prepare('SELECT source, attempts, steps FROM llm_calls')
+      .first<{ source: string; attempts: number; steps: number }>();
+    expect(counts).toEqual({ source: 'live', attempts: 2, steps: 3 });
     expect(await sink.requestsOn('gemini-3.5-flash-lite', '2026-12-18')).toBe(0);
     await sink.recordRequest('gemini-3.5-flash-lite', T0, { input: 10, output: 5 });
     await sink.recordRequest('gemini-3.5-flash-lite', T0, { input: 10, output: 5 });
@@ -539,5 +557,116 @@ describe('callLlm: tool loop and plain JSON replies', () => {
       });
       await expect(callLlm(deps, request({ outputMode: 'json' }))).rejects.toThrow(why);
     }
+  });
+});
+
+describe('callLlm replay (decision 0043)', () => {
+  const SHA = 'a'.repeat(64);
+  const KEY = `${SHA}|extract.invoice@v1|gemini-3.5-flash-lite|extract`;
+  const rec = (answer = 'recorded') => ({
+    output: { answer },
+    inputTokens: 900,
+    outputTokens: 150,
+    latencyMs: 2500,
+    toolCalls: [{ toolName: 'search_policy', input: { q: 'x' } }],
+  });
+  const withReplay = (s: ReturnType<typeof setup>, store: ReturnType<typeof mapReplay>) => {
+    s.deps.replay = store;
+    return s;
+  };
+
+  it('answers a sample document from its recording: no provider request, no quota, logged as replay', async () => {
+    const m = mock(reply('{"answer":"live"}'));
+    const s = withReplay(
+      setup({ handles: { 'gemini-3.5-flash-lite': { model: m } } }),
+      mapReplay({ [KEY]: rec() }, [SHA]),
+    );
+    const steps: string[] = [];
+    const r = await callLlm(
+      s.deps,
+      request({
+        replay: { docHash: SHA, kind: 'extract' },
+        onStep: (st) => steps.push(...st.toolCalls.map((c) => c.toolName)),
+      }),
+    );
+    expect(r).toMatchObject({ output: { answer: 'recorded' }, replayed: true });
+    expect(m.doGenerateCalls).toHaveLength(0);
+    expect(s.sink.rows).toHaveLength(1);
+    expect(s.sink.rows[0]).toMatchObject({
+      source: 'replay',
+      attempts: 0,
+      steps: 0,
+      costMicroUsd: 0,
+      inputTokens: 900,
+    });
+    // Nothing counted against the day's provider quota.
+    expect([...s.sink.counts.values()].reduce((a, b) => a + b, 0)).toBe(0);
+    // Natural timing, capped; the agent's tool calls appear as progress.
+    expect(s.sleeps).toEqual([2500]);
+    expect(steps).toEqual(['search_policy']);
+  });
+
+  it('caps the wait of a slow recording', async () => {
+    const slow = { ...rec(), latencyMs: 40_000 };
+    const s = withReplay(setup({}), mapReplay({ [KEY]: slow }, [SHA]));
+    await callLlm(s.deps, request({ replay: { docHash: SHA, kind: 'extract' } }));
+    expect(s.sleeps).toEqual([MAX_REPLAY_WAIT_MS]);
+  });
+
+  it('a prompt version with no recording goes to the model, warns, and records the answer', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const m = mock(reply('{"answer":"live"}'));
+    const store = mapReplay({ [KEY]: rec() }, [SHA]);
+    const s = withReplay(setup({ handles: { 'gemini-3.5-flash-lite': { model: m } } }), store);
+    const r = await callLlm(
+      s.deps,
+      request({ promptVersion: 'extract.invoice@v2', replay: { docHash: SHA, kind: 'extract' } }),
+    );
+    expect(r.output).toEqual({ answer: 'live' });
+    expect(r.replayed).toBeUndefined();
+    expect(m.doGenerateCalls).toHaveLength(1);
+    expect(s.sink.rows[0]?.source).toBe('live');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('replay_miss'));
+    // The live answer is now the recording for the new version.
+    expect(store.records.has(`${SHA}|extract.invoice@v2|gemini-3.5-flash-lite|extract`)).toBe(true);
+    warn.mockRestore();
+  });
+
+  it('a document that is not a sample always goes to the model and is never recorded', async () => {
+    const m = mock(reply('{"answer":"live"}'));
+    const store = mapReplay({ [KEY]: rec() }, []); // the hash is not a sample
+    const s = withReplay(setup({ handles: { 'gemini-3.5-flash-lite': { model: m } } }), store);
+    const r = await callLlm(s.deps, request({ replay: { docHash: SHA, kind: 'extract' } }));
+    expect(r.output).toEqual({ answer: 'live' });
+    expect(store.records.size).toBe(1); // only the one we put there
+  });
+
+  it('a recording the schema no longer accepts is as good as none', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const m = mock(reply('{"answer":"live"}'));
+    const bad = { ...rec(), output: { wrong: 1 } };
+    const s = withReplay(
+      setup({ handles: { 'gemini-3.5-flash-lite': { model: m } } }),
+      mapReplay({ [KEY]: bad }, [SHA]),
+    );
+    expect(
+      (await callLlm(s.deps, request({ replay: { docHash: SHA, kind: 'extract' } }))).output,
+    ).toEqual({ answer: 'live' });
+    vi.restoreAllMocks();
+  });
+
+  it('with deferRecord the caller records after its own checks', async () => {
+    const m = mock(reply('{"answer":"live"}'));
+    const store = mapReplay({}, [SHA]);
+    const s = withReplay(setup({ handles: { 'gemini-3.5-flash-lite': { model: m } } }), store);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const r = await callLlm(
+      s.deps,
+      request({ replay: { docHash: SHA, kind: 'extract', deferRecord: true } }),
+    );
+    expect(store.records.size).toBe(0);
+    await r.record?.({ answer: 'stable' });
+    expect(store.records.get(KEY)?.output).toEqual({ answer: 'stable' });
+    vi.restoreAllMocks();
   });
 });
