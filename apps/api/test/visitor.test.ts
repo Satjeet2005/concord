@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/app';
 import { visitorMaySocket } from '../src/auth';
 import { QuotaExhaustedError } from '../src/llm';
@@ -230,19 +230,25 @@ describe('the agent socket', () => {
 
 describe('limits', () => {
   it('limits requests per token, not per IP', async () => {
-    await boot({
-      version: 1,
-      sample: { perIpPerMinute: 10, batchesPerDay: 40 },
-      visitor: { perTokenPerMinute: 3, askPerDay: 10 },
-    });
-    const a = await visit();
-    const b = await visit();
-    for (let i = 0; i < 3; i++)
-      expect((await req(`/v1/batches/${a.batchId}`, a.visitorToken)).status).toBe(200);
-    const over = await req(`/v1/batches/${a.batchId}`, a.visitorToken);
-    expect(over.status).toBe(429);
-    expect(((await over.json()) as { scope: string }).scope).toBe('token');
-    expect((await req(`/v1/batches/${b.batchId}`, b.visitorToken)).status).toBe(200);
+    // The limit counts per UTC minute: freeze the clock so the calls cannot straddle a minute boundary.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 11, 29, 12, 0, 30) });
+    try {
+      await boot({
+        version: 1,
+        sample: { perIpPerMinute: 10, batchesPerDay: 40 },
+        visitor: { perTokenPerMinute: 3, askPerDay: 10 },
+      });
+      const a = await visit();
+      const b = await visit();
+      for (let i = 0; i < 3; i++)
+        expect((await req(`/v1/batches/${a.batchId}`, a.visitorToken)).status).toBe(200);
+      const over = await req(`/v1/batches/${a.batchId}`, a.visitorToken);
+      expect(over.status).toBe(429);
+      expect(((await over.json()) as { scope: string }).scope).toBe('token');
+      expect((await req(`/v1/batches/${b.batchId}`, b.visitorToken)).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('holds Ask to a small daily cap across all visitors, with a clear message', async () => {
