@@ -23,3 +23,6 @@ After-change numbers are estimates until measured on staging after the 05:30 IST
 
 ## T-26b estimate
 About 24k D1 writes (24% of the limit), 2 to 5k DO rows, about 0.7M reads. Fits with headroom.
+
+## Staging application of 0005 (2026-12-29)
+The committed `0005` file copies every row (for fresh databases). On staging, a full copy would have cost about 54k D1 rows written, more than half of the daily limit, so the owner approved a filtered copy: only rows whose batch has `source = 'upload'` (5,597 rows, the T-26 evidence) were kept; the 48,031 sample-batch rows went with the old table (sample data is disposable, 24 h cleanup). It ran as `d1 execute --file` with `PRAGMA defer_foreign_keys=on` (no foreign keys touch the table), 5,628 rows written. Checks after: 5,597 rows, `WITHOUT ROWID`, one index (the primary key), empty `foreign_key_check`. Time-travel bookmark before the run: `00000041-00000010-00005150-d7bd40e1cf9d262d2b9afb0f7b2f4ddb`. 0005, 0006 and 0007 are recorded in `d1_migrations`.
