@@ -22,6 +22,7 @@ function ShellWithData() {
       invoices={items.map((i) => ({
         id: i.id,
         vendorName: i.vendorName,
+        supplierName: i.supplierName,
         invoiceNumber: i.invoiceNumber,
       }))}
     />

@@ -27,7 +27,7 @@ const KIND: Record<string, string> = {
 };
 
 export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket } = {}) {
-  const { wsBaseUrl, tokenFor, role } = useSession();
+  const { wsBaseUrl, authToken } = useSession();
   const { batchId, isFixture } = useCurrentBatchId();
   const list = useInvoiceList(batchId);
   const source = useBatchSource(batchId);
@@ -36,7 +36,7 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
   const live = useBatch({
     batchId,
     wsBaseUrl,
-    getToken: () => tokenFor(role),
+    getToken: authToken,
     onResync: () => reload.current(),
     ...(WebSocketImpl ? { WebSocketImpl } : {}),
   });

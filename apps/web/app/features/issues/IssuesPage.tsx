@@ -7,6 +7,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { Eyebrow } from '../../components/ui/Eyebrow';
 import { Keycap } from '../../components/ui/Keycap';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { VendorLabel, vendorText } from '../../components/ui/VendorLabel';
 import { useCurrentBatchId, useInvoiceDetail, useInvoiceList } from '../../data/hooks';
 import { cn } from '../../lib/cn';
 import { codeLabel, STATUS_LABEL } from '../../lib/codes';
@@ -60,12 +61,10 @@ function Rail({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-3">
-                      <span
-                        className="truncate text-[14px] font-medium text-ink"
-                        title={i.vendorName ?? 'Not in vendor master'}
-                      >
-                        {i.vendorName ?? 'Unknown vendor'}
-                      </span>
+                      <VendorLabel
+                        item={i}
+                        className="flex min-w-0 items-baseline gap-2 text-[14px] font-medium text-ink"
+                      />
                       <span className="shrink-0 text-[13px] font-medium tabular-nums text-ink">
                         {formatInr(i.amountAtRiskPaise)}
                       </span>
@@ -271,11 +270,8 @@ export function IssuesPage() {
                 Open full review <ArrowUpRight aria-hidden="true" className="size-4" />
               </Link>
             </div>
-            <h2
-              className="mt-3 text-[22px] font-medium tracking-[-0.02em] text-ink"
-              title={current.vendorName ? undefined : 'Not in vendor master'}
-            >
-              {current.vendorName ?? 'Unknown vendor'}
+            <h2 className="mt-3 text-[22px] font-medium tracking-[-0.02em] text-ink">
+              <VendorLabel item={current} className="flex min-w-0 flex-wrap items-baseline gap-3" />
             </h2>
             <p className="text-[13.5px] text-ink-secondary tabular-nums">
               {current.invoiceNumber ?? 'No number'}
@@ -326,7 +322,7 @@ export function IssuesPage() {
                   totalPaise: current.totalPaise,
                   holdReason: detail.data?.holdReason ?? null,
                   exceptions: detail.data?.exceptions ?? [],
-                  label: current.vendorName ?? 'Invoice',
+                  label: vendorText(current) ?? 'Invoice',
                   suggestedAction,
                 }}
                 onStale={() => {
