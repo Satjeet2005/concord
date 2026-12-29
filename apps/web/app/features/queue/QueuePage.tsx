@@ -37,6 +37,7 @@ import { useHotkeys } from '../../lib/keyboard';
 import { formatDate, formatInr } from '../../lib/money';
 import { useSession } from '../../lib/session';
 import type { InvoiceListItem, InvoiceStatus } from '../../lib/types';
+import { NoBatch } from '../batch/ForeignBatch';
 import { WhyItWaits } from './WhyItWaits';
 
 /** Ready rows shown before "Show N more" (the prototype folds its held group the same way). */
@@ -251,20 +252,7 @@ export function QueuePage() {
   if (list.status === 'unavailable') {
     return (
       <Card>
-        <EmptyState
-          icon={Inbox}
-          title="No batch yet"
-          action={
-            <Link
-              to="/drop"
-              className="inline-flex h-11 items-center rounded-full bg-action-cta px-5 text-[13.5px] font-medium text-ink-inverse shadow-cta"
-            >
-              Go to Drop
-            </Link>
-          }
-        >
-          Upload invoices or load the sample batch to see them here.
-        </EmptyState>
+        <NoBatch title="No batch yet">Run the sample batch to see its invoices here.</NoBatch>
       </Card>
     );
   }

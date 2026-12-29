@@ -121,8 +121,10 @@ describe('Help', () => {
 });
 
 describe('role switcher', () => {
-  it('switches role, asks for a missing token, and keeps it in session storage', async () => {
-    const { storage } = renderShell();
+  it('admin mode: switches role, asks for a missing token, and keeps it in session storage', async () => {
+    const adminStorage = memStorage();
+    adminStorage.setItem('concord.admin', '1');
+    const { storage } = renderShell('/queue', adminStorage);
     expect(screen.getByLabelText('probe').textContent).toBe('clerk:false:');
     fireEvent.click(screen.getByRole('button', { name: /Clerk/ }));
     fireEvent.change(screen.getByLabelText(/Paste the Clerk demo token/), {
