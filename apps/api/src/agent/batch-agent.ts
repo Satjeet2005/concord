@@ -10,6 +10,7 @@ import {
   type Report,
 } from '../pipeline/orchestrator';
 import { buildBatchState, instanceId, type StageParams } from '../pipeline/stages';
+import { agentCallbackParams } from './workflow-params';
 
 const ORCH_KEY = 'orchestrator';
 /** Seconds a sample batch may be in processing before the watchdog looks, and again before it fails it. */
@@ -65,15 +66,8 @@ export class BatchAgent extends Agent<Env, BatchState> {
         try {
           await this.env.RECONCILE.create({
             id,
-            // What `runWorkflow` adds so the instance can call this Agent back (agents 0.x
-            // `workflowCreateOptions`); the instance is not tracked in the Agent's own table.
-            params: {
-              ...params,
-              __agentName: this.name,
-              __agentBinding: 'BATCH_AGENT',
-              __workflowName: 'RECONCILE',
-              __agentOrigin: { kind: 'agent', version: 1, binding: 'BATCH_AGENT', name: this.name },
-            },
+            // What `runWorkflow` adds so the instance can call this Agent back; see workflow-params.ts.
+            params: { ...params, ...agentCallbackParams(this.name) },
           });
         } catch (e) {
           // A double start finds the existing instance; any other error is real.
