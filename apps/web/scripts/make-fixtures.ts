@@ -176,6 +176,7 @@ for (const c of evalFx.cases) {
         filename: r.id,
         invoiceNumber: r.invoiceNumberRaw,
         vendorName: vendor,
+        supplierName: vendor,
         invoiceDate: r.invoice.invoiceDate,
         totalPaise: r.invoice.totalPaise,
         status: routed.status,

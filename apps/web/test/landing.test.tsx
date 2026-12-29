@@ -247,7 +247,10 @@ describe('Run the sample batch', () => {
     const calls: string[] = [];
     vi.stubGlobal('fetch', async (u: string, init?: RequestInit) => {
       calls.push(`${init?.method ?? 'GET'} ${new URL(u).pathname}`);
-      return Response.json({ batchId: 'bat_1', workflowId: 'wf', files: 3 }, { status: 201 });
+      return Response.json(
+        { batchId: 'bat_1', visitorToken: 'vis_test', workflowId: 'wf', files: 3 },
+        { status: 201 },
+      );
     });
     renderAt(<LandingPage />);
     fireEvent.click(screen.getByRole('button', { name: /Run the sample batch/ }));

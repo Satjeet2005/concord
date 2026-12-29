@@ -11,7 +11,7 @@ import {
 import { decide, normaliseField, pacificDate, tierFor } from '@concord/core';
 import { and, desc, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
-import { requireUser, type UserVars } from '../auth';
+import { inScope, requireUser, requireUserOrVisitor, type UserVars } from '../auth';
 import { type Db, makeDb } from '../db/client';
 import { detId } from '../db/ids';
 import {
@@ -105,8 +105,17 @@ async function actor(db: Db, userId: string, role: Role) {
 }
 
 export const invoiceRoutes = new Hono<UserVars>()
-  .get('/:id', requireUser, async (c) => {
+  .get('/:id', requireUserOrVisitor, async (c) => {
     const deps = reviewDeps(c.env);
+    if (c.get('user').batchId) {
+      const [own] = await deps.db
+        .select({ batchId: invoices.batchId })
+        .from(invoices)
+        .where(eq(invoices.id, c.req.param('id')));
+      if (!inScope(c.get('user'), own?.batchId)) {
+        return problem(c, 404, 'NOT_FOUND', 'No such invoice.');
+      }
+    }
     // An invoice whose receipt hold has run out is routed again on read (decision 0021). No model call.
     await sweepHolds(deps, pacificDate(deps.now()), { invoiceId: c.req.param('id') });
     const detail = await buildDetail(
@@ -118,7 +127,7 @@ export const invoiceRoutes = new Hono<UserVars>()
     return detail ? c.json(detail) : problem(c, 404, 'NOT_FOUND', 'No such invoice.');
   })
 
-  .post('/:id/decision', requireUser, async (c) => {
+  .post('/:id/decision', requireUserOrVisitor, async (c) => {
     const parsed = DecisionBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) {
       return problem(c, 400, 'VALIDATION_FAILED', 'Send { action, reviewMs, expectedStatus }.');
@@ -129,7 +138,9 @@ export const invoiceRoutes = new Hono<UserVars>()
     const id = c.req.param('id');
     await sweepHolds(deps, pacificDate(deps.now()), { invoiceId: id });
     const [inv] = await db.select().from(invoices).where(eq(invoices.id, id));
-    if (!inv) return problem(c, 404, 'NOT_FOUND', 'No such invoice.');
+    if (!inv || !inScope(c.get('user'), inv.batchId)) {
+      return problem(c, 404, 'NOT_FOUND', 'No such invoice.');
+    }
     const excs = await db.select().from(exceptions).where(eq(exceptions.invoiceId, id));
     const me = c.get('user');
     const lastDecision = (

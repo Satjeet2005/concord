@@ -16,6 +16,7 @@ export function itemOf(d: InvoiceDetail): InvoiceListItem {
     filename: d.filename ?? d.id,
     invoiceNumber: d.header.invoiceNumber?.raw ?? text(d.header.invoiceNumber),
     vendorName: d.vendor?.name ?? text(d.header.supplierName),
+    supplierName: d.header.supplierName?.raw ?? null,
     invoiceDate: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
     totalPaise: d.totalPaise,
     status: d.status,
