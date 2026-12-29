@@ -1,9 +1,11 @@
-import { Search, Upload } from 'lucide-react';
+import { Search, Sparkles, Upload } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useMatches } from 'react-router';
 import { AskPanel } from '../../features/ask/AskPanel';
+import { useSampleBatch } from '../../features/drop/useSampleBatch';
 import { HeaderSlot } from '../../lib/headerSlot';
 import { useHotkeys } from '../../lib/keyboard';
+import { useSession } from '../../lib/session';
 import { Button } from '../ui/Button';
 import { Keycap } from '../ui/Keycap';
 import { Drawer } from '../ui/Overlay';
@@ -41,6 +43,8 @@ export function AppShell({
     .reverse()
     .find((m) => (m.handle as PageHandle | undefined)?.title)?.handle as PageHandle | undefined;
   const { pathname } = useLocation();
+  const { admin } = useSession();
+  const { sample, sampling, limit } = useSampleBatch();
   // Upload lives on Drop; the prototype hides the pill on Issues and it would be redundant on Drop.
   const ownHeader = handle?.slot === true;
   const showUpload = pathname !== '/issues' && pathname !== '/drop' && !ownHeader;
@@ -89,15 +93,27 @@ export function AppShell({
                 }
                 actions={
                   <>
-                    {showUpload && (
-                      <Link
-                        to="/drop"
-                        className="inline-flex h-11 items-center gap-2 rounded-full bg-surface px-5 text-[13.5px] font-medium text-ink shadow-pill transition-colors duration-[120ms] hover:bg-surface-subtle"
-                      >
-                        <Upload aria-hidden="true" className="size-4" />
-                        Upload invoices
-                      </Link>
-                    )}
+                    {showUpload &&
+                      (admin ? (
+                        <Link
+                          to="/drop"
+                          className="inline-flex h-11 items-center gap-2 rounded-full bg-surface px-5 text-[13.5px] font-medium text-ink shadow-pill transition-colors duration-[120ms] hover:bg-surface-subtle"
+                        >
+                          <Upload aria-hidden="true" className="size-4" />
+                          Upload invoices
+                        </Link>
+                      ) : (
+                        // Visitors cannot upload (public demo): the pill starts the sample batch.
+                        <button
+                          type="button"
+                          onClick={() => void sample()}
+                          disabled={sampling}
+                          className="inline-flex h-11 items-center gap-2 rounded-full bg-surface px-5 text-[13.5px] font-medium text-ink shadow-pill transition-colors duration-[120ms] hover:bg-surface-subtle disabled:opacity-60"
+                        >
+                          <Sparkles aria-hidden="true" className="size-4" />
+                          {sampling ? 'Loading the sample…' : 'Run the sample batch'}
+                        </button>
+                      ))}
                     {ownHeader ? (
                       <button
                         type="button"
@@ -141,6 +157,11 @@ export function AppShell({
             </div>
           </div>
           <div className="mx-auto flex w-full max-w-[1440px] min-w-0 flex-1 flex-col gap-4 px-7 pb-8">
+            {limit && (
+              <p role="alert" className="text-[13px] text-variance-ink">
+                {limit}
+              </p>
+            )}
             {banners && <div className="flex flex-col gap-2">{banners}</div>}
             <main id="main" className="flex min-w-0 flex-1 flex-col gap-4">
               <Outlet />
