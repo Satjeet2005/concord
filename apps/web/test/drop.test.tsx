@@ -231,7 +231,7 @@ describe('Drop', () => {
   it('the sample batch goes straight to Live and remembers the batch', async () => {
     stubFetch({
       '/v1/batches/sample': () =>
-        Response.json({ batchId: 'bat_s', visitorToken: 'vis_test' }, { status: 202 }),
+        Response.json({ batchId: 'bat_s', visitorToken: 'vis_abc' }, { status: 202 }),
     });
     renderDrop();
     fireEvent.click(screen.getByRole('button', { name: 'Load sample batch' }));

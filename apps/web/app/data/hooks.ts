@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { useStoredBatchId } from '../lib/batch';
+import { setVisitorToken, useStoredBatchId } from '../lib/batch';
+import { ApiError } from '../lib/http';
 import { useSession } from '../lib/session';
 import type { DecisionBody, InvoiceDetail, InvoiceListItem } from '../lib/types';
 import { type Loadable, USE_FIXTURES } from './source';
@@ -16,6 +17,17 @@ export function useCurrentBatchId(): { batchId: string | null; isFixture: boolea
   const stored = useStoredBatchId();
   if (USE_FIXTURES) return { batchId: 'bat_fixture', isFixture: true };
   return { batchId: stored, isFixture: false };
+}
+
+/**
+ * 'foreign': a real batch id is stored but this session holds no token that opens it (a shared link,
+ * or a visitor token that expired), so every read would be refused. Screens show the
+ * "belongs to another session" page instead of firing requests.
+ */
+export function useBatchAccess(): 'ok' | 'foreign' {
+  const { batchId, isFixture } = useCurrentBatchId();
+  const { hasToken } = useSession();
+  return !isFixture && batchId !== null && !hasToken ? 'foreign' : 'ok';
 }
 
 type FixtureMod = Awaited<ReturnType<typeof loadFixtures>>;
@@ -69,7 +81,8 @@ export type InvoiceListResult = Loadable<{
 
 /** `GET /v1/batches/:id/invoices`. isFixture while it reads the dev-split fixtures. */
 export function useInvoiceList(batchId: string | null): InvoiceListResult {
-  const { endpoints } = useSession();
+  const { endpoints, visitor } = useSession();
+  const access = useBatchAccess();
   const fx = useFixtureStore();
   const [state, setState] = useState<
     Loadable<{ items: InvoiceListItem[]; nextCursor: string | null }>
@@ -90,7 +103,7 @@ export function useInvoiceList(batchId: string | null): InvoiceListResult {
         });
       return;
     }
-    if (!batchId) {
+    if (!batchId || access === 'foreign') {
       setState({ status: 'unavailable', data: null, error: null, isFixture: false });
       return;
     }
@@ -99,13 +112,16 @@ export function useInvoiceList(batchId: string | null): InvoiceListResult {
     endpoints
       .listInvoices(batchId, { limit: 100 })
       .then((r) => live && setState({ status: 'ready', data: r, error: null, isFixture: false }))
-      .catch(
-        (e: Error) => live && setState({ status: 'error', data: null, error: e, isFixture: false }),
-      );
+      .catch((e: Error) => {
+        // The visitor token expired (24 h) or the batch was cleaned up: forget it, so the screen
+        // explains that the batch belongs to another session instead of showing a broken list.
+        if (visitor && e instanceof ApiError && e.status === 401) setVisitorToken(batchId, null);
+        if (live) setState({ status: 'error', data: null, error: e, isFixture: false });
+      });
     return () => {
       live = false;
     };
-  }, [batchId, endpoints, tick, fx, fx?.getVersion()]);
+  }, [batchId, endpoints, tick, fx, fx?.getVersion(), access, visitor]);
 
   const loadMore = useCallback(() => {
     if (USE_FIXTURES || !batchId || state.status !== 'ready' || !state.data.nextCursor) return;

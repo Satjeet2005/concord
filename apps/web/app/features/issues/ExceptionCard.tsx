@@ -4,6 +4,7 @@ import { HatchedStepChart } from '../../components/data/HatchedStepChart';
 import { CitationChip } from '../../components/ui/CitationChip';
 import { Eyebrow } from '../../components/ui/Eyebrow';
 import { StatusPill } from '../../components/ui/StatusPill';
+import { vendorText } from '../../components/ui/VendorLabel';
 import { cn } from '../../lib/cn';
 import { codeLabel, codeTone } from '../../lib/codes';
 import { formatDate, formatInr, formatQty } from '../../lib/money';
@@ -123,25 +124,53 @@ function Evidence({
           <p className="text-[13px] text-ink-muted">The earlier invoice is not in this batch.</p>
         );
       const cell = (i: InvoiceListItem) => ({
-        vendor: i.vendorName ?? 'Unknown vendor',
+        vendor: vendorText(i) ?? 'Unknown vendor',
         no: i.invoiceNumber ?? '—',
         date: i.invoiceDate ? formatDate(i.invoiceDate) : '—',
         total: i.totalPaise === null ? '—' : formatInr(i.totalPaise),
       });
       const a = cell(item);
       const b = cell(original);
+      const same = [
+        ['vendor', a.vendor === b.vendor],
+        ['no', a.no === b.no],
+        ['date', a.date === b.date],
+        ['total', a.total === b.total],
+      ] as const;
+      const identical = same.filter(([, ok]) => ok).length;
       return (
-        <DiffTable
-          caption="This invoice against the earlier one"
-          mineLabel="This invoice"
-          theirsLabel="Earlier invoice"
-          rows={[
-            { field: 'Vendor', mine: a.vendor, theirs: b.vendor, same: a.vendor === b.vendor },
-            { field: 'Invoice number', mine: a.no, theirs: b.no, same: a.no === b.no },
-            { field: 'Invoice date', mine: a.date, theirs: b.date, same: a.date === b.date },
-            { field: 'Total', mine: a.total, theirs: b.total, same: a.total === b.total },
-          ]}
-        />
+        <div>
+          <p className="mb-3 flex items-center gap-3 text-[13px] text-ink-secondary">
+            <span>
+              <span className="font-medium text-ink">
+                {identical} of {same.length}
+              </span>{' '}
+              fields identical to the earlier invoice
+            </span>
+            <span aria-hidden="true" className="ml-auto flex w-48 gap-1">
+              {same.map(([k, ok]) => (
+                <span
+                  key={k}
+                  className={cn(
+                    'h-[5px] flex-1 rounded-full',
+                    ok ? 'bg-hatch-amber' : 'border border-card-border bg-surface',
+                  )}
+                />
+              ))}
+            </span>
+          </p>
+          <DiffTable
+            caption="This invoice against the earlier one"
+            mineLabel="This invoice"
+            theirsLabel="Earlier invoice"
+            rows={[
+              { field: 'Vendor', mine: a.vendor, theirs: b.vendor, same: a.vendor === b.vendor },
+              { field: 'Invoice number', mine: a.no, theirs: b.no, same: a.no === b.no },
+              { field: 'Invoice date', mine: a.date, theirs: b.date, same: a.date === b.date },
+              { field: 'Total', mine: a.total, theirs: b.total, same: a.total === b.total },
+            ]}
+          />
+        </div>
       );
     }
     case 'TAX_TYPE_MISMATCH':
@@ -205,10 +234,13 @@ export function ExceptionCard({
   exception: ex,
   item,
   original,
+  bare,
 }: {
   exception: ExceptionDetail;
   item: InvoiceListItem;
   original: InvoiceListItem | null;
+  /** Inside a card that already has chrome (the Issues halo card): a hairline instead of a card. */
+  bare?: 'first' | 'next';
 }) {
   const blocked = codeTone(ex.code) === 'blocked';
   const hidden = SHOWN_BY_VISUAL[ex.code] ?? [];
@@ -218,8 +250,16 @@ export function ExceptionCard({
     <article
       aria-label={`${codeLabel(ex.code)}: ${ex.subject}`}
       className={cn(
-        'rounded-card bg-surface p-6 shadow-card',
-        blocked && 'border border-blocked-border',
+        bare
+          ? bare === 'next' && 'border-t border-row-border pt-6'
+          : cn(
+              'rounded-card bg-surface p-6',
+              // An open exception is the decision to make: the amber halo (DecisionHaloCard).
+              !blocked && !resolved
+                ? 'border-[1.5px] border-variance-border shadow-decision-halo'
+                : 'shadow-card',
+            ),
+        !bare && blocked && 'border border-blocked-border',
         resolved && 'opacity-70',
       )}
     >
@@ -228,7 +268,7 @@ export function ExceptionCard({
           <StatusPill tone={codeTone(ex.code)} icon={blocked ? ShieldAlert : TriangleAlert}>
             {codeLabel(ex.code)}
           </StatusPill>
-          <h3 className="text-[17px] font-medium tracking-[-0.01em] text-ink">{ex.subject}</h3>
+          <h3 className="text-[22px] font-medium tracking-[-0.02em] text-ink">{ex.subject}</h3>
           <p className="text-[12.5px] text-ink-muted">
             {ex.severity === 'block' ? 'Blocks approval' : 'Needs review'}
             {resolved && ` · ${ex.status}`}

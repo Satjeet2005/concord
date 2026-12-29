@@ -1,10 +1,11 @@
 import { MAX_BLOB_BYTES } from '@concord/contracts';
-import { FileText, FolderUp, RotateCw, Sparkles, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { ArrowUp, FileText, FolderUp, RotateCw, Sparkles, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Eyebrow } from '../../components/ui/Eyebrow';
+import { Keycap } from '../../components/ui/Keycap';
 import { StatusPill } from '../../components/ui/StatusPill';
 import { setCurrentBatchId } from '../../lib/batch';
 import { cn } from '../../lib/cn';
@@ -83,6 +84,18 @@ export function DropPage() {
   const [starting, setStarting] = useState(false);
   const { sample, sampling, limit } = useSampleBatch();
 
+  // Enter loads the sample batch, as in the prototype; only on a bare page, so a focused button keeps its own Enter.
+  const sampleRef = useRef(sample);
+  sampleRef.current = sample;
+  const canSample = !sampling;
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Enter' && e.target === document.body && canSample) void sampleRef.current();
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [canSample]);
+
   async function start() {
     if (!up.batchId) return;
     setStarting(true);
@@ -98,10 +111,10 @@ export function DropPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[900px] space-y-4">
-      <Card className="p-8 text-center">
+    <div className="mx-auto w-full max-w-[900px] space-y-4">
+      <Card className="px-8 py-7 text-center">
         <Eyebrow>Ingest · three-way match pipeline</Eyebrow>
-        <h2 className="mt-2 text-[30px] font-medium tracking-[-0.025em] text-ink">
+        <h2 className="mt-2 text-hero font-medium tracking-[-0.025em] text-ink">
           Drop Indian AP PDFs
         </h2>
         <p className="mx-auto mt-2 max-w-lg text-[14px] text-ink-secondary">
@@ -125,7 +138,7 @@ export function DropPage() {
             over ? 'border-action-cta bg-action-wash' : 'border-card-border bg-tray',
           )}
         >
-          <span className="mx-auto mb-3 flex size-12 items-center justify-center rounded-[16px] bg-surface text-ink-secondary shadow-card">
+          <span className="mx-auto mb-3 flex size-[52px] items-center justify-center rounded-[16px] bg-surface text-ink-secondary shadow-card">
             <FolderUp aria-hidden="true" className="size-5" strokeWidth={1.5} />
           </span>
           <p className="text-[14.5px] font-medium text-ink">Drag PDFs here, or pick them</p>
@@ -139,6 +152,8 @@ export function DropPage() {
               size="lg"
               disabled={sampling}
               onClick={() => void sample()}
+              aria-keyshortcuts="Enter"
+              keyHint={sampling ? undefined : <Keycap tone="white">↵</Keycap>}
               icon={<Sparkles aria-hidden="true" className="size-4" />}
             >
               {sampling ? 'Loading the sample…' : 'Load sample batch'}
@@ -166,6 +181,25 @@ export function DropPage() {
           )}
         </div>
       </Card>
+
+      {up.items.length === 0 && (
+        <Card className="flex items-center justify-between gap-4 px-6 py-4">
+          <div>
+            <p className="text-[20px] font-medium tracking-[-0.02em] text-ink tabular-nums">
+              0 files ready
+            </p>
+            <p className="text-[13px] text-ink-muted">Uploaded PDFs are listed here</p>
+          </div>
+          <Button
+            variant="muted"
+            size="lg"
+            disabled
+            icon={<ArrowUp aria-hidden="true" className="size-4" />}
+          >
+            Drop or load a batch to run
+          </Button>
+        </Card>
+      )}
 
       {up.items.length > 0 && (
         <Card className="overflow-hidden">

@@ -2,6 +2,7 @@ import { ROLE_ORDER } from '@concord/contracts';
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 import { useToast } from '../components/ui/Toast';
 import { type ApiClient, createApi } from './api';
+import { useStoredBatchId, useVisitorToken } from './batch';
 import { createEndpoints, type Endpoints } from './endpoints';
 import { describeApiError } from './http';
 import type { Role } from './types';
@@ -11,8 +12,15 @@ type Tokens = Partial<Record<Role, string>>;
 type Session = {
   role: Role;
   setRole: (r: Role) => void;
-  /** True when a bearer token is held for the current role. */
+  /** True when a bearer token is held for the current role, or a visitor token for the current batch. */
   hasToken: boolean;
+  /**
+   * True when requests carry the current sample batch's visitor token (decision 0048) because no
+   * role token is held: the role switcher then only names the role (`X-Concord-Role`).
+   */
+  visitor: boolean;
+  /** The bearer token requests use now: the role's own, else the current batch's visitor token. */
+  authToken: () => string | null;
   setToken: (r: Role, token: string) => void;
   tokenFor: (r: Role) => string | null;
   baseUrl: string;
@@ -83,6 +91,8 @@ export function SessionProvider({
 }) {
   const [{ role, tokens }, setState] = useState(() => load(storage));
   const { toast } = useToast();
+  const currentBatch = useStoredBatchId();
+  const visitorToken = useVisitorToken(currentBatch);
 
   const persist = useCallback(
     (next: { role: Role; tokens: Tokens }) => {
@@ -98,24 +108,30 @@ export function SessionProvider({
 
   const value = useMemo<Session>(() => {
     const tokenFor = (r: Role) => tokens[r] ?? null;
-    const getToken = () => tokenFor(role);
+    // A role token wins; the visitor token is for the sample batch the screens show, and nothing else.
+    const asVisitor = tokenFor(role) === null && visitorToken !== null;
+    const getToken = () => tokenFor(role) ?? visitorToken;
+    const getExtraHeaders = (): Record<string, string> =>
+      asVisitor ? { 'X-Concord-Role': role } : {};
     return {
       role,
       setRole: (r) => persist({ role: r, tokens }),
-      hasToken: tokenFor(role) !== null,
+      hasToken: tokenFor(role) !== null || asVisitor,
+      visitor: asVisitor,
+      authToken: getToken,
       setToken: (r, token) => persist({ role, tokens: { ...tokens, [r]: token.trim() } }),
       tokenFor,
       baseUrl,
       wsBaseUrl: baseUrl.replace(/^http/, 'ws'),
-      api: createApi(baseUrl, getToken),
-      endpoints: createEndpoints({ baseUrl, getToken }),
+      api: createApi(baseUrl, getToken, undefined, getExtraHeaders),
+      endpoints: createEndpoints({ baseUrl, getToken, getExtraHeaders }),
       reportError: (err) => {
         const message = describeApiError(err, role);
         toast(message, 'error');
         return message;
       },
     };
-  }, [role, tokens, baseUrl, persist, toast]);
+  }, [role, tokens, baseUrl, persist, toast, visitorToken]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

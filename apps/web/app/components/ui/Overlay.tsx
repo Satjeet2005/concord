@@ -15,6 +15,8 @@ type OverlayProps = {
   description?: string;
   /** No visible header: the title is read by assistive tech only (the command palette). */
   bare?: boolean;
+  /** A mark shown before the title (the Ask drawer's brand tile). */
+  icon?: ReactNode;
 };
 
 function Panel({
@@ -26,6 +28,7 @@ function Panel({
   className,
   from,
   bare,
+  icon,
 }: OverlayProps & { className: string; from: 'center' | 'right' }) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -65,7 +68,8 @@ function Panel({
               </h2>
             ) : (
               <div className="flex items-center justify-between gap-4 border-b border-border px-6 py-4">
-                <div>
+                {icon}
+                <div className="min-w-0 flex-1">
                   <h2 id={titleId} className="text-[16px] font-medium text-ink">
                     {title}
                   </h2>

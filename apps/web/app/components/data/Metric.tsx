@@ -28,7 +28,7 @@ export function Metric({
 export function KpiStrip({
   items,
 }: {
-  items: { label: string; value: ReactNode; hint?: ReactNode }[];
+  items: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'proven' | 'variance' }[];
 }) {
   return (
     <dl className="grid auto-cols-fr grid-flow-col divide-x divide-border">
@@ -37,7 +37,16 @@ export function KpiStrip({
           <dt className="font-mono text-[10.5px] font-medium uppercase tracking-[0.065em] text-ink-muted">
             {m.label}
           </dt>
-          <dd className="mt-1 text-[24px] font-medium tracking-[-0.02em] tabular-nums text-ink">
+          <dd
+            className={cn(
+              'mt-1 text-[24px] font-medium tracking-[-0.02em] tabular-nums',
+              m.tone === 'proven'
+                ? 'text-proven-ink'
+                : m.tone === 'variance'
+                  ? 'text-variance-ink'
+                  : 'text-ink',
+            )}
+          >
             {m.value}
           </dd>
           {m.hint && <dd className="text-[12.5px] text-ink-muted tabular-nums">{m.hint}</dd>}

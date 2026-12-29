@@ -1,20 +1,22 @@
 import { HEADER_FIELDS } from '@concord/contracts';
-import { ArrowLeft, FileSearch, Inbox } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ArrowLeft, FileSearch, History, Inbox } from 'lucide-react';
+import { type ReactNode, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router';
 import { type CheckItem, ChecksList } from '../../components/data/ChecksList';
 import { ConfidenceBar } from '../../components/data/ConfidenceBar';
 import { DataTable } from '../../components/data/DataTable';
+import { VendorAvatar } from '../../components/data/VendorAvatar';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { Eyebrow } from '../../components/ui/Eyebrow';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { StatusPill } from '../../components/ui/StatusPill';
 import { useInvoiceDetail, useViewerSource } from '../../data/hooks';
 import { itemOf } from '../../lib/adapters';
 import { cn } from '../../lib/cn';
 import { codeLabel, STATUS_LABEL } from '../../lib/codes';
+import { useHeaderSlot } from '../../lib/headerSlot';
 import { useHotkeys } from '../../lib/keyboard';
 import { formatDate, formatInr, formatQty, formatRateBp } from '../../lib/money';
 import { scrollBehavior } from '../../lib/motion';
@@ -45,6 +47,18 @@ const MONEY_FIELDS = new Set(['taxableTotal', 'cgstTotal', 'sgstTotal', 'igstTot
 
 /** The extraction confidence gate (PRD): fields under it are the ones to check by eye. */
 const GATE = 0.95;
+const ROLE_LABEL = { clerk: 'Clerk', manager: 'Manager', cfo: 'CFO' } as const;
+
+function HeaderStat({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <p className="whitespace-nowrap text-[12px] leading-tight text-ink-muted">{label}</p>
+      <div className="mt-0.5 whitespace-nowrap text-[21px] leading-tight font-medium tracking-[-0.025em] tabular-nums text-ink">
+        {children}
+      </div>
+    </div>
+  );
+}
 
 function fieldText(name: string, v: CitedValue): string {
   // Text fields show the value as the document prints it ("00134/2026"); `norm` is a matching key.
@@ -228,6 +242,7 @@ const keyLabel = (key: string) => {
 export function ReviewPage() {
   const { invoiceId = null } = useParams();
   const navigate = useNavigate();
+  const slot = useHeaderSlot();
   const detail = useInvoiceDetail(invoiceId);
   const item = detail.data ? itemOf(detail.data) : null;
   const dupOf = detail.data?.exceptions.find((e) => e.code === 'DUPLICATE_INVOICE')?.facts
@@ -301,6 +316,69 @@ export function ReviewPage() {
   }
 
   const d = detail.data;
+  // The master's name when the supplier matched; otherwise the name as printed on the invoice,
+  // marked so nobody takes it for a verified vendor.
+  const printedName = d.header.supplierName?.raw ?? null;
+  const vendorName = d.vendor?.name ?? printedName ?? 'Unknown vendor';
+  const notInMaster = d.vendor === null && printedName !== null;
+  const grounded = Object.values(d.header).filter((v) => v.norm !== null && v.grounded).length;
+  const underGate = Object.values(d.header).filter(
+    (v) => v.norm !== null && v.confidence < GATE,
+  ).length;
+  const headerNode = (
+    <div className="flex w-full items-center gap-3.5">
+      <h1 className="sr-only">Invoice review</h1>
+      <Link
+        to="/queue"
+        aria-label="Back to the queue"
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink shadow-pill transition-colors duration-[120ms] hover:bg-surface-subtle"
+      >
+        <ArrowLeft aria-hidden="true" className="size-[17px]" strokeWidth={1.7} />
+      </Link>
+      <VendorAvatar name={vendorName} size={48} />
+      <div className="min-w-0">
+        <h2 className="flex items-center gap-2 text-[23px] leading-[1.18] font-medium tracking-[-0.025em] text-ink">
+          <span className="truncate">{vendorName}</span>
+          {notInMaster && (
+            <span className="shrink-0 rounded-full bg-muted-pill px-2.5 py-1 text-[11.5px] font-medium tracking-normal text-ink-secondary">
+              not in vendor master
+            </span>
+          )}
+        </h2>
+        <p className="truncate text-[13px] text-ink-muted tabular-nums">
+          {item.invoiceNumber ?? 'No number'}
+          {item.invoiceDate && ` · ${formatDate(item.invoiceDate)}`}
+          {d.po && ` · ${d.po.poNumber}`}
+          {(d.status === 'approved' || d.status === 'rejected') && ` · ${STATUS_LABEL[d.status]}`}
+        </p>
+      </div>
+      <div className="ml-auto hidden items-center gap-7 xl:flex">
+        <HeaderStat label="Invoice total">{formatInr(item.totalPaise ?? 0)}</HeaderStat>
+        <HeaderStat label="At risk">{formatInr(d.amountAtRiskPaise)}</HeaderStat>
+        <HeaderStat label="Assigned to">
+          <span className="flex items-center gap-2 pt-0.5 text-[13.5px] font-medium text-ink">
+            <span
+              aria-hidden="true"
+              className="inline-flex size-[22px] items-center justify-center rounded-full bg-ink text-[10px] font-semibold text-ink-inverse"
+            >
+              {(d.requiredRole ?? 'any')[0]?.toUpperCase()}
+            </span>
+            {d.requiredRole ? ROLE_LABEL[d.requiredRole] : 'Any reviewer'}
+          </span>
+        </HeaderStat>
+      </div>
+      <Button
+        icon={<History aria-hidden="true" className="size-4" strokeWidth={1.65} />}
+        onClick={() =>
+          document
+            .getElementById('rv-decisions')
+            ?.scrollIntoView({ block: 'center', behavior: scrollBehavior() })
+        }
+      >
+        Activity
+      </Button>
+    </div>
+  );
   const decidable = ['ready', 'exception', 'on_hold'].includes(d.status);
   const after = (_a: DecisionAction) => {
     navigate('/queue');
@@ -308,6 +386,7 @@ export function ReviewPage() {
 
   return (
     <div className="space-y-4 pb-28">
+      {slot ? createPortal(headerNode, slot) : <Card className="p-4">{headerNode}</Card>}
       {detail.isFixture && (
         <p
           role="note"
@@ -317,47 +396,6 @@ export function ReviewPage() {
           placeholders.
         </p>
       )}
-      <Card className="flex flex-wrap items-center justify-between gap-4 p-6">
-        <div className="space-y-1">
-          <Link
-            to="/queue"
-            className="inline-flex items-center gap-1 text-[12.5px] font-medium text-action-ink"
-          >
-            <ArrowLeft aria-hidden="true" className="size-3.5" /> Queue
-          </Link>
-          <h2 className="text-[22px] font-medium tracking-[-0.02em] text-ink">
-            {d.vendor?.name ?? 'Unknown vendor'}
-          </h2>
-          <p className="text-[13px] text-ink-muted">
-            {item.invoiceNumber ?? 'No number'}
-            {item.invoiceDate && ` · ${formatDate(item.invoiceDate)}`}
-            {d.po && ` · ${d.po.poNumber}`}
-          </p>
-        </div>
-        <div className="flex items-center gap-8">
-          <StatusPill
-            tone={
-              d.status === 'approved' ? 'proven' : d.status === 'rejected' ? 'blocked' : 'neutral'
-            }
-            icon={null}
-          >
-            {STATUS_LABEL[d.status]}
-          </StatusPill>
-          <div className="text-right">
-            <Eyebrow>Total</Eyebrow>
-            <p className="text-[22px] font-medium tabular-nums text-ink">
-              {formatInr(item.totalPaise ?? 0)}
-            </p>
-          </div>
-          <div className="text-right">
-            <Eyebrow>At risk</Eyebrow>
-            <p className="text-[22px] font-medium tabular-nums text-ink">
-              {formatInr(d.amountAtRiskPaise)}
-            </p>
-          </div>
-        </div>
-      </Card>
-
       <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,6fr)] items-start gap-6">
         <div className="sticky top-6">
           {source.status === 'ready' ? (
@@ -365,6 +403,7 @@ export function ReviewPage() {
               url={source.data.url}
               headers={source.data.headers}
               fields={viewerFields}
+              caption={`${item.filename} · ${grounded} fields grounded · ${underGate} under the ${Math.round(GATE * 100)}% gate`}
               activeKey={active}
               onHover={setActive}
               onPick={pick}
@@ -471,7 +510,7 @@ export function ReviewPage() {
             totalPaise: d.totalPaise,
             holdReason: d.holdReason,
             exceptions: d.exceptions,
-            label: d.vendor?.name ?? 'Invoice',
+            label: vendorName,
           }}
           onDecided={after}
           onStale={detail.reload}

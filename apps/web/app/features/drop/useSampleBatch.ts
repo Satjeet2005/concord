@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { setCurrentBatchId } from '../../lib/batch';
+import { setCurrentBatchId, setVisitorToken } from '../../lib/batch';
 import { ApiError } from '../../lib/http';
 import { useSession } from '../../lib/session';
 
@@ -20,6 +20,7 @@ export function useSampleBatch() {
     setLimit(null);
     try {
       const r = await endpoints.sampleBatch();
+      setVisitorToken(r.batchId, r.visitorToken);
       setCurrentBatchId(r.batchId);
       navigate('/live');
     } catch (e) {

@@ -1,9 +1,10 @@
-import { Activity, ArrowRight, Inbox } from 'lucide-react';
+import { Activity, ArrowRight, ArrowUpRight, Inbox } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router';
-import { GanttRow } from '../../components/data/GanttRow';
+import { GanttHeader, GanttRow } from '../../components/data/GanttRow';
 import { KpiStrip } from '../../components/data/Metric';
 import { SegmentedProgress } from '../../components/data/SegmentedProgress';
+import { WaffleBar, WaffleLegend, waffleKindOf } from '../../components/data/WaffleBar';
 import { ConnectionBanner, QuotaBanner } from '../../components/shell/Banners';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -13,6 +14,7 @@ import { useBatchSource, useCurrentBatchId, useInvoiceList } from '../../data/ho
 import { STATUS_LABEL } from '../../lib/codes';
 import { formatInr } from '../../lib/money';
 import { useSession } from '../../lib/session';
+import { STAGE_LABEL, STAGES } from '../../lib/steps';
 import { useBatch } from '../../lib/useBatch';
 import { feedFrom, latestStatus, stagesFor } from './model';
 import { SourceLabel } from './SourceLabel';
@@ -25,8 +27,8 @@ const KIND: Record<string, string> = {
 };
 
 export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket } = {}) {
-  const { wsBaseUrl, tokenFor, role } = useSession();
-  const { batchId } = useCurrentBatchId();
+  const { wsBaseUrl, authToken } = useSession();
+  const { batchId, isFixture } = useCurrentBatchId();
   const list = useInvoiceList(batchId);
   const source = useBatchSource(batchId);
   const reload = useRef(list.reload);
@@ -34,7 +36,7 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
   const live = useBatch({
     batchId,
     wsBaseUrl,
-    getToken: () => tokenFor(role),
+    getToken: authToken,
     onResync: () => reload.current(),
     ...(WebSocketImpl ? { WebSocketImpl } : {}),
   });
@@ -86,7 +88,8 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
 
   return (
     <div className="space-y-4">
-      <ConnectionBanner status={live.status} />
+      {/* Fixtures open no socket, so there is nothing to reconnect to. */}
+      {!(isFixture && !WebSocketImpl) && <ConnectionBanner status={live.status} />}
       {quota && <QuotaBanner />}
       <Card className="space-y-5 p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -96,7 +99,7 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
               <SourceLabel source={source} />
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-3">
-              <h2 className="text-[28px] font-medium tracking-[-0.025em] text-ink">
+              <h2 className="text-hero font-medium tracking-[-0.025em] text-ink">
                 {st ? `${doneDocs} of ${docs.length} documents read` : 'Connecting…'}
               </h2>
               <StatusPill
@@ -109,12 +112,29 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
           </div>
           <Link
             to="/queue"
-            className="inline-flex h-11 items-center gap-2 rounded-full bg-action-cta px-5 text-[13.5px] font-medium text-ink-inverse shadow-cta"
+            className="inline-flex h-[46px] items-center gap-2 rounded-full bg-action-cta px-6 text-[14px] font-medium text-ink-inverse shadow-cta"
           >
             Open invoice queue <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         </div>
-        {st && (
+        {items.length > 0 && (
+          <div className="space-y-3">
+            <WaffleBar blocks={items.map((i) => waffleKindOf(i.status))} label="Invoices" />
+            <WaffleLegend
+              items={(['approved', 'held', 'issue', 'pending'] as const).map((k) => ({
+                kind: k,
+                label: {
+                  approved: 'Approved',
+                  held: 'Ready',
+                  issue: 'Issues',
+                  pending: 'In progress',
+                }[k],
+                count: items.filter((i) => waffleKindOf(i.status) === k).length,
+              }))}
+            />
+          </div>
+        )}
+        {st && items.length === 0 && (
           <SegmentedProgress
             label="Documents"
             segments={[
@@ -134,9 +154,9 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
               { label: 'Documents', value: c.docs },
               { label: 'Invoices', value: c.invoices },
               { label: 'Ready', value: c.ready },
-              { label: 'Exceptions', value: c.exception },
+              { label: 'Exceptions', value: c.exception, tone: 'variance' },
               { label: 'On hold', value: c.on_hold },
-              { label: 'Approved', value: c.approved },
+              { label: 'Approved', value: c.approved, tone: 'proven' },
             ]}
           />
         )}
@@ -149,6 +169,9 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
           </h3>
           <span className="text-[12px] text-ink-muted">{docs.length} documents</span>
         </div>
+        {docs.length > 0 && (
+          <GanttHeader stages={STAGES.map((s) => STAGE_LABEL[s])} last="Evidence" />
+        )}
         {docs.length === 0 ? (
           <p className="px-6 py-10 text-center text-[13.5px] text-ink-secondary">
             {st ? 'No documents in this batch yet.' : 'Waiting for the first update…'}
@@ -178,9 +201,9 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
                     d.invoiceId ? (
                       <Link
                         to={`/queue/${d.invoiceId}`}
-                        className="rounded-full border border-card-border px-3 py-1.5 text-[12.5px] font-medium text-ink"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3.5 py-2 text-[12.5px] font-medium text-ink shadow-pill"
                       >
-                        Inspect
+                        Inspect <ArrowUpRight aria-hidden="true" className="size-3.5" />
                       </Link>
                     ) : null
                   }

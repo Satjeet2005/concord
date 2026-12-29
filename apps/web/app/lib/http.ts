@@ -6,6 +6,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: ProblemCode | string,
     message: string,
+    /** Which limit a RATE_LIMITED answer is about, e.g. `visitor-daily` (Ask's demo cap). */
+    readonly scope?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -14,11 +16,17 @@ export class ApiError extends Error {
 
 export async function toApiError(res: Response): Promise<ApiError> {
   try {
-    const body = (await res.json()) as { code?: string; detail?: string; title?: string };
+    const body = (await res.json()) as {
+      code?: string;
+      detail?: string;
+      title?: string;
+      scope?: string;
+    };
     return new ApiError(
       res.status,
       body.code ?? 'INTERNAL',
       body.detail ?? body.title ?? res.statusText,
+      body.scope,
     );
   } catch {
     return new ApiError(

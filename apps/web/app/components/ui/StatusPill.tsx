@@ -14,7 +14,10 @@ export type PillTone = 'proven' | 'variance' | 'action' | 'blocked' | 'neutral';
 
 const TONES: Record<PillTone, { box: string; icon: LucideIcon }> = {
   proven: { box: 'bg-proven-wash text-proven-ink', icon: Check },
-  variance: { box: 'bg-variance-wash text-variance-ink', icon: AlertTriangle },
+  variance: {
+    box: 'bg-variance-wash text-variance-ink border border-variance-border',
+    icon: AlertTriangle,
+  },
   action: { box: 'bg-action-wash text-action-ink', icon: Sparkles },
   blocked: {
     box: 'bg-blocked-wash text-blocked-ink border border-blocked-border',
@@ -39,7 +42,7 @@ export function StatusPill({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium leading-none',
+        'inline-flex items-center gap-1.5 rounded-full px-3 py-[7px] text-[12.5px] font-medium leading-none',
         TONES[tone].box,
         className,
       )}

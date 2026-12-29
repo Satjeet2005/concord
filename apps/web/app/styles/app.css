@@ -46,6 +46,7 @@
   --color-waffle-held: #e8eaee;
   --color-waffle-held-live: #d8dce3;
   --color-muted-pill: #eff0f3;
+  --color-badge-idle: #aeb3bc; /* the rail count badge on an inactive item; carries dark ink */
 
   /* Ink. ink-faint is for icons, ticks and decoration only (3.02:1 on white). */
   --color-ink: #0e1116;
