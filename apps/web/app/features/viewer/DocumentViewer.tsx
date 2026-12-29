@@ -61,7 +61,10 @@ export function DocumentViewer({
   activeKey,
   onHover,
   onPick,
+  caption,
 }: {
+  /** One line above the toolbar, e.g. the file name and how many fields were grounded. */
+  caption?: string | undefined;
   url: string;
   headers?: Record<string, string> | undefined;
   fields: ViewerField[];
@@ -182,8 +185,11 @@ export function DocumentViewer({
     );
 
   return (
-    <div className="rounded-card bg-surface shadow-card">
-      <div className="flex items-center justify-between gap-2 border-b border-row-border px-4 py-2.5">
+    <div className="rounded-tray bg-tray p-3">
+      {caption && (
+        <p className="px-1 pb-3 text-[13px] text-ink-secondary tabular-nums">{caption}</p>
+      )}
+      <div className="flex items-center justify-between gap-2 px-1 pb-3">
         <div className="flex items-center gap-1">
           <Button
             size="sm"
@@ -220,7 +226,10 @@ export function DocumentViewer({
           </Button>
         </div>
       </div>
-      <div ref={box} className="max-h-[calc(100vh-14rem)] overflow-auto bg-tray p-px">
+      <div
+        ref={box}
+        className="max-h-[calc(100vh-16rem)] overflow-auto rounded-[16px] bg-tray p-px"
+      >
         {!doc && <Skeleton className="m-4 h-[60vh]" />}
         <div
           className={cn('relative', !doc && 'hidden')}

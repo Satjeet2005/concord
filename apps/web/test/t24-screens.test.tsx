@@ -58,6 +58,24 @@ describe('Ask', () => {
     expect(out).toEqual(['text', 'text', 'citations']);
   });
 
+  it('offers example questions; a chip asks that question, and none is a drafting request', async () => {
+    let body = '';
+    vi.stubGlobal('fetch', async (_u: string, init?: RequestInit) => {
+      body = String(init?.body);
+      return sse(
+        { type: 'text-delta', id: '1', delta: 'Nothing on hold.' },
+        { type: 'data-citations', data: { verified: true, links: [] } },
+      );
+    });
+    renderAt(<AskPanel />);
+    const chips = screen.getAllByRole('button').filter((b) => /\?$/.test(b.textContent ?? ''));
+    expect(chips.length).toBeGreaterThanOrEqual(2);
+    for (const c of chips) expect(c.textContent).not.toMatch(/draft/i);
+    fireEvent.click(chips[0] as HTMLElement);
+    await screen.findByText('Nothing on hold.');
+    expect(JSON.parse(body)).toEqual({ question: chips[0]?.textContent });
+  });
+
   it('streams a verified answer with citation chips that open the invoice', async () => {
     let body = '';
     vi.stubGlobal('fetch', async (_u: string, init?: RequestInit) => {

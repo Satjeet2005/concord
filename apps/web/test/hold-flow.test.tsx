@@ -49,7 +49,8 @@ describe('hold, then the status event', () => {
     await screen.findByRole('region', { name: 'Decision' });
     await screen.findAllByRole('article');
     const top = needs()[0];
-    fireEvent.click(screen.getByRole('button', { name: 'Hold' }));
+    fireEvent.click(screen.getByRole('radio', { name: /^Hold/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     const dlg = await screen.findByRole('dialog', { name: 'Hold this invoice?' });
     fireEvent.change(within(dlg).getByLabelText('Reason'), { target: { value: 'Waiting for PO' } });
     fireEvent.click(within(dlg).getByRole('button', { name: 'Hold' }));
