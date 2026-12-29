@@ -35,6 +35,8 @@ Getting a model to produce plausible output is easy. Proving it is right is the 
 - **Synthetic data with an independent oracle.** A Python generator produces 200 cases (POs, GRNs, invoices) across 5 realistic layouts, with 16 kinds of planted problems: wrong GST slab, quantity over received, duplicate invoices, invalid GSTIN check digits, tax maths errors, missing receipts. A separate oracle (`datagen/tests/oracle.py`) recomputes the expected exceptions from the data alone, and its result must match the generator's labels.
 - **A CI gate that blocks bad changes.** Every pull request re-scores the stored model output and runs the downstream rules. A PR that causes even one false approval is blocked. To prove the gate works, [PR #1](https://github.com/Satjeet2005/concord/pull/1) deliberately loosened the price tolerance to 50% — the gate blocked it with 3 false approvals and 0% price-variance recall.
 
+  ![Eval gate blocking PR #1](docs/images/t25-gate-blocked.png)
+
 - **Held-out discipline.** The test split is not used for tuning. When a test run fails, the failure is kept as the official result and the fix is measured separately.
 
 ### Two test runs, both kept
