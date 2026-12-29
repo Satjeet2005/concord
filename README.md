@@ -109,3 +109,5 @@ pnpm tsx scripts/eval-gate.ts      # re-score the committed baseline (0 model re
 ---
 
 UI design inspired by Assay.
+
+Licence: MIT.
