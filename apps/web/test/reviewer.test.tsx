@@ -244,3 +244,60 @@ describe('no current batch: one way forward', () => {
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/Daily limit/));
   });
 });
+
+describe('header pill', () => {
+  async function shell(storage: Storage, path = '/queue') {
+    const m = await load();
+    const { AppShell } = await import('../app/components/shell/AppShell');
+    const router = createMemoryRouter(
+      [
+        {
+          element: <AppShell />,
+          children: ['/queue', '/drop'].map((p) => ({ path: p, element: <h1>{p}</h1> })),
+        },
+        { path: '/live', element: <h1>live page</h1> },
+      ],
+      { initialEntries: [path] },
+    );
+    render(
+      <m.toast.ToastProvider>
+        <m.session.SessionProvider baseUrl="http://api.test" storage={storage}>
+          <RouterProvider router={router} />
+        </m.session.SessionProvider>
+      </m.toast.ToastProvider>,
+    );
+  }
+
+  it('visitor: "Run the sample batch" starts a batch, and there is no Upload pill', async () => {
+    await shell(mem());
+    expect(screen.queryByRole('link', { name: 'Upload invoices' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Run the sample batch' }));
+    await screen.findByRole('heading', { name: 'live page' });
+    expect(calls[0]).toBe('/v1/batches/sample');
+  });
+
+  it('visitor: a 429 shows the limit message', async () => {
+    vi.stubGlobal('fetch', async () =>
+      Response.json(
+        {
+          code: 'RATE_LIMITED',
+          detail: 'Daily limit; try again tomorrow.',
+          title: 'x',
+          status: 429,
+        },
+        { status: 429, headers: { 'content-type': 'application/problem+json' } },
+      ),
+    );
+    await shell(mem());
+    fireEvent.click(screen.getByRole('button', { name: 'Run the sample batch' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/Daily limit/));
+  });
+
+  it('admin: keeps "Upload invoices" linking to Drop', async () => {
+    await shell(mem({ 'concord.admin': '1' }));
+    expect(screen.getByRole('link', { name: 'Upload invoices' }).getAttribute('href')).toBe(
+      '/drop',
+    );
+    expect(screen.queryByRole('button', { name: 'Run the sample batch' })).toBeNull();
+  });
+});
