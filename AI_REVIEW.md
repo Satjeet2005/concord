@@ -390,3 +390,12 @@ Copy this block to the top of the list below.
 - what the code did: for a tally invoice with no PO, `gstRateFromTotals` fired only when no mix of valid slabs reproduced the printed tax within ₹1. With 8 lines, one mix landed 24 paise away by chance, so c_0023's stale 28% line was not flagged (`GST_RATE_INVALID` recall 5/6, gate `min_recall_by_code` failed). I first described this as a generator gap, which was wrong: the slab table was correct and effective-dated.
 - how it was caught: by the held-out test split (T-26b, fresh seed), not by dev; the dev tests never had an invoice with enough lines for a coincidence.
 - fix: the no-PO search tolerance is one paise a line, with a whole-rupee vendor guard (decision 0026 amendment). Tests: c_0023's line shape fires, a clean paise-precision tally invoice and a clean rupee-rounded invoice do not, and a property test over random valid-slab invoices never fires. Five mutants of the bound and the guard were killed. The post-fix re-score of the stored T-26b output is labelled NOT held-out; the original T-26b report stays the official result.
+
+### 2026-12-29 · T-37 · a contract change broke the UI session's fixtures (cross-session edit)
+
+- status: draft
+- ticket: T-37
+- what the code did: adding the required `InvoiceListItem.supplierName` in contracts 1.3.0 made `apps/web/test/http.test.ts` fail, because the UI's `test/fixtures/dev.json` items had no such field. I had planned the contract change without checking who else parses it.
+- how it was caught: `pnpm check` (1 failed test) before the merge.
+- fix: with the owner's explicit approval ("just this once"), plus a second approval for one more line in `apps/web/app/lib/adapters.ts` (`itemOf` builds an InvoiceListItem and needed `supplierName: d.header.supplierName?.raw ?? null`), and a third for two test mocks of the sample response (`test/drop.test.tsx`, `test/landing.test.tsx`: added `visitorToken`), I edited `apps/web/scripts/make-fixtures.ts` (one line, `supplierName: vendor`, the value the detail fixture already used) and regenerated `dev.json`; the diff is only the 45 added lines. This is the one edit to `apps/web` by the API session. Rule for next time: a contract change needs a search of `apps/web` for its fixtures first, and the UI session is told in the same report.
+- also: the first visitor-token design was a public read of sample batches. The owner chose a batch-bound token instead (decision 0048).
