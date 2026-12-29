@@ -104,3 +104,15 @@ export async function takeDailySample(env: Env, now = Date.now()): Promise<boole
     now,
   );
 }
+
+/** Takes one of today's Ask questions for visitor tokens (UTC day, shared by every visitor). */
+export async function takeVisitorAsk(env: Env, now = Date.now()): Promise<boolean> {
+  const limits = await loadLimits(env.CONFIG);
+  return consume(
+    env.DB,
+    'ask:visitor:day',
+    new Date(now).toISOString().slice(0, 10),
+    limits.visitor.askPerDay,
+    now,
+  );
+}

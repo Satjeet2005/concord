@@ -154,5 +154,9 @@ export const LimitsConfig = z.object({
   batch: z.object({ geminiRequests: PosInt }).default({ geminiRequests: 80 }),
   /** Calls to POST /v1/ask per IP per UTC minute. */
   ask: z.object({ perIpPerMinute: PosInt }).default({ perIpPerMinute: 6 }),
+  /** Visitor tokens (decision 0048): requests per token per UTC minute, and Ask questions per UTC day across all visitors. */
+  visitor: z
+    .object({ perTokenPerMinute: PosInt, askPerDay: PosInt })
+    .default({ perTokenPerMinute: 120, askPerDay: 10 }),
 });
 export type LimitsConfig = z.infer<typeof LimitsConfig>;

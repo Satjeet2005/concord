@@ -23,6 +23,8 @@ export const InvoiceListItem = z.object({
   filename: z.string().min(1),
   invoiceNumber: z.string().nullable(),
   vendorName: z.string().nullable(),
+  /** The seller's name as extracted from the invoice (the printed text), beside the master `vendorName`. */
+  supplierName: z.string().nullable(),
   invoiceDate: z.string().nullable(),
   totalPaise: z.number().int().nullable(),
   status: InvoiceStatus,
