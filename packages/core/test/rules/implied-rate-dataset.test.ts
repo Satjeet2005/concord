@@ -85,7 +85,7 @@ describe('implied GST rate from the tax total, on all 160 dev invoices', () => {
         extra.push(`${row.caseId}/${row.docFile}`);
     }
     expect(extra).toEqual([]);
-    expect(fired).toHaveLength(9);
+    expect(fired).toHaveLength(10); // was 9 before T-35: the tighter no-PO bound catches one more labelled invoice
     // the two tally invoices without a PO that motivated it
     expect(fired).toContain('c_0106/invoice_1.pdf');
     expect(fired).toContain('c_0153/invoice_1.pdf');

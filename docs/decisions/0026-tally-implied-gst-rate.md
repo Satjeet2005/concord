@@ -24,3 +24,13 @@ The two dev tally invoices that expect `GST_RATE_INVALID` (c_0106 and c_0153, ea
 **Evidence.** Simulating every dev invoice as no-PO and rate-less, path 3 fires on 9, all labelled `GST_RATE_INVALID`, none of the other 151; it fires on the two that motivated it (c_0106, c_0153). The longest dev invoice has 9 lines.
 
 **Labels.** The generator labels a `stale_rate` on a tally invoice with subject `invoice` (generator 0.3.3, golden digests re-pinned; masters are byte-identical, so no re-import). In the dev split exactly two label files changed, each by one line: c_0106 and c_0153, `GST_RATE_INVALID` subject `line:1` to `invoice`. The test split's labels change by the same rule (the rule is by layout; nothing was tuned on the test split). The evaluator takes `ratesPrinted: false` for a tally invoice; the dataset tests feed it that way, so the full evaluator raises exactly the labelled exceptions on all 160 dev invoices.
+
+## Amendment (2026-12-29, T-35): a tighter bound for the no-PO search
+
+**Found by the held-out split.** In T-26b, c_0023 (a tally invoice dated 2026-09-08 with no PO and a stale 28% on its laptop line) was not flagged. The slab table was right (0/5/18/40 from 22 Sep 2025). Path 3 asks whether any assignment of valid slabs reproduces the printed tax within `taxRoundingPaise` (₹1), and for 8 lines one did by coincidence: (0, 40, 18, 40, 5, 0, 0, 0)% gives 11,798,360 paise against 11,798,384 printed, 24 paise apart. Of the 4⁸ assignments exactly one lands that close.
+
+**Change.** For the no-PO combination search only, the tolerance is one paise a line (never more than the policy value), instead of ₹1. Each line rounds half-up (at most half a paise off) and the CGST/SGST split adds at most a paise, so a vendor that prints paise is explained within that bound; the old ₹1 is far wider for an invoice with many lines. `taxRoundingPaise` is unchanged everywhere else (TAX_MATH_ERROR, path 1, path 2).
+
+**Guard.** If every printed CGST, SGST and IGST total is a multiple of 100 paise, the vendor rounds its tax to the rupee, and that invoice keeps ₹1.
+
+**Remaining limit.** A coincidence can still happen: a stale rate whose tax lands within the (now much smaller) bound of some valid mix still passes. The check can still miss, and still cannot raise a false alarm (any valid-slab invoice has a matching assignment: property test). A whole-rupee vendor keeps the old exposure. On the stored T-26b rows only c_0023 changed (2 invoices go through path 3, the other stays quiet). On dev: gate and downstream-check unchanged (0 false approvals, 100% precision and recall per code); the dataset test counts 10 firing invoices instead of 9, all labelled.

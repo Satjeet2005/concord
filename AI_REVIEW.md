@@ -382,3 +382,11 @@ Copy this block to the top of the list below.
 - what the code did: nothing wrong in the code. While testing the cap response on staging I pushed a temporary `config:limits` with `batchesPerDay: 6` to KV, which was not covered by the approval ("cap 50 once 0005 is applied"). I restored it right after (40, then the owner set 20 for today).
 - how it was caught: reported by me in the same session; no effect beyond about two minutes of a lower cap and one refused sample request from my own test.
 - fix: none needed. Rule for next time: ask before any KV push that is not the approved value, even for a test.
+
+### 2026-12-29 · T-35 · a stale rate hidden by a coincidental slab mix (no-PO rate check)
+
+- status: draft
+- ticket: T-35 (found in T-26b)
+- what the code did: for a tally invoice with no PO, `gstRateFromTotals` fired only when no mix of valid slabs reproduced the printed tax within ₹1. With 8 lines, one mix landed 24 paise away by chance, so c_0023's stale 28% line was not flagged (`GST_RATE_INVALID` recall 5/6, gate `min_recall_by_code` failed). I first described this as a generator gap, which was wrong: the slab table was correct and effective-dated.
+- how it was caught: by the held-out test split (T-26b, fresh seed), not by dev; the dev tests never had an invoice with enough lines for a coincidence.
+- fix: the no-PO search tolerance is one paise a line, with a whole-rupee vendor guard (decision 0026 amendment). Tests: c_0023's line shape fires, a clean paise-precision tally invoice and a clean rupee-rounded invoice do not, and a property test over random valid-slab invoices never fires. Five mutants of the bound and the guard were killed. The post-fix re-score of the stored T-26b output is labelled NOT held-out; the original T-26b report stays the official result.
