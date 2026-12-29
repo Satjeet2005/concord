@@ -121,13 +121,18 @@ export class BatchAgent extends Agent<Env, BatchState> {
       attempt,
     });
     this.watchId = sch.id;
+    console.log(JSON.stringify({ ev: 'watchdog_scheduled', batchId, attempt, scheduleId: sch.id }));
   }
 
   private async unwatch(): Promise<void> {
-    if (!this.watchId) return;
+    if (!this.watchId) {
+      console.log(JSON.stringify({ ev: 'watchdog_cancel_skipped', reason: 'no schedule id held' }));
+      return;
+    }
     const id = this.watchId;
     this.watchId = null;
-    await this.cancelSchedule(id).catch(() => {});
+    const cancelled = await this.cancelSchedule(id).catch(() => false);
+    console.log(JSON.stringify({ ev: 'watchdog_cancelled', scheduleId: id, cancelled }));
   }
 
   /** How long a batch may stay in processing before the watchdog looks (decision 0046). */

@@ -374,3 +374,11 @@ Copy this block to the top of the list below.
 - what the code did: nothing wrong in the code. 3 of about 8 `deploy:staging` runs failed with "auth token expired and could not be refreshed" or "fetch failed" and passed on a plain retry. No partial deploy was left live (the version id was checked each time).
 - how it was caught: the deploy command's exit code. Logged because it keeps happening (3 of 8).
 - fix: none in code. Retry once; if it fails twice, stop and report.
+
+### 2026-12-29 · T-33 · temporary cap push outside the approval
+
+- status: draft
+- ticket: T-33
+- what the code did: nothing wrong in the code. While testing the cap response on staging I pushed a temporary `config:limits` with `batchesPerDay: 6` to KV, which was not covered by the approval ("cap 50 once 0005 is applied"). I restored it right after (40, then the owner set 20 for today).
+- how it was caught: reported by me in the same session; no effect beyond about two minutes of a lower cap and one refused sample request from my own test.
+- fix: none needed. Rule for next time: ask before any KV push that is not the approved value, even for a test.
