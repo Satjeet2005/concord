@@ -76,7 +76,7 @@ function Row({
 }
 
 export function DropPage() {
-  const { endpoints, reportError } = useSession();
+  const { endpoints, reportError, admin } = useSession();
   const navigate = useNavigate();
   const up = useUploads();
   const input = useRef<HTMLInputElement>(null);
@@ -123,16 +123,24 @@ export function DropPage() {
         </p>
         {/* biome-ignore lint/a11y/noStaticElementInteractions: the buttons inside are the keyboard route; the drop target is a pointer extra */}
         <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setOver(true);
-          }}
-          onDragLeave={() => setOver(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setOver(false);
-            up.add([...e.dataTransfer.files]);
-          }}
+          onDragOver={
+            admin
+              ? (e) => {
+                  e.preventDefault();
+                  setOver(true);
+                }
+              : undefined
+          }
+          onDragLeave={admin ? () => setOver(false) : undefined}
+          onDrop={
+            admin
+              ? (e) => {
+                  e.preventDefault();
+                  setOver(false);
+                  up.add([...e.dataTransfer.files]);
+                }
+              : undefined
+          }
           className={cn(
             'mt-6 rounded-[20px] border border-dashed px-6 py-10 transition-colors duration-[120ms]',
             over ? 'border-action-cta bg-action-wash' : 'border-card-border bg-tray',
@@ -141,11 +149,20 @@ export function DropPage() {
           <span className="mx-auto mb-3 flex size-[52px] items-center justify-center rounded-[16px] bg-surface text-ink-secondary shadow-card">
             <FolderUp aria-hidden="true" className="size-5" strokeWidth={1.5} />
           </span>
-          <p className="text-[14.5px] font-medium text-ink">Drag PDFs here, or pick them</p>
-          <p className="mt-1 text-[12.5px] text-ink-muted">
-            Purchase orders, goods receipts and tax invoices · up to {kb(MAX_BLOB_BYTES)} each · 50
-            files a batch
-          </p>
+          {admin ? (
+            <>
+              <p className="text-[14.5px] font-medium text-ink">Drag PDFs here, or pick them</p>
+              <p className="mt-1 text-[12.5px] text-ink-muted">
+                Purchase orders, goods receipts and tax invoices · up to {kb(MAX_BLOB_BYTES)} each ·
+                50 files a batch
+              </p>
+            </>
+          ) : (
+            <p className="mx-auto max-w-md text-[14px] text-ink-secondary">
+              Uploading your own PDFs is off in the public demo (free-tier model, synthetic data
+              only). Run the sample batch instead.
+            </p>
+          )}
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
             <Button
               variant="cta"
@@ -158,21 +175,25 @@ export function DropPage() {
             >
               {sampling ? 'Loading the sample…' : 'Load sample batch'}
             </Button>
-            <Button size="lg" onClick={() => input.current?.click()}>
-              Browse PDFs
-            </Button>
-            <input
-              ref={input}
-              type="file"
-              accept="application/pdf,.pdf"
-              multiple
-              hidden
-              aria-label="Choose PDF files"
-              onChange={(e) => {
-                up.add([...(e.target.files ?? [])]);
-                e.target.value = '';
-              }}
-            />
+            {admin && (
+              <Button size="lg" onClick={() => input.current?.click()}>
+                Browse PDFs
+              </Button>
+            )}
+            {admin && (
+              <input
+                ref={input}
+                type="file"
+                accept="application/pdf,.pdf"
+                multiple
+                hidden
+                aria-label="Choose PDF files"
+                onChange={(e) => {
+                  up.add([...(e.target.files ?? [])]);
+                  e.target.value = '';
+                }}
+              />
+            )}
           </div>
           {limit && (
             <p role="alert" className="mt-4 text-[13px] text-variance-ink">
@@ -182,7 +203,7 @@ export function DropPage() {
         </div>
       </Card>
 
-      {up.items.length === 0 && (
+      {admin && up.items.length === 0 && (
         <Card className="flex items-center justify-between gap-4 px-6 py-4">
           <div>
             <p className="text-[20px] font-medium tracking-[-0.02em] text-ink tabular-nums">

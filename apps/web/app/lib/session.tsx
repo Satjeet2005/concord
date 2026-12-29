@@ -19,6 +19,8 @@ type Session = {
    * role token is held: the role switcher then only names the role (`X-Concord-Role`).
    */
   visitor: boolean;
+  /** Setup controls are shown: `?admin=1` (kept for the tab) or a role token is held. */
+  admin: boolean;
   /** The bearer token requests use now: the role's own, else the current batch's visitor token. */
   authToken: () => string | null;
   setToken: (r: Role, token: string) => void;
@@ -61,8 +63,35 @@ function envTokens(): Tokens {
   return t;
 }
 
-function load(storage: Storage | null): { role: Role; tokens: Tokens } {
-  const base = { role: 'clerk' as Role, tokens: envTokens() };
+const ADMIN_KEY = 'concord.admin';
+
+/**
+ * Admin mode keeps the setup controls (token paste, "no token" labels, PDF upload): `?admin=1` in the
+ * URL, remembered for the tab. A role token held in storage or the environment counts too. Everyone
+ * else is a visitor: the sample batch and its visitor token, nothing to set up.
+ */
+function adminFlag(storage: Storage | null): boolean {
+  try {
+    if (
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('admin') === '1'
+    ) {
+      storage?.setItem(ADMIN_KEY, '1');
+      return true;
+    }
+    return storage?.getItem(ADMIN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function load(storage: Storage | null, flag: boolean): { role: Role; tokens: Tokens } {
+  const tokens = envTokens();
+  // A visitor starts as Manager: Clerk would block most of what a reviewer wants to try.
+  const base = {
+    role: (flag || Object.keys(tokens).length > 0 ? 'clerk' : 'manager') as Role,
+    tokens,
+  };
   try {
     const raw = storage?.getItem(STORE);
     if (!raw) return base;
@@ -89,7 +118,8 @@ export function SessionProvider({
   baseUrl?: string;
   storage?: Storage | null;
 }) {
-  const [{ role, tokens }, setState] = useState(() => load(storage));
+  const [adminOn] = useState(() => adminFlag(storage));
+  const [{ role, tokens }, setState] = useState(() => load(storage, adminOn));
   const { toast } = useToast();
   const currentBatch = useStoredBatchId();
   const visitorToken = useVisitorToken(currentBatch);
@@ -118,6 +148,7 @@ export function SessionProvider({
       setRole: (r) => persist({ role: r, tokens }),
       hasToken: tokenFor(role) !== null || asVisitor,
       visitor: asVisitor,
+      admin: adminOn || Object.keys(tokens).length > 0,
       authToken: getToken,
       setToken: (r, token) => persist({ role, tokens: { ...tokens, [r]: token.trim() } }),
       tokenFor,
@@ -131,7 +162,7 @@ export function SessionProvider({
         return message;
       },
     };
-  }, [role, tokens, baseUrl, persist, toast, visitorToken]);
+  }, [role, tokens, baseUrl, persist, toast, visitorToken, adminOn]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
