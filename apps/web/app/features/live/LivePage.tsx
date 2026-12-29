@@ -16,6 +16,7 @@ import { formatInr } from '../../lib/money';
 import { useSession } from '../../lib/session';
 import { STAGE_LABEL, STAGES } from '../../lib/steps';
 import { useBatch } from '../../lib/useBatch';
+import { NoBatch } from '../batch/ForeignBatch';
 import { feedFrom, latestStatus, stagesFor } from './model';
 import { SourceLabel } from './SourceLabel';
 
@@ -58,17 +59,7 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
   if (!batchId) {
     return (
       <Card>
-        <EmptyState
-          icon={Inbox}
-          title="No batch is running"
-          action={
-            <Link to="/drop" className="text-[13.5px] font-medium text-action-ink underline">
-              Go to Drop
-            </Link>
-          }
-        >
-          Upload PDFs or load the sample batch to watch them reconcile.
-        </EmptyState>
+        <NoBatch title="No batch is running">Run the sample batch to watch it reconcile.</NoBatch>
       </Card>
     );
   }

@@ -12,7 +12,7 @@ import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { StatusPill } from '../../components/ui/StatusPill';
-import { useInvoiceDetail, useViewerSource } from '../../data/hooks';
+import { useCurrentBatchId, useInvoiceDetail, useViewerSource } from '../../data/hooks';
 import { itemOf } from '../../lib/adapters';
 import { cn } from '../../lib/cn';
 import { codeLabel, STATUS_LABEL } from '../../lib/codes';
@@ -20,7 +20,9 @@ import { useHeaderSlot } from '../../lib/headerSlot';
 import { useHotkeys } from '../../lib/keyboard';
 import { formatDate, formatInr, formatQty, formatRateBp } from '../../lib/money';
 import { scrollBehavior } from '../../lib/motion';
+import { useSession } from '../../lib/session';
 import type { CitedValue, DecisionAction, InvoiceDetail } from '../../lib/types';
+import { NoBatch } from '../batch/ForeignBatch';
 import { DecisionBar } from '../issues/DecisionBar';
 import { ExceptionCard } from '../issues/ExceptionCard';
 import { DECISION_LABEL, sortExceptions } from '../issues/facts';
@@ -243,7 +245,11 @@ export function ReviewPage() {
   const { invoiceId = null } = useParams();
   const navigate = useNavigate();
   const slot = useHeaderSlot();
-  const detail = useInvoiceDetail(invoiceId);
+  const current = useCurrentBatchId();
+  const { hasToken } = useSession();
+  // No batch and nothing that could open an invoice by link: offer the sample batch, ask for nothing.
+  const noBatch = !current.isFixture && current.batchId === null && !hasToken;
+  const detail = useInvoiceDetail(noBatch ? null : invoiceId);
   const item = detail.data ? itemOf(detail.data) : null;
   const dupOf = detail.data?.exceptions.find((e) => e.code === 'DUPLICATE_INVOICE')?.facts
     .duplicateOf;
@@ -292,6 +298,12 @@ export function ReviewPage() {
     );
   }
   if (detail.status !== 'ready' || !item) {
+    if (noBatch)
+      return (
+        <Card>
+          <NoBatch title="No batch yet">Run the sample batch to review its invoices.</NoBatch>
+        </Card>
+      );
     return (
       <Card>
         <EmptyState

@@ -14,6 +14,7 @@ import { codeLabel, STATUS_LABEL } from '../../lib/codes';
 import { useHotkeys } from '../../lib/keyboard';
 import { formatDate, formatInr } from '../../lib/money';
 import type { InvoiceListItem } from '../../lib/types';
+import { NoBatch } from '../batch/ForeignBatch';
 import { DecisionCards } from './DecisionBar';
 import { ExceptionCard } from './ExceptionCard';
 import { sortExceptions } from './facts';
@@ -210,23 +211,17 @@ export function IssuesPage() {
   if (list.status === 'unavailable' || list.status === 'error') {
     return (
       <Card>
-        <EmptyState
-          icon={Inbox}
-          title={list.status === 'error' ? 'Could not load the issues' : 'No batch yet'}
-          action={
-            list.status === 'error' ? (
-              <Button onClick={list.reload}>Try again</Button>
-            ) : (
-              <Link to="/drop" className="text-[13.5px] font-medium text-action-ink underline">
-                Go to Drop
-              </Link>
-            )
-          }
-        >
-          {list.status === 'error'
-            ? list.error.message
-            : 'Upload invoices to see their exceptions.'}
-        </EmptyState>
+        {list.status === 'error' ? (
+          <EmptyState
+            icon={Inbox}
+            title="Could not load the issues"
+            action={<Button onClick={list.reload}>Try again</Button>}
+          >
+            {list.error?.message}
+          </EmptyState>
+        ) : (
+          <NoBatch title="No batch yet">Run the sample batch to see its exceptions.</NoBatch>
+        )}
       </Card>
     );
   }
