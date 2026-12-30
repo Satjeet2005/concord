@@ -1,4 +1,4 @@
-import { Search, Sparkles, Upload } from 'lucide-react';
+import { Play, Search, Upload } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useMatches } from 'react-router';
 import { AskPanel } from '../../features/ask/AskPanel';
@@ -110,7 +110,7 @@ export function AppShell({
                           disabled={sampling}
                           className="inline-flex h-11 items-center gap-2 rounded-full bg-surface px-5 text-[13.5px] font-medium text-ink shadow-pill transition-colors duration-[120ms] hover:bg-surface-subtle disabled:opacity-60"
                         >
-                          <Sparkles aria-hidden="true" className="size-4" />
+                          <Play aria-hidden="true" className="size-4" />
                           {sampling ? 'Loading the sample…' : 'Run the sample batch'}
                         </button>
                       ))}
