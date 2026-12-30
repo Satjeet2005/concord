@@ -1,5 +1,5 @@
 import { MAX_BLOB_BYTES } from '@concord/contracts';
-import { ArrowUp, FileText, FolderUp, RotateCw, Sparkles, X } from 'lucide-react';
+import { ArrowUp, FileText, FolderUp, Play, RotateCw, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '../../components/ui/Button';
@@ -171,7 +171,7 @@ export function DropPage() {
               onClick={() => void sample()}
               aria-keyshortcuts="Enter"
               keyHint={sampling ? undefined : <Keycap tone="white">↵</Keycap>}
-              icon={<Sparkles aria-hidden="true" className="size-4" />}
+              icon={<Play aria-hidden="true" className="size-4" />}
             >
               {sampling ? 'Loading the sample…' : 'Load sample batch'}
             </Button>

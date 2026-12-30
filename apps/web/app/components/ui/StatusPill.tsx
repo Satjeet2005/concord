@@ -1,11 +1,11 @@
 import {
   AlertTriangle,
   Check,
+  Clock,
   Info,
   type LucideIcon,
   Pause,
   ShieldAlert,
-  Sparkles,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '../../lib/cn';
@@ -18,7 +18,7 @@ const TONES: Record<PillTone, { box: string; icon: LucideIcon }> = {
     box: 'bg-variance-wash text-variance-ink border border-variance-border',
     icon: AlertTriangle,
   },
-  action: { box: 'bg-action-wash text-action-ink', icon: Sparkles },
+  action: { box: 'bg-action-wash text-action-ink', icon: Clock },
   blocked: {
     box: 'bg-blocked-wash text-blocked-ink border border-blocked-border',
     icon: ShieldAlert,

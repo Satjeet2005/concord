@@ -1,7 +1,8 @@
 import type { AskLink } from '@concord/contracts';
-import { BadgeCheck, CircleAlert, Sparkles } from 'lucide-react';
+import { BadgeCheck, CircleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { BrandOrb } from '../../components/shell/BrandOrb';
 import { Button } from '../../components/ui/Button';
 import { CitationChip } from '../../components/ui/CitationChip';
 import { Keycap } from '../../components/ui/Keycap';
@@ -94,7 +95,7 @@ export function AskPanel({ onNavigate }: { onNavigate?: () => void }) {
           void submit();
         }}
       >
-        <Sparkles aria-hidden="true" className="size-4 shrink-0 text-action-ink" />
+        <BrandOrb size={26} className="shrink-0" />
         <input
           aria-label="Your question"
           value={q}
