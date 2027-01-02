@@ -317,6 +317,98 @@ describe('double click and reload', () => {
   });
 });
 
+/** Live inside the real shell: the header's own "Run the sample batch" pill is part of the page. */
+function mountShell(m: Mods, { admin = false, path = '/live' } = {}) {
+  const storage = mem();
+  if (admin) storage.setItem('concord.admin', '1');
+  const router = createMemoryRouter(
+    [
+      {
+        element: <m.shell.AppShell />,
+        children: [
+          { path: '/queue', element: <h1>queue page</h1> },
+          {
+            path: '/live',
+            element: (
+              <m.entry.LiveEntry>
+                <m.gate.BatchGate>
+                  <m.live.LivePage WebSocketImpl={FakeWS} />
+                </m.gate.BatchGate>
+              </m.entry.LiveEntry>
+            ),
+          },
+        ],
+      },
+    ],
+    { initialEntries: [path] },
+  );
+  render(
+    <m.toast.ToastProvider>
+      <m.session.SessionProvider baseUrl="http://api.test" storage={storage}>
+        <RouterProvider router={router} />
+      </m.session.SessionProvider>
+    </m.toast.ToastProvider>,
+  );
+  return router;
+}
+const sampleButtons = () => screen.queryAllByRole('button', { name: /sample batch/i });
+const inPage = (b: HTMLElement) => b.closest('#main') !== null;
+
+describe("the header pill on Live's no-batch state", () => {
+  it('is hidden: the in-page button is the only "Run the sample batch"', async () => {
+    const m = await load();
+    mountShell(m);
+    await screen.findByText('No batch is running');
+    const buttons = sampleButtons();
+    expect(buttons).toHaveLength(1);
+    expect(inPage(buttons[0] as HTMLElement)).toBe(true);
+  });
+
+  it('stays hidden while the request is pending, so it does not pop in on click', async () => {
+    holdSample();
+    const m = await load();
+    mountShell(m);
+    fireEvent.click(await screen.findByRole('button', { name: 'Run the sample batch' }));
+    await screen.findByRole('heading', { name: 'Setting up your sample batch…' });
+    expect(posts).toBe(1);
+    expect(sampleButtons()).toHaveLength(0);
+  });
+
+  it('stays hidden on the failure view, whose own "Try again" is the way forward', async () => {
+    answer(refused);
+    const m = await load();
+    mountShell(m);
+    fireEvent.click(await screen.findByRole('button', { name: 'Run the sample batch' }));
+    await screen.findByRole('button', { name: 'Try again' });
+    expect(sampleButtons()).toHaveLength(0);
+  });
+
+  it('comes back once Live has a batch, and is still on the other screens', async () => {
+    holdSample();
+    const m = await load();
+    const router = mountShell(m);
+    fireEvent.click(await screen.findByRole('button', { name: 'Run the sample batch' }));
+    await act(async () => release?.(ok()));
+    await waitFor(() => expect(where(router)).toBe('/live?batch=bat_s'));
+    const pill = await screen.findByRole('button', { name: 'Run the sample batch' });
+    expect(inPage(pill)).toBe(false);
+    await act(async () => {
+      await router.navigate('/queue');
+    });
+    expect(screen.getByRole('button', { name: 'Run the sample batch' })).toBeTruthy();
+  });
+
+  it("an admin keeps the header's Upload link on Live", async () => {
+    const m = await load();
+    mountShell(m, { admin: true });
+    await screen.findByText('No batch is running');
+    expect(screen.getByRole('link', { name: 'Upload invoices' }).getAttribute('href')).toBe(
+      '/drop',
+    );
+    expect(sampleButtons()).toHaveLength(1);
+  });
+});
+
 describe('a link that names a batch', () => {
   it('/live?batch=<id> without its token is the "belongs to another session" page', async () => {
     const m = await load();

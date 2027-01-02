@@ -77,6 +77,12 @@ async function setup(mode: 'ok' | '429', delayMs: number) {
   return { browser, page, posts, sockets, events };
 }
 const at = (p: Page) => p.url().replace(base, '');
+/** Every "sample batch" button on the page, and how many of them sit in the page body (not the header). */
+const sampleButtons = async (p: Page) =>
+  `${await p.getByRole('button', { name: /sample batch/i }).count()} on the page, ${await p
+    .locator('#main')
+    .getByRole('button', { name: /sample batch/i })
+    .count()} in the body`;
 const cta = (p: Page) => p.getByRole('button', { name: 'Run the sample batch' });
 
 // 1. happy path with a 1.5 s POST
@@ -118,11 +124,13 @@ const cta = (p: Page) => p.getByRole('button', { name: 'Run the sample batch' })
   console.log(
     `click -> history change ${d('push')} ms, -> pending view committed ${d('pending')} ms, -> next frame ${d('frame')} ms; url ${at(page)}, POSTs so far: ${posts.length}`,
   );
+  console.log(`pending: sample buttons: ${await sampleButtons(page)}`);
   await page.screenshot({ path: join(out, '1-pending.png') });
   await page.waitForURL('**/live?batch=bat_s');
   console.log(`url after response: ${at(page)}`);
   await page.getByRole('heading', { name: 'Preparing your sample batch…' }).waitFor();
   await page.waitForTimeout(400);
+  console.log(`with a batch: sample buttons: ${await sampleButtons(page)}`);
   await page.screenshot({ path: join(out, '2-connected.png') });
   console.log(`sockets: ${JSON.stringify(sockets)}, POSTs: ${posts.length}`);
   console.log(`socket events: ${events.join(', ')}`);
@@ -142,6 +150,7 @@ const cta = (p: Page) => p.getByRole('button', { name: 'Run the sample batch' })
   console.log(
     `429: url ${at(page)}; message shown: ${await page.getByText(/daily limit/).isVisible()}; Back to home: ${await page.getByRole('button', { name: 'Back to home' }).isVisible()}`,
   );
+  console.log(`failed: sample buttons: ${await sampleButtons(page)}`);
   await page.screenshot({ path: join(out, '3-failed.png') });
   await page.getByRole('button', { name: 'Back to home' }).click();
   console.log(`Back to home -> ${at(page) || '/'}`);
@@ -160,6 +169,7 @@ const cta = (p: Page) => p.getByRole('button', { name: 'Run the sample batch' })
   console.log(
     `reload during pending: url ${at(page)}, no-batch state with button: ${await page.locator('#main').getByRole('button', { name: 'Run the sample batch' }).isVisible()}, POSTs ${posts.length}`,
   );
+  console.log(`no-batch state: sample buttons: ${await sampleButtons(page)}`);
   await page.screenshot({ path: join(out, '4-reload.png') });
   await browser.close();
 }

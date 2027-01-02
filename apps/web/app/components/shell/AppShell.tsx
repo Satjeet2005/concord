@@ -1,6 +1,7 @@
 import { Search, Upload } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useMatches } from 'react-router';
+import { useCurrentBatchId } from '../../data/hooks';
 import { AskPanel } from '../../features/ask/AskPanel';
 import { SampleIcon } from '../../features/drop/SampleIcon';
 import { useSampleBatch } from '../../features/drop/useSampleBatch';
@@ -47,9 +48,13 @@ export function AppShell({
   const { pathname } = useLocation();
   const { admin } = useSession();
   const { sample, sampling } = useSampleBatch();
+  const { batchId } = useCurrentBatchId();
   // Upload lives on Drop; the prototype hides the pill on Issues and it would be redundant on Drop.
   const ownHeader = handle?.slot === true;
   const showUpload = pathname !== '/issues' && pathname !== '/drop' && !ownHeader;
+  // Live with no batch draws its own "Run the sample batch" (and its starting and failure views), so
+  // the visitor's header pill would be a second one, and would pop in while the request is pending.
+  const liveWithoutBatch = pathname === '/live' && !batchId;
 
   const keys = useMemo(
     () => [
@@ -107,15 +112,17 @@ export function AppShell({
                         </Link>
                       ) : (
                         // Visitors cannot upload (public demo): the pill starts the sample batch.
-                        <button
-                          type="button"
-                          onClick={() => void sample()}
-                          disabled={sampling}
-                          className="inline-flex h-11 items-center gap-2 rounded-full bg-surface px-5 text-[13.5px] font-medium text-ink shadow-pill transition-colors duration-[120ms] hover:bg-surface-subtle disabled:opacity-60"
-                        >
-                          <SampleIcon sampling={sampling} />
-                          {sampling ? 'Starting…' : 'Run the sample batch'}
-                        </button>
+                        !liveWithoutBatch && (
+                          <button
+                            type="button"
+                            onClick={() => void sample()}
+                            disabled={sampling}
+                            className="inline-flex h-11 items-center gap-2 rounded-full bg-surface px-5 text-[13.5px] font-medium text-ink shadow-pill transition-colors duration-[120ms] hover:bg-surface-subtle disabled:opacity-60"
+                          >
+                            <SampleIcon sampling={sampling} />
+                            {sampling ? 'Starting…' : 'Run the sample batch'}
+                          </button>
+                        )
                       ))}
                     {ownHeader ? (
                       <button
