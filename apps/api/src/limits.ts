@@ -92,6 +92,31 @@ export const askIpLimit: MiddlewareHandler<{ Bindings: Env }> = async (c, next) 
   await next();
 };
 
+/** The public read routes (eval runs): a per-IP, per-minute limit, the same size as a visitor token's. */
+export const publicIpLimit: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
+  const limits = await loadLimits(c.env.CONFIG);
+  const now = Date.now();
+  const ip = c.req.header('cf-connecting-ip') ?? 'local';
+  const ok = await consume(
+    c.env.DB,
+    `public:ip:${ip}`,
+    new Date(now).toISOString().slice(0, 16),
+    limits.visitor.perTokenPerMinute,
+    now,
+  );
+  if (!ok) {
+    return problem(
+      c,
+      429,
+      'RATE_LIMITED',
+      'Too many requests; try again in a minute.',
+      { scope: 'ip' },
+      { 'retry-after': '60' },
+    );
+  }
+  await next();
+};
+
 /** Takes one of today's sample batches (Pacific day, the Gemini quota's day). False when none left. */
 export async function takeDailySample(env: Env, now = Date.now()): Promise<boolean> {
   const limits = await loadLimits(env.CONFIG);
