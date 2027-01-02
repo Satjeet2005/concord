@@ -30,7 +30,7 @@ import type { PipelineDeps } from '../src/pipeline/types';
 import { sha256HexBytes } from '../src/security';
 import { D1BlobStore } from '../src/storage';
 import labels from './fixtures/parse/labels.json';
-import { openDb } from './helpers/d1';
+import { meterWrites, openDb } from './helpers/d1';
 import { fakePdf } from './helpers/env';
 import { noPacing } from './helpers/models';
 import { FakeSteps } from './helpers/steps';
@@ -1100,6 +1100,24 @@ describe('sample batches (decision 0043)', () => {
         rows.map((r) => r.replace(new RegExp(ids.join('|')), (m) => `#${ids.indexOf(m)}`)).sort();
       expect(strip(await fieldsOf(s2), s2)).toEqual(strip(await fieldsOf(s1), s1));
       expect(await summary('bat_s2')).toEqual(await summary('bat_s1'));
+    });
+
+    it('a warm sample batch writes fewer D1 rows than a cold one, by at least the field rows it no longer copies', async () => {
+      await seedSample('bat_s1');
+      await seedSample('bat_s2');
+      const rowsWrittenBy = async (batchId: string) => {
+        const m = meterWrites(t.d1);
+        const x = await sampleDeps();
+        x.deps.db = makeDb(m.d1);
+        await reconcileBatch(x.deps, new FakeSteps(), batchId);
+        return m.rowsWritten();
+      };
+      const cold = await rowsWrittenBy('bat_s1');
+      const stored = await shared();
+      const warm = await rowsWrittenBy('bat_s2');
+      // `field_extractions` is WITHOUT ROWID: one written row per field row.
+      expect(cold - warm).toBeGreaterThanOrEqual(stored);
+      expect(warm).toBeLessThan(cold);
     });
 
     it('a real batch of the same files keeps its own rows and never reads the shared ones', async () => {
