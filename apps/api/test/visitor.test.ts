@@ -83,6 +83,24 @@ const approve = { action: 'approve', reviewMs: 1000, expectedStatus: 'ready' };
 
 beforeEach(() => boot());
 
+describe('POST /v1/batches/sample timing', () => {
+  it('reports where its time went in Server-Timing', async () => {
+    const res = await app.request('/v1/batches/sample', { method: 'POST' }, f.env);
+    const h = res.headers.get('server-timing') ?? '';
+    for (const name of [
+      'samples',
+      'cap',
+      'batch_insert',
+      'docs_insert',
+      'start',
+      'token',
+      'total',
+    ]) {
+      expect(h).toMatch(new RegExp(`${name};dur=\\d+`));
+    }
+  });
+});
+
 describe('POST /v1/batches/sample hands back a visitor token', () => {
   it('returns it, and KV holds only its hash', async () => {
     const { visitorToken } = await visit();

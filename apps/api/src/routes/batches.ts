@@ -35,6 +35,7 @@ import { sweepHolds } from '../pipeline/steps';
 import { problem } from '../problem';
 import { sha256HexBytes } from '../security';
 import { D1BlobStore, readLimited } from '../storage';
+import { timing } from '../timing';
 import { reviewDeps } from './invoices';
 
 /** Key prefix of the pre-loaded sample files in `blobs` (loaded by PUT /v1/samples). */
@@ -60,9 +61,13 @@ export function cleanFilename(raw: string | undefined): string {
 }
 
 /** How a batch's Workflow gets started. Tests use this default; the Worker entry swaps in the BatchAgent. */
-export type BatchStarter = (env: UserVars['Bindings'], batchId: string) => Promise<void>;
+export type BatchStarter = (
+  env: UserVars['Bindings'],
+  batchId: string,
+) => Promise<Record<string, number> | undefined>;
 let starter: BatchStarter = async (env, batchId) => {
   await env.RECONCILE.create({ id: batchId, params: { batchId, mode: 'full' } });
+  return undefined;
 };
 /** Called once from `src/index.ts`: the batch's BatchAgent starts the Workflow (PRD "Upload flow" step 3). */
 export const setBatchStarter = (fn: BatchStarter): void => {
@@ -73,11 +78,12 @@ export const setBatchStarter = (fn: BatchStarter): void => {
 export async function startBatch(
   env: UserVars['Bindings'],
   batchId: string,
-): Promise<{ workflowId: string }> {
+): Promise<{ workflowId: string; timings?: Record<string, number> | undefined }> {
   const db = makeDb(env.DB);
   // The Workflow instance id is the batch id, so a second start finds the same instance.
+  let timings: Record<string, number> | undefined;
   try {
-    await starter(env, batchId);
+    timings = await starter(env, batchId);
   } catch (e) {
     if (!/already.*exist|exist.*already|duplicate/i.test(e instanceof Error ? e.message : '')) {
       throw e;
@@ -91,7 +97,7 @@ export async function startBatch(
     .update(batches)
     .set({ status: 'processing', workflowId: batchId, docCount: n })
     .where(eq(batches.id, batchId));
-  return { workflowId: batchId };
+  return { workflowId: batchId, timings };
 }
 
 export const batchRoutes = new Hono<UserVars>()
@@ -215,18 +221,21 @@ export const batchRoutes = new Hono<UserVars>()
 
   // Public: a demo visitor loads the sample batch with one call (US-01). Limited per IP.
   .post('/sample', sampleIpLimit, async (c) => {
+    const t = timing();
     const db = makeDb(c.env.DB);
-    const samples = await db
-      .select({ key: blobs.key, sha256: blobs.sha256 })
-      .from(blobs)
-      // A range, not LIKE: LIKE scans the whole table (every PDF and spans row), a range uses the key.
-      .where(and(gte(blobs.key, SAMPLE_PREFIX), lt(blobs.key, SAMPLE_PREFIX_END)))
-      .orderBy(blobs.key);
+    const samples = await t.lap('samples', () =>
+      db
+        .select({ key: blobs.key, sha256: blobs.sha256 })
+        .from(blobs)
+        // A range, not LIKE: LIKE scans the whole table (every PDF and spans row), a range uses the key.
+        .where(and(gte(blobs.key, SAMPLE_PREFIX), lt(blobs.key, SAMPLE_PREFIX_END)))
+        .orderBy(blobs.key),
+    );
     if (samples.length === 0) {
       return problem(c, 409, 'INVALID_STATE', 'The sample files are not loaded on this server.');
     }
     // The daily cap protects the model quota from many visitors; only a batch that will start counts.
-    if (!(await takeDailySample(c.env))) {
+    if (!(await t.lap('cap', () => takeDailySample(c.env)))) {
       return problem(
         c,
         429,
@@ -238,14 +247,16 @@ export const batchRoutes = new Hono<UserVars>()
     }
     const batchId = await detId('bat', crypto.randomUUID());
     const now = Date.now();
-    await db.insert(batches).values({
-      id: batchId,
-      name: 'Sample batch',
-      source: 'sample',
-      status: null,
-      docCount: 0,
-      createdAt: now,
-    });
+    await t.lap('batch_insert', () =>
+      db.insert(batches).values({
+        id: batchId,
+        name: 'Sample batch',
+        source: 'sample',
+        status: null,
+        docCount: 0,
+        createdAt: now,
+      }),
+    );
     // Documents point at the pre-loaded rows (no copy). Equal files in the set collapse on sha256.
     const rows = await Promise.all(
       samples.map(async (s) => ({
@@ -258,14 +269,19 @@ export const batchRoutes = new Hono<UserVars>()
         createdAt: now,
       })),
     );
-    for (let i = 0; i < rows.length; i += 10) {
-      await db
-        .insert(documents)
-        .values(rows.slice(i, i + 10))
-        .onConflictDoNothing();
-    }
-    await startBatch(c.env, batchId);
-    return c.json({ batchId, visitorToken: await issueVisitorToken(c.env, batchId) }, 202);
+    await t.lap('docs_insert', async () => {
+      for (let i = 0; i < rows.length; i += 10) {
+        await db
+          .insert(documents)
+          .values(rows.slice(i, i + 10))
+          .onConflictDoNothing();
+      }
+    });
+    const started = await t.lap('start', () => startBatch(c.env, batchId));
+    for (const [k, ms] of Object.entries(started.timings ?? {})) t.add(`agent_${k}`, ms);
+    const visitorToken = await t.lap('token', () => issueVisitorToken(c.env, batchId));
+    c.header('Server-Timing', t.header());
+    return c.json({ batchId, visitorToken }, 202);
   })
 
   .get('/:id', requireUserOrVisitor, async (c) => {

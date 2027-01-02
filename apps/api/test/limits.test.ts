@@ -143,6 +143,9 @@ describe('POST /v1/batches/sample limits', () => {
 
   it('does not use a daily slot when the per-IP limit refuses the call', async () => {
     await loadSample();
+    // The limit counts per UTC minute: freeze the clock so the two calls cannot straddle a minute.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-18T10:00:05Z'));
     f = await makeEnv(t.d1, {
       limits: { version: 1, sample: { perIpPerMinute: 1, batchesPerDay: 5 } },
     });

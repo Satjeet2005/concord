@@ -10,6 +10,7 @@ import {
   type Report,
 } from '../pipeline/orchestrator';
 import { buildBatchState, instanceId, type StageParams } from '../pipeline/stages';
+import { laps } from '../timing';
 import { agentCallbackParams } from './workflow-params';
 
 const ORCH_KEY = 'orchestrator';
@@ -105,13 +106,15 @@ export class BatchAgent extends Agent<Env, BatchState> {
   }
 
   /** Starts the batch's ingest instances. A second call finds the stored record and does nothing. */
-  async start(batchId: string): Promise<{ workflowId: string }> {
+  async start(batchId: string): Promise<{ workflowId: string; timings: Record<string, number> }> {
+    const { lap, out } = laps();
     this.live = { ...this.current(), batchId, status: 'processing' };
-    this.flush(true);
-    await (await this.orchestrator()).start(batchId);
-    await this.refresh('processing', true);
-    await this.watch(batchId, 1);
-    return { workflowId: batchId };
+    await lap('flush', async () => this.flush(true));
+    const orch = await lap('orchestrator', () => this.orchestrator());
+    await lap('orch_start', () => orch.start(batchId));
+    await lap('refresh', () => this.refresh('processing', true));
+    await lap('watch', () => this.watch(batchId, 1));
+    return { workflowId: batchId, timings: out };
   }
 
   /** The one watchdog schedule of the batch; it is removed when the batch ends. */
