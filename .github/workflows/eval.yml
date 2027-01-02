@@ -1,7 +1,7 @@
 name: eval
 
 # T-25. Two jobs (decision 0041):
-#  gate:  every PR. Free and deterministic: re-scores the committed raw model output of the full dev
+#  gate:  every PR, and every push to main (so the README badge shows a current result). Free and deterministic: re-scores the committed raw model output of the full dev
 #         run with the PR's code (no key, zero provider requests), runs the values through the rules
 #         and routing, compares with evals/baseline/dev.json, comments on the PR, and fails on a drop
 #         of more than 2 points, a rise in false approvals, or a failed PRD gate.
@@ -9,6 +9,8 @@ name: eval
 
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       base_url:
@@ -29,7 +31,7 @@ permissions:
 jobs:
   gate:
     name: eval gate (re-scored dev run)
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -54,7 +56,7 @@ jobs:
           node --import tsx scripts/eval-gate.ts --comment-file eval-comment.md
           echo "code=$?" >> "$GITHUB_OUTPUT"
       - name: Comment on the PR
-        if: always() && hashFiles('eval-comment.md') != '' && github.event.pull_request.head.repo.full_name == github.repository
+        if: always() && github.event_name == 'pull_request' && hashFiles('eval-comment.md') != '' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh pr comment "${{ github.event.pull_request.number }}" --edit-last --create-if-none --body-file eval-comment.md

@@ -20,12 +20,45 @@ const step = (ok: boolean, what: string, extra = '') => {
 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+const ATTEMPTS = 3;
+
+/**
+ * Runs `once` again, with backoff, only when it throws before any response arrived (a network error).
+ * A response of any status is returned as it is. Only side-effect-free calls may use this: never the
+ * sample POST (it spends the daily cap) nor a decision (it changes state).
+ */
+async function retryNetwork<T>(what: string, once: () => Promise<T>): Promise<T> {
+  let last: unknown;
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+    try {
+      return await once();
+    } catch (e) {
+      last = e;
+      console.log(`warn ${what}: network error on attempt ${attempt} of ${ATTEMPTS}`);
+      if (attempt < ATTEMPTS) await sleep(1000 * 2 ** (attempt - 1));
+    }
+  }
+  throw new Error(
+    `${what}: no response after ${ATTEMPTS} attempts (${last instanceof Error ? last.message : String(last)})`,
+  );
+}
+
 async function api(path: string, token: string | null, init: RequestInit = {}, role?: string) {
   const headers = new Headers(init.headers);
   if (token) headers.set('authorization', `Bearer ${token}`);
   if (role) headers.set('x-concord-role', role);
   if (init.body) headers.set('content-type', 'application/json');
-  return fetch(`${base}${path}`, { ...init, headers });
+  const method = init.method ?? 'GET';
+  const call = () => fetch(`${base}${path}`, { ...init, headers });
+  if (method === 'GET') return retryNetwork(`GET ${path}`, call);
+  // POST and the rest: one attempt. A network error here is reported, never retried.
+  try {
+    return await call();
+  } catch (e) {
+    throw new Error(
+      `${method} ${path}: network error, not retried (attempt 1 of 1): ${e instanceof Error ? e.message : String(e)}`,
+    );
+  }
 }
 
 interface Item {
@@ -36,7 +69,7 @@ interface Item {
 
 async function main() {
   // 1. Landing.
-  const landing = await fetch(`${base}/`);
+  const landing = await retryNetwork('GET /', () => fetch(`${base}/`));
   step(landing.status === 200, 'landing page loads', `${landing.status}`);
   step((await api('/v1/health', null)).status === 200, '/v1/health is 200');
 
@@ -79,15 +112,27 @@ async function main() {
   });
   step(!anonOpened, 'socket without a token is refused');
   const frames: number[] = [];
-  const ws = new WebSocket(wsUrl, ['concord.v1', `bearer.${visitorToken}`]);
-  const opened = await new Promise<boolean>((resolve) => {
-    const timer = setTimeout(() => resolve(false), 15_000);
-    ws.onopen = () => {
-      clearTimeout(timer);
-      resolve(true);
-    };
-    ws.onerror = () => resolve(false);
-  });
+  let ws = new WebSocket(wsUrl, ['concord.v1', `bearer.${visitorToken}`]);
+  let opened = false;
+  for (let attempt = 1; attempt <= ATTEMPTS && !opened; attempt++) {
+    if (attempt > 1) {
+      await sleep(1000 * 2 ** (attempt - 2));
+      ws = new WebSocket(wsUrl, ['concord.v1', `bearer.${visitorToken}`]);
+    }
+    const sock = ws;
+    opened = await new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => resolve(false), 15_000);
+      sock.onopen = () => {
+        clearTimeout(timer);
+        resolve(true);
+      };
+      sock.onerror = () => {
+        clearTimeout(timer);
+        resolve(false);
+      };
+    });
+    if (!opened) console.log(`warn Live socket: no open on attempt ${attempt} of ${ATTEMPTS}`);
+  }
   step(opened && ws.protocol === 'concord.v1', 'Live socket opens, server echoes concord.v1');
   ws.onmessage = () => frames.push(Date.now());
 
@@ -154,7 +199,7 @@ async function main() {
 }
 
 main()
-  .catch((e) => step(false, 'script error', e instanceof Error ? e.message : String(e)))
+  .catch((e) => step(false, 'stopped', e instanceof Error ? e.message : String(e)))
   .finally(() => {
     console.log(
       failed === 0 ? 'visitor e2e: all steps ok' : `visitor e2e: ${failed} step(s) failed`,
