@@ -10,6 +10,7 @@ import { useRemote } from '../../data/remote';
 import { codeLabel } from '../../lib/codes';
 import { formatInr } from '../../lib/money';
 import { useSession } from '../../lib/session';
+import { NoBatch } from '../batch/ForeignBatch';
 
 const pct = (r: number | null) => (r === null ? 'n/a' : `${(r * 100).toFixed(1)}%`);
 const secs = (ms: number | null) => (ms === null ? 'n/a' : `${(ms / 1000).toFixed(1)} s`);
@@ -18,11 +19,24 @@ const usdPer = (v: number | null) => (v === null ? 'n/a' : `$${v.toFixed(4)}`);
 
 /** `GET /v1/metrics/summary`, shown as the PRD's impact table. Nothing here is computed in the browser. */
 export function ImpactPage() {
-  const { endpoints } = useSession();
+  const { endpoints, admin } = useSession();
   const current = useCurrentBatchId();
   // The fixture batch id means nothing to the API.
   const batchId = current.isFixture ? null : current.batchId;
-  const m = useRemote(() => endpoints.metrics(batchId ? { batchId } : {}), [endpoints, batchId]);
+  // A visitor sees the figures of their own sample batch and nothing wider: with no batch there is
+  // nothing to show, so no request goes out and the global numbers are never reached.
+  const needsBatch = !admin && !current.isFixture && batchId === null;
+  const m = useRemote(
+    () => (needsBatch ? Promise.resolve(null) : endpoints.metrics(batchId ? { batchId } : {})),
+    [endpoints, batchId, needsBatch],
+  );
+
+  if (needsBatch)
+    return (
+      <Card>
+        <NoBatch title="No batch yet">Run the sample batch to see its impact figures.</NoBatch>
+      </Card>
+    );
 
   if (m.status === 'loading')
     return (
@@ -45,6 +59,7 @@ export function ImpactPage() {
     );
 
   const d = m.data;
+  if (d === null) return null;
   if (d.window.invoices === 0)
     return (
       <Card>
