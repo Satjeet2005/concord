@@ -15,8 +15,8 @@
     "typecheck": "tsc -b",
     "openapi": "tsx scripts/generate-openapi.ts && biome format --write apps/api/openapi.json",
     "build:web": "tsx scripts/build-web.ts",
-    "e2e:visitor": "tsx scripts/e2e-visitor.ts",
-    "deploy:staging": "pnpm tsx scripts/check-replay.ts && pnpm build:web && pnpm --filter @concord/api exec wrangler deploy --env staging && pnpm tsx scripts/e2e-visitor.ts"
+    "e2e:visitor": "node --env-file=.env --import tsx scripts/e2e-visitor.ts",
+    "deploy:staging": "pnpm tsx scripts/check-replay.ts && node --env-file=.env --import tsx scripts/e2e-visitor.ts --preflight && pnpm build:web && pnpm --filter @concord/api exec wrangler deploy --env staging && node --env-file=.env --import tsx scripts/e2e-visitor.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

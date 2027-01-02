@@ -147,8 +147,14 @@ export const LimitsConfig = z.object({
   sample: z.object({
     /** Calls to POST /v1/batches/sample per IP per UTC minute. */
     perIpPerMinute: PosInt,
-    /** Sample batches created per Pacific day, across every caller. */
+    /** Sample batches created per UTC day by the public, across every caller. */
     batchesPerDay: PosInt,
+    /**
+     * Sample batches per UTC day for the CI token (the deploy E2E and measurements), counted apart so
+     * they never take a public slot. Public and internal together stay within the write budget
+     * (decision 0052).
+     */
+    internalBatchesPerDay: PosInt.default(10),
   }),
   /** A hard cap on provider requests one batch may make across all its Workflow instances (a cache hit is refunded). */
   batch: z.object({ geminiRequests: PosInt }).default({ geminiRequests: 80 }),

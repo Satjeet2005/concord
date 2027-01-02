@@ -127,7 +127,8 @@ const routes: RouteConfig[] = [
     method: 'post',
     path: '/v1/batches/sample',
     tags: ['Batches'],
-    summary: 'Create and start the sample batch (public, rate limited)',
+    summary:
+      'Create and start the sample batch (public, rate limited; the CI token draws on its own daily budget)',
     responses: { 202: ok('Started', SampleResponse), 429: err('Rate limited') },
   },
   {
@@ -395,7 +396,7 @@ export function buildOpenApi(): object {
       title: 'Concord API',
       version: '1.0.0',
       description:
-        "Three-way match for Indian accounts payable. Money is integer paise, quantities integer milli-units, rates basis points. Errors are application/problem+json with a stable code. WebSocket: /agents/batch-agent/{batchId} (subprotocols concord.v1 and bearer.<token>); its frames are ConcordEvent v1 JSON. POST /v1/batches/sample also returns a visitorToken: a bearer token bound to that sample batch for 24 h. It reads the batch and its invoices, opens that batch's WebSocket, decides on its invoices and asks (under a small daily cap); the X-Concord-Role header (clerk, manager, cfo) picks the role it acts as, and only visitor tokens may send it. GET /v1/metrics/summary also accepts it and always answers for that batch. GET /v1/eval-runs and /v1/eval-runs/{id} need no token. Every other route answers 403 and any other batch 404.",
+        "Three-way match for Indian accounts payable. Money is integer paise, quantities integer milli-units, rates basis points. Errors are application/problem+json with a stable code. WebSocket: /agents/batch-agent/{batchId} (subprotocols concord.v1 and bearer.<token>); its frames are ConcordEvent v1 JSON. POST /v1/batches/sample also returns a visitorToken: a bearer token bound to that sample batch for 24 h. It reads the batch and its invoices, opens that batch's WebSocket, decides on its invoices and asks (under a small daily cap); the X-Concord-Role header (clerk, manager, cfo) picks the role it acts as, and only visitor tokens may send it. GET /v1/metrics/summary also accepts it and always answers for that batch. POST /v1/batches/sample with the CI token as bearer counts against a separate internal daily budget and never takes a public slot. GET /v1/eval-runs and /v1/eval-runs/{id} need no token. Every other route answers 403 and any other batch 404.",
     },
     servers: [
       { url: 'https://concord-api-staging.satjeet2005.workers.dev', description: 'Staging' },
