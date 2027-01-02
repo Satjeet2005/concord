@@ -14,6 +14,7 @@ import { BrandOrb } from './BrandOrb';
 import { CommandPalette, type PaletteInvoice } from './CommandPalette';
 import { IconRail } from './IconRail';
 import { PageHeader } from './PageHeader';
+import { PreloadLive } from './PreloadLive';
 import { RoleSwitcher } from './RoleSwitcher';
 import { ShortcutsSheet } from './ShortcutsSheet';
 
@@ -45,7 +46,7 @@ export function AppShell({
     .find((m) => (m.handle as PageHandle | undefined)?.title)?.handle as PageHandle | undefined;
   const { pathname } = useLocation();
   const { admin } = useSession();
-  const { sample, sampling, limit } = useSampleBatch();
+  const { sample, sampling } = useSampleBatch();
   // Upload lives on Drop; the prototype hides the pill on Issues and it would be redundant on Drop.
   const ownHeader = handle?.slot === true;
   const showUpload = pathname !== '/issues' && pathname !== '/drop' && !ownHeader;
@@ -81,6 +82,7 @@ export function AppShell({
 
   return (
     <HeaderSlot.Provider value={slot}>
+      <PreloadLive />
       <div className="flex min-h-dvh bg-canvas">
         <IconRail issueCount={issueCount} onHelp={() => setHelp(true)} />
         <div className="flex min-w-0 flex-1 flex-col">
@@ -158,11 +160,6 @@ export function AppShell({
             </div>
           </div>
           <div className="mx-auto flex w-full max-w-[1440px] min-w-0 flex-1 flex-col gap-4 px-7 pb-8">
-            {limit && (
-              <p role="alert" className="text-[13px] text-variance-ink">
-                {limit}
-              </p>
-            )}
             {banners && <div className="flex flex-col gap-2">{banners}</div>}
             <main id="main" className="flex min-w-0 flex-1 flex-col gap-4">
               <Outlet />

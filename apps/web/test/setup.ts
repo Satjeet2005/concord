@@ -1,7 +1,11 @@
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
+import { resetSampleForTests } from '../app/lib/sampleStore';
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  resetSampleForTests();
+});
 
 // jsdom has no matchMedia or ResizeObserver; motion and a few components look for them.
 if (typeof window !== 'undefined' && !window.matchMedia) {

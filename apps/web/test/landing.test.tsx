@@ -258,25 +258,6 @@ describe('Run the sample batch', () => {
     expect(calls).toEqual(['POST /v1/batches/sample']);
   });
 
-  it('shows the server message when the daily cap is reached', async () => {
-    vi.stubGlobal('fetch', async () =>
-      Response.json(
-        {
-          type: 'about:blank',
-          title: 'Limited',
-          status: 429,
-          code: 'RATE_LIMITED',
-          detail: 'The sample batch has reached its daily limit; try again tomorrow.',
-        },
-        { status: 429, headers: { 'content-type': 'application/problem+json' } },
-      ),
-    );
-    renderAt(<LandingPage />);
-    fireEvent.click(screen.getByRole('button', { name: /Run the sample batch/ }));
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toMatch(/daily limit/);
-  });
-
   it('Enter does nothing unless the button has focus', async () => {
     const fetchSpy = vi.fn(async () => Response.json({ batchId: 'b', workflowId: 'w', files: 1 }));
     vi.stubGlobal('fetch', fetchSpy);
