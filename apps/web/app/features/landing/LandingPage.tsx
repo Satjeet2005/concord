@@ -1,5 +1,6 @@
-import { ArrowRight, Check } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { SampleIcon } from '../drop/SampleIcon';
 import { useSampleBatch } from '../drop/useSampleBatch';
 import { Brand } from './Brand';
 import { Cursor } from './Cursor';
@@ -165,7 +166,7 @@ export function LandingPage() {
                 style={delay(0.26)}
               >
                 The model reads every PO, goods receipt and GST invoice. Plain code checks GSTIN and
-                tax and makes each decision — every value traced back to the PDF.
+                tax and makes each decision, with every value traced back to the PDF.
               </p>
             </div>
 
@@ -173,34 +174,27 @@ export function LandingPage() {
               <button
                 type="button"
                 disabled={cta.sampling}
+                aria-busy={cta.sampling}
                 onClick={() => void cta.sample()}
-                className="group inline-flex h-11 cursor-pointer items-center gap-2 rounded-[10px] border-0 bg-ink px-5 text-[14px] font-medium text-ink-inverse shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors hover:bg-ink-raised active:translate-y-px disabled:opacity-70"
+                className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-[12px] border-0 bg-ink px-6 text-[15px] font-medium text-ink-inverse transition-colors hover:bg-ink-raised hover:shadow-ink-button focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-cta active:translate-y-px disabled:cursor-wait disabled:hover:bg-ink disabled:hover:shadow-none disabled:active:translate-y-0"
               >
-                <span>{cta.sampling ? 'Loading the sample…' : 'Run the sample batch'}</span>
-                <ArrowRight
-                  aria-hidden="true"
-                  className="size-4 transition-transform group-hover:translate-x-0.5"
-                  strokeWidth={2}
-                />
+                <SampleIcon sampling={cta.sampling} />
+                <span>{cta.sampling ? 'Starting…' : 'Run the sample batch'}</span>
               </button>
             </div>
             {cta.limit && (
-              <p
-                role="alert"
-                className="mx-auto mt-3 max-w-[412px] rounded-[14px] bg-variance-wash px-4 py-2.5 text-[13px] text-variance-ink"
-              >
+              <p role="alert" className="mx-auto mt-3 max-w-[412px] text-[13.5px] text-ink-body">
                 {cta.limit}
               </p>
             )}
 
-            {stats.sample && stats.timing && (
+            {stats.sample && stats.timing && stats.timing.replayP50Seconds < 60 && (
               <p
                 className="landing-reveal mt-7 font-mono text-[11px] text-ink-muted tabular-nums"
                 style={delay(0.38)}
                 title={`Measured on the free tier; ${stats.timing.source}`}
               >
-                No sign-up · {stats.sample.files} sample PDFs · runs in about{' '}
-                {Math.round(stats.timing.sampleBatchSeconds / 10) * 10} s
+                No sign-up · {stats.sample.files} sample PDFs · runs in under a minute
               </p>
             )}
           </div>
