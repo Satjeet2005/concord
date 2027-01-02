@@ -1,6 +1,7 @@
 import { Check, Clock, Pause, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '../../lib/cn';
+import { Skeleton } from '../ui/Skeleton';
 
 export type GanttStage = {
   key: string;
@@ -31,6 +32,45 @@ export function GanttHeader({ stages, last }: { stages: string[]; last: string }
       </span>
       <span className="text-right">{last}</span>
     </div>
+  );
+}
+
+/**
+ * A placeholder row of the trace before any document exists: no name, every stage idle (no bar, no
+ * tick). It is a shape, not data, so it says nothing about progress.
+ */
+export function GanttSkeletonRow({ stages }: { stages: number }) {
+  return (
+    <li
+      aria-hidden="true"
+      className="grid items-center gap-3 bg-surface px-6 py-3.5"
+      style={{ gridTemplateColumns: columns(stages) }}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <Skeleton className="size-9 shrink-0 rounded-full motion-reduce:animate-none" />
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <Skeleton className="h-3 w-40 max-w-full motion-reduce:animate-none" />
+          <Skeleton className="h-2.5 w-24 motion-reduce:animate-none" />
+        </div>
+      </div>
+      <div
+        className="grid h-5 items-center"
+        style={{ gridTemplateColumns: `repeat(${stages}, minmax(0,1fr))` }}
+      >
+        {Array.from({ length: stages }, (_, i) => `idle-${i}`).map((k, i) => (
+          <div
+            key={k}
+            className={cn(
+              'flex h-5 items-center',
+              i > 0 && 'border-l border-dashed border-row-border',
+            )}
+          >
+            <span className="h-2 w-full bg-transparent" />
+          </div>
+        ))}
+      </div>
+      <span className="w-16" />
+    </li>
   );
 }
 

@@ -416,3 +416,12 @@ Copy this block to the top of the list below.
 - how it was caught: `pnpm check` (1 failed web test) before the commit.
 - fix: the owner approved the fixture edit, and then made it a standing rule: contract-driven edits to `apps/web` test fixtures and mocks, only what a contracts change strictly requires and no behaviour or UI change, are pre-approved, each logged here. Edited: `apps/web/test/t24-screens.test.tsx` (the `run` fixture) and `apps/web/scripts/screenshots.ts` (the same mock, which would have failed at runtime). Each got the same four lines: `kind: 'held-out'`, `heldOut: true`, `label: 'Held-out test split (T-26b)'`, `note: null`. Rule for next time: grep `apps/web` for the changed schema's fixtures before running the check, and list the files in the report.
 - also: the first plan for Evals was a static JSON endpoint of committed reports; the owner chose the existing `GET /v1/eval-runs` made public and backfilled from the same reports (decision 0049). A test caught that `cases` read 0 for the two runs with no per-case rows (dev, T-26), fixed by storing their counts in the run JSON.
+
+### 2027-01-02 · U-19 · the route preload threw outside a framework router
+
+- status: draft
+- ticket: U-19 (optimistic navigation for "Run the sample batch")
+- what the code did: to keep the route-code wait out of the click, I rendered `<PrefetchPageLinks page="/live" />` on the landing page and in the shell. React Router throws ("You must render this element inside a <HydratedRouter>") when there is no framework context, which is the case in every test that renders a page under a bare memory router, so the landing tests failed.
+- how it was caught: `pnpm --filter @concord/web check` (landing tests), before the commit.
+- fix: `components/shell/PreloadLive.tsx` renders the prefetch only when `UNSAFE_FrameworkContext` exists. The landing and shell tests now pass through that guard; I added no separate test for it.
+- also: my first "the store dedupes" test awaited the held promise (it would hang) and then asserted something the dedupe guard did not control, so it passed with the guard removed. A mutation check (guard deleted) showed it; the test was rewritten with a counter and a non-awaited start, and it now fails without the guard.
