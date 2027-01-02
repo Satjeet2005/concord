@@ -33,15 +33,19 @@ import { sampleIpLimit, takeDailySample } from '../limits';
 import { effectiveFields } from '../pipeline/fields';
 import { sweepHolds } from '../pipeline/steps';
 import { problem } from '../problem';
+import {
+  createSampleDocuments,
+  failSampleBatch,
+  SAMPLE_PREFIX,
+  samplesLoaded,
+} from '../sample-batch';
 import { sha256HexBytes } from '../security';
 import { D1BlobStore, readLimited } from '../storage';
 import { timing } from '../timing';
 import { reviewDeps } from './invoices';
 
-/** Key prefix of the pre-loaded sample files in `blobs` (loaded by PUT /v1/samples). */
-export const SAMPLE_PREFIX = 'samples/';
-/** The first key after every `samples/...` key ('0' follows '/'). */
-const SAMPLE_PREFIX_END = 'samples0';
+export { SAMPLE_PREFIX };
+
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d]; // %PDF-
 
 const fmt = (n: number) => n.toLocaleString('en-US');
@@ -72,6 +76,22 @@ let starter: BatchStarter = async (env, batchId) => {
 /** Called once from `src/index.ts`: the batch's BatchAgent starts the Workflow (PRD "Upload flow" step 3). */
 export const setBatchStarter = (fn: BatchStarter): void => {
   starter = fn;
+};
+
+/**
+ * How a sample batch gets its documents and starts, after the request has answered (decision 0050).
+ * The default does both inline, which is what the tests see; the Worker entry swaps in the BatchAgent,
+ * which does them in the background.
+ */
+export type SampleStarter = (env: UserVars['Bindings'], batchId: string) => Promise<void>;
+/** The inline start, kept so a test can put it back. */
+export const defaultSampleStarter: SampleStarter = async (env, batchId) => {
+  await createSampleDocuments(env, batchId);
+  await startBatch(env, batchId);
+};
+let sampleStarter: SampleStarter = defaultSampleStarter;
+export const setSampleStarter = (fn: SampleStarter): void => {
+  sampleStarter = fn;
 };
 
 /** Moves a batch to `processing` and starts its Workflow. Safe to call twice (decision: idempotent). */
@@ -222,16 +242,7 @@ export const batchRoutes = new Hono<UserVars>()
   // Public: a demo visitor loads the sample batch with one call (US-01). Limited per IP.
   .post('/sample', sampleIpLimit, async (c) => {
     const t = timing();
-    const db = makeDb(c.env.DB);
-    const samples = await t.lap('samples', () =>
-      db
-        .select({ key: blobs.key, sha256: blobs.sha256 })
-        .from(blobs)
-        // A range, not LIKE: LIKE scans the whole table (every PDF and spans row), a range uses the key.
-        .where(and(gte(blobs.key, SAMPLE_PREFIX), lt(blobs.key, SAMPLE_PREFIX_END)))
-        .orderBy(blobs.key),
-    );
-    if (samples.length === 0) {
+    if (!(await t.lap('samples', () => samplesLoaded(c.env)))) {
       return problem(c, 409, 'INVALID_STATE', 'The sample files are not loaded on this server.');
     }
     // The daily cap protects the model quota from many visitors; only a batch that will start counts.
@@ -246,40 +257,34 @@ export const batchRoutes = new Hono<UserVars>()
       );
     }
     const batchId = await detId('bat', crypto.randomUUID());
-    const now = Date.now();
-    await t.lap('batch_insert', () =>
-      db.insert(batches).values({
-        id: batchId,
-        name: 'Sample batch',
-        source: 'sample',
-        status: null,
-        docCount: 0,
-        createdAt: now,
-      }),
-    );
-    // Documents point at the pre-loaded rows (no copy). Equal files in the set collapse on sha256.
-    const rows = await Promise.all(
-      samples.map(async (s) => ({
-        id: await detId('doc', batchId, s.sha256 ?? s.key),
-        batchId,
-        filename: s.key.slice(SAMPLE_PREFIX.length).replaceAll('/', '__'),
-        sha256: s.sha256,
-        kind: null,
-        blobKey: s.key,
-        createdAt: now,
-      })),
-    );
-    await t.lap('docs_insert', async () => {
-      for (let i = 0; i < rows.length; i += 10) {
-        await db
-          .insert(documents)
-          .values(rows.slice(i, i + 10))
-          .onConflictDoNothing();
-      }
+    // The batch row and the token are all the answer needs (decision 0050). The row is already
+    // `processing`: its documents and Workflows follow in the background, and Live shows them arrive.
+    const [, visitorToken] = await Promise.all([
+      t.lap('batch_insert', () =>
+        makeDb(c.env.DB).insert(batches).values({
+          id: batchId,
+          name: 'Sample batch',
+          source: 'sample',
+          status: 'processing',
+          workflowId: batchId,
+          docCount: 0,
+          createdAt: Date.now(),
+        }),
+      ),
+      t.lap('token', () => issueVisitorToken(c.env, batchId)),
+    ]);
+    const started = sampleStarter(c.env, batchId).catch(async (e) => {
+      console.log(
+        JSON.stringify({ ev: 'sample_start_failed', batchId, error: String(e).slice(0, 300) }),
+      );
+      await failSampleBatch(c.env, batchId);
     });
-    const started = await t.lap('start', () => startBatch(c.env, batchId));
-    for (const [k, ms] of Object.entries(started.timings ?? {})) t.add(`agent_${k}`, ms);
-    const visitorToken = await t.lap('token', () => issueVisitorToken(c.env, batchId));
+    try {
+      c.executionCtx.waitUntil(started);
+    } catch {
+      // No execution context (a test calling the app directly): finish before answering.
+      await started;
+    }
     c.header('Server-Timing', t.header());
     return c.json({ batchId, visitorToken }, 202);
   })

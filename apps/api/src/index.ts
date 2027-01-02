@@ -4,7 +4,7 @@ import { app } from './app';
 import { userForToken, visitorMaySocket } from './auth';
 import { cleanupSamples } from './cleanup';
 import type { Env } from './env';
-import { setBatchStarter } from './routes/batches';
+import { setBatchStarter, setSampleStarter } from './routes/batches';
 import { setEventPublisher, setReprocessStarter } from './routes/invoices';
 import { serveWeb } from './web';
 import { ReconcileWorkflow } from './workflow/reconcile-workflow';
@@ -18,6 +18,13 @@ setBatchStarter(async (env, batchId) => {
   const stub = Date.now() - at;
   const { timings } = await agent.start(batchId);
   return { stub, ...timings, rpc_total: Date.now() - at - stub };
+});
+
+// A sample batch answers first; its documents and Workflows are started by the BatchAgent in the
+// background (decision 0050).
+setSampleStarter(async (env, batchId) => {
+  const agent = await getAgentByName<typeof env, BatchAgent>(env.BATCH_AGENT, batchId);
+  await agent.startSample(batchId);
 });
 
 // A reprocess runs as an instance of its batch's BatchAgent, so progress reaches that batch's clients.

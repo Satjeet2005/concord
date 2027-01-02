@@ -10,6 +10,7 @@ import {
   type Report,
 } from '../pipeline/orchestrator';
 import { buildBatchState, instanceId, type StageParams } from '../pipeline/stages';
+import { createSampleDocuments } from '../sample-batch';
 import { laps } from '../timing';
 import { agentCallbackParams } from './workflow-params';
 
@@ -115,6 +116,25 @@ export class BatchAgent extends Agent<Env, BatchState> {
     await lap('refresh', () => this.refresh('processing', true));
     await lap('watch', () => this.watch(batchId, 1));
     return { workflowId: batchId, timings: out };
+  }
+
+  /**
+   * A sample batch's start (decision 0050): the request has already answered with the batch row and
+   * the token, so this only records the job. The documents and the Workflow launches run from the
+   * Agent's durable queue in `beginSample`, retried if they fail.
+   */
+  async startSample(batchId: string): Promise<void> {
+    await this.queue(
+      'beginSample',
+      { batchId },
+      { retry: { maxAttempts: 5, baseDelayMs: 500, maxDelayMs: 10_000 } },
+    );
+  }
+
+  /** Runs from the queue: the sample's document rows, then the same start as any batch. Safe to repeat. */
+  async beginSample(p: { batchId: string }): Promise<void> {
+    await createSampleDocuments(this.env, p.batchId);
+    await this.start(p.batchId);
   }
 
   /** The one watchdog schedule of the batch; it is removed when the batch ends. */

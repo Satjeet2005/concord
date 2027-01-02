@@ -87,15 +87,7 @@ describe('POST /v1/batches/sample timing', () => {
   it('reports where its time went in Server-Timing', async () => {
     const res = await app.request('/v1/batches/sample', { method: 'POST' }, f.env);
     const h = res.headers.get('server-timing') ?? '';
-    for (const name of [
-      'samples',
-      'cap',
-      'batch_insert',
-      'docs_insert',
-      'start',
-      'token',
-      'total',
-    ]) {
+    for (const name of ['samples', 'cap', 'batch_insert', 'token', 'total']) {
       expect(h).toMatch(new RegExp(`${name};dur=\\d+`));
     }
   });
