@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "bbc9422d-eb57-44f1-90c5-3bce4539e329",
+  "id": "a70360f7-6cc3-4a17-8e1b-4df74f600e0c",
   "prevId": "2901ab32-6792-4fee-ab79-5603dc6a9749",
   "tables": {
     "batches": {
@@ -71,7 +71,7 @@
       "checkConstraints": {
         "batches_source": {
           "name": "batches_source",
-          "value": "\"batches\".\"source\" IN ('upload','sample','showcase')"
+          "value": "\"batches\".\"source\" IN ('upload','sample')"
         },
         "batches_status": {
           "name": "batches_status",
@@ -1784,6 +1784,40 @@
           "name": "request_counters_scope_bucket_pk"
         }
       },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "showcase": {
+      "name": "showcase",
+      "columns": {
+        "batch_id": {
+          "name": "batch_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "showcase_batch_id_batches_id_fk": {
+          "name": "showcase_batch_id_batches_id_fk",
+          "tableFrom": "showcase",
+          "tableTo": "batches",
+          "columnsFrom": ["batch_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

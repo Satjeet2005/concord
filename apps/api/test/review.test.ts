@@ -33,6 +33,7 @@ const TABLES = [
   'vendors',
   'users',
   'documents',
+  'showcase',
   'batches',
   'blobs',
   'llm_calls',
@@ -393,7 +394,8 @@ describe('the showcase is never routed again (decision 0054)', () => {
     await settle('inv_h');
     expect(await status('inv_h')).toBe('on_hold');
     await run('UPDATE invoices SET created_at = ?1 WHERE id = ?2', NOW - 40 * DAY, 'inv_h');
-    await run("UPDATE batches SET source = 'showcase' WHERE id = 'b1'");
+    await run("UPDATE batches SET source = 'sample' WHERE id = 'b1'");
+    await run("INSERT INTO showcase (batch_id, created_at) VALUES ('b1', 1)");
     const { sweepHolds } = await import('../src/pipeline/steps');
 
     const read = await call('GET', '/v1/showcase/invoices/inv_h', null);
@@ -405,7 +407,7 @@ describe('the showcase is never routed again (decision 0054)', () => {
     expect(await status('inv_h')).toBe('on_hold');
 
     // The same invoice in a sample batch is routed again by that sweep: the exclusion is what held it.
-    await run("UPDATE batches SET source = 'sample' WHERE id = 'b1'");
+    await run('DELETE FROM showcase');
     expect((await sweepHolds(reviewDeps(f.env), asOf())).rerouted).toEqual(['inv_h']);
   });
 });

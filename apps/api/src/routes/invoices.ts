@@ -280,7 +280,7 @@ export const invoiceRoutes = new Hono<UserVars>()
       return problem(c, 409, 'INVALID_STATE', `A ${inv.status} invoice cannot be reprocessed.`);
     }
     // A version that already has rows for this invoice would be overwritten: the old one stays untouched.
-    // A sample or showcase document's rows are shared (decision 0053), so another batch having a
+    // A sample document's rows are shared (decision 0053), so another batch having a
     // version says nothing about this invoice: it is done when the invoice already stands on it.
     const [owning] = await db
       .select({ source: batches.source })

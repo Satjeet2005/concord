@@ -5,7 +5,6 @@ import { and, eq, inArray, isNull, notInArray, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { inChunks } from '../db/client';
 import {
-  batches,
   decisions,
   documents,
   exceptions,
@@ -13,6 +12,7 @@ import {
   invoiceFailures,
   invoices,
   purchaseOrders,
+  showcase,
 } from '../db/schema';
 import { type ExtractPrompt, extractInvoice } from '../extract/extract-invoice';
 import { BatchBudgetError, callLlm, isTransientQuota, QuotaExhaustedError } from '../llm';
@@ -267,10 +267,7 @@ export async function sweepHolds(
   scope?: { batchId?: string; invoiceId?: string },
 ): Promise<{ rerouted: string[] }> {
   // The showcase is never routed again, whatever the clock says (decision 0054).
-  const showcases = deps.db
-    .select({ id: batches.id })
-    .from(batches)
-    .where(eq(batches.source, 'showcase'));
+  const showcases = deps.db.select({ id: showcase.batchId }).from(showcase);
   const rows = await deps.db
     .select()
     .from(invoices)

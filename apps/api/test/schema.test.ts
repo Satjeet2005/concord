@@ -53,6 +53,7 @@ const EXPECTED_TABLES = [
   'po_lines',
   'purchase_orders',
   'request_counters',
+  'showcase',
   'users',
   'vendors',
 ];
@@ -67,7 +68,7 @@ async function tableNames(): Promise<string[]> {
 }
 
 describe('migrations match the Drizzle schema', () => {
-  it('create exactly the 24 tables: the PRD’s 19 plus model_usage, embedding_cache, request_counters, invoice_failures and llm_recordings', async () => {
+  it('create exactly the 25 tables: the PRD’s 19 plus model_usage, embedding_cache, request_counters, invoice_failures, llm_recordings and showcase', async () => {
     expect(await tableNames()).toEqual(EXPECTED_TABLES);
     expect(
       allTables()
