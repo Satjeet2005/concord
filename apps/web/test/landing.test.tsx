@@ -74,6 +74,28 @@ describe('numbers come from landing-stats.json', () => {
     expect(stats.split).toBe('dev');
   });
 
+  it('the held-out block equals the committed T-26b report, not the post-fix re-score', () => {
+    const dir = '../../../docs/evals/t26b/';
+    const r = JSON.parse(read(`${dir}20261229T083549Z_7c5eb43.json`)) as {
+      split: string;
+      metrics: { invoices: number; false_approval_cases: unknown[] };
+    };
+    expect(r.split).toBe('test');
+    expect(stats.heldOut.source).toBe('docs/evals/t26b/20261229T083549Z_7c5eb43.json');
+    expect(stats.heldOut.invoices).toBe(r.metrics.invoices);
+    expect(stats.heldOut.falseApprovals).toBe(r.metrics.false_approval_cases.length);
+  });
+
+  it('the eval hotspot callout states the held-out result from the stats, with no recall claim', () => {
+    renderAt(<LandingPage />);
+    const text = `${stats.heldOut.falseApprovals} false approvals · ${stats.heldOut.invoices} held-out invoices`;
+    expect(text).toBe('0 false approvals · 109 held-out invoices');
+    const callout = document.getElementById('hotspot-evals') as HTMLElement;
+    expect(callout.textContent).toContain(text);
+    expect(callout.textContent).not.toMatch(/recall|%|dev split|Gates pass/i);
+    expect(screen.queryByText(/dev split, 160 invoices/)).toBeNull();
+  });
+
   it('the line under the CTA is formatted from landing-stats.json; the old card is gone', () => {
     renderAt(<LandingPage />);
     // "Under a minute" is printed only while the replay median in the JSON supports it.

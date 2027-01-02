@@ -13,7 +13,9 @@ export type LandingStats = {
   };
   falseApprovals: number;
   gatesPassed: boolean;
-  sample: { cases: number; files: number } | null;
+  /** The official held-out run (T-26b), from the committed report: the eval callout's figures. */
+  heldOut: { source: string; invoices: number; falseApprovals: number };
+  sample: { files: number } | null;
   codes: number | null;
   /** Measured on staging, free tier; see `source`. */
   timing: {
