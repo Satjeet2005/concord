@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { checkGstin } from '@concord/core';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -317,11 +317,22 @@ describe('motion', () => {
 });
 
 describe('modals and accessibility', () => {
-  it('only the demo hotspot is a button; the other two are hover callouts', () => {
+  it('the hotspots are hover and focus callouts: no buttons, each described by its callout', () => {
     renderAt(<LandingPage />);
-    expect(screen.getByRole('button', { name: 'Inspect the 3-way match' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Inspect the eval gate' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Inspect how a rupee is checked' })).toBeNull();
+    const hotspots = screen.getByLabelText('Highlights');
+    expect(within(hotspots).queryAllByRole('button')).toHaveLength(0);
+    expect(within(hotspots).queryAllByRole('link')).toHaveLength(0);
+    const spots = within(hotspots).getAllByRole('group');
+    expect(spots.map((s) => s.getAttribute('aria-label'))).toEqual([
+      '3-way match',
+      'How a rupee is checked',
+      'Eval gate',
+    ]);
+    for (const s of spots) {
+      expect(s.getAttribute('tabindex')).toBe('0');
+      const callout = document.getElementById(s.getAttribute('aria-describedby') ?? '');
+      expect(callout?.textContent?.length).toBeGreaterThan(10);
+    }
     expect(screen.getByText('Integer paise, never a float')).toBeTruthy();
   });
   it('keeps the Assay attribution', () => {
@@ -369,3 +380,36 @@ describe('backdrop assets', () => {
 });
 
 void waitFor;
+
+describe('hotspots do nothing on click; the demo dialog is gone', () => {
+  it('clicking a hotspot starts nothing and opens nothing', async () => {
+    const fetched = vi.fn(async () => new Response('{}'));
+    vi.stubGlobal('fetch', fetched);
+    renderAt(<LandingPage />);
+    for (const s of within(screen.getByLabelText('Highlights')).getAllByRole('group')) {
+      fireEvent.click(s);
+      fireEvent.click(s.firstElementChild as Element);
+      fireEvent.keyDown(s, { key: 'Enter' });
+      fireEvent.keyDown(s, { key: ' ' });
+    }
+    await act(async () => {});
+    expect(fetched).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
+    expect(screen.queryByText('live page')).toBeNull();
+  });
+
+  it('nothing on the page offers the old dialog or its copy', () => {
+    renderAt(<LandingPage />);
+    expect(screen.queryByRole('button', { name: /Live demo/ })).toBeNull();
+    expect(screen.queryByText(/Or drop your own PDFs/)).toBeNull();
+    expect(screen.queryByText(/Loading the sample batch|Load sample batch/)).toBeNull();
+    expect(screen.queryByText(/All of it is synthetic/)).toBeNull();
+  });
+
+  it('the component and its copy are deleted from the source', () => {
+    expect(existsSync(new URL('../app/features/landing/InfoModal.tsx', import.meta.url))).toBe(
+      false,
+    );
+  });
+});

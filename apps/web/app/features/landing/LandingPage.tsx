@@ -6,7 +6,6 @@ import { Brand } from './Brand';
 import { Cursor } from './Cursor';
 import { Hotspots } from './Hotspots';
 import { IndexOverlay } from './IndexOverlay';
-import { InfoModal } from './InfoModal';
 import { Stage } from './Stage';
 import { stats } from './stats';
 import { Trace } from './Trace';
@@ -48,7 +47,6 @@ export function LandingPage() {
   const magnet = useMagnetic(motion);
   const [mode, setMode] = useState<'overview' | 'trace'>('overview');
   const [indexOpen, setIndexOpen] = useState(false);
-  const [modal, setModal] = useState<'demo' | null>(null);
   const cta = useSampleBatch();
   const hero = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -62,13 +60,13 @@ export function LandingPage() {
     return () => m.removeEventListener('change', on);
   }, []);
 
-  // Esc leaves trace mode (overlay and modal handle their own Esc first).
+  // Esc leaves trace mode (the index overlay handles its own Esc first).
   useEffect(() => {
-    if (mode !== 'trace' || indexOpen || modal) return;
+    if (mode !== 'trace' || indexOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMode('overview');
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [mode, indexOpen, modal]);
+  }, [mode, indexOpen]);
 
   // Headline counter-parallax.
   useEffect(() => {
@@ -86,7 +84,7 @@ export function LandingPage() {
       className={`${motion ? 'motion-on' : ''} relative min-h-dvh text-ink md:h-dvh md:overflow-hidden`}
     >
       <Stage scene={scene} motion={motion} />
-      <Hotspots visible={!trace} onOpen={() => setModal('demo')} />
+      <Hotspots visible={!trace} />
       <Trace scene={scene} motion={motion} active={trace} onBack={() => setMode('overview')} />
       {motion && !coarse && <Cursor scene={scene} kind={trace ? 'ring' : 'lens'} />}
 
@@ -210,7 +208,6 @@ export function LandingPage() {
       </div>
 
       <IndexOverlay open={indexOpen} onClose={() => setIndexOpen(false)} />
-      <InfoModal which={modal} onClose={() => setModal(null)} />
     </div>
   );
 }
