@@ -36,6 +36,15 @@ function readTiming() {
   if (!per?.[1] || !batch?.[1]) throw new Error(`${note}: timing rows not found`);
   return { source: note, perInvoiceSeconds: Number(per[1]), sampleBatchSeconds: Number(batch[1]) };
 }
+/** The replayed sample batch's median wall clock, from the backend's soak note. Null when the note is not in this checkout. */
+function readSoak() {
+  const note = 'docs/evals/soak-2026-12-28.md';
+  const file = [join(repo, note), resolve(repo, '../concord', note)].find((f) => existsSync(f));
+  if (!file) return null;
+  const p50 = /Wall clock p50\s*\|\s*([\d.]+) s/.exec(readFileSync(file, 'utf8'));
+  if (!p50?.[1]) throw new Error(`${note}: the p50 row was not found`);
+  return { replayP50Seconds: Number(p50[1]), replaySource: note };
+}
 const prev = existsSync(outFile) ? JSON.parse(readFileSync(outFile, 'utf8')) : {};
 const out: Record<string, unknown> = {
   split: 'dev',
@@ -47,10 +56,13 @@ const out: Record<string, unknown> = {
   falseApprovals: baseline.counts.false_approvals,
   gatesPassed: Object.values(baseline.gates).every(Boolean),
   sample: prev.sample ?? null,
-  // The replay figure comes from the backend's soak note, which is not parsed here: it is kept from the previous JSON.
+  // The replay figure is the p50 row of the backend's soak note; when the note is not in this checkout the previous JSON's figure is kept.
   timing: (() => {
     const t = readTiming() ?? prev.timing ?? null;
-    return t && prev.timing
+    const soak = readSoak();
+    if (!t) return null;
+    if (soak) return { ...t, ...soak };
+    return prev.timing
       ? {
           ...t,
           replayP50Seconds: prev.timing.replayP50Seconds,

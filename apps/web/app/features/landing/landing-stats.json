@@ -15,8 +15,8 @@
     "source": "docs/evals/timing-sample-runs-2026-12-27.md",
     "perInvoiceSeconds": 14.1,
     "sampleBatchSeconds": 81,
-    "replayP50Seconds": 48,
-    "replaySource": "soak of the replayed sample batch, median; figure reported by the backend owner 2027-01-02 (the note is not in this checkout)"
+    "replayP50Seconds": 48.4,
+    "replaySource": "docs/evals/soak-2026-12-28.md"
   },
   "codes": 13
 }
