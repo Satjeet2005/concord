@@ -8,13 +8,14 @@ import {
   ReprocessBody,
   type Role,
 } from '@concord/contracts';
-import { decide, normaliseField, pacificDate, tierFor } from '@concord/core';
+import { decide, normaliseField, pacificDate } from '@concord/core';
 import { and, desc, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { inScope, requireUser, requireUserOrVisitor, type UserVars } from '../auth';
 import { type Db, makeDb } from '../db/client';
 import { detId } from '../db/ids';
 import {
+  batches,
   corrections,
   decisions,
   exceptions,
@@ -29,9 +30,9 @@ import {
   PROMPT_EXTRACT,
   REPLAYABLE_EXTRACT_PROMPTS,
 } from '../extract/extract-invoice';
-import { effectiveFields, MANUAL } from '../pipeline/fields';
+import { effectiveFields, loadFieldRows, MANUAL, SHARED_SOURCES } from '../pipeline/fields';
 import { routePolicy } from '../pipeline/policy';
-import { applyFieldToRow, groupKey, manualRowId, rerunInvoice } from '../pipeline/rerun';
+import { applyFieldToRow, manualRowId, rerunInvoice } from '../pipeline/rerun';
 import { instanceId, type StageParams } from '../pipeline/stages';
 import { sweepHolds } from '../pipeline/steps';
 import { problem } from '../problem';
@@ -264,11 +265,26 @@ export const invoiceRoutes = new Hono<UserVars>()
       return problem(c, 409, 'INVALID_STATE', `A ${inv.status} invoice cannot be reprocessed.`);
     }
     // A version that already has rows for this invoice would be overwritten: the old one stays untouched.
-    const [done] = await db
-      .select({ id: fieldExtractions.id })
-      .from(fieldExtractions)
-      .where(and(eq(fieldExtractions.invoiceId, id), eq(fieldExtractions.promptVersion, version)))
-      .limit(1);
+    // A sample or showcase document's rows are shared (decision 0053), so another batch having a
+    // version says nothing about this invoice: it is done when the invoice already stands on it.
+    const [owning] = await db
+      .select({ source: batches.source })
+      .from(batches)
+      .where(eq(batches.id, inv.batchId));
+    const shared = (SHARED_SOURCES as readonly (string | null | undefined)[]).includes(
+      owning?.source,
+    );
+    const [done] = shared
+      ? inv.promptVersion === version
+        ? [{ id: id }]
+        : []
+      : await db
+          .select({ id: fieldExtractions.id })
+          .from(fieldExtractions)
+          .where(
+            and(eq(fieldExtractions.invoiceId, id), eq(fieldExtractions.promptVersion, version)),
+          )
+          .limit(1);
     if (done) {
       return problem(
         c,
@@ -322,10 +338,9 @@ export const invoiceRoutes = new Hono<UserVars>()
       if (!line) return problem(c, 404, 'NOT_FOUND', `The invoice has no line ${lineNo}.`);
     }
     const me = c.get('user');
-    const before = effectiveFields(
-      [inv],
-      await db.select().from(fieldExtractions).where(eq(fieldExtractions.invoiceId, id)),
-    ).find((f) => f.lineNo === lineNo && f.field === name);
+    const before = effectiveFields([inv], await loadFieldRows(db, [id])).find(
+      (f) => f.lineNo === lineNo && f.field === name,
+    );
     const raw = parsed.data.value;
     const now = deps.now();
     // The correction row and a manual extraction row; the old extraction row stays as it was.

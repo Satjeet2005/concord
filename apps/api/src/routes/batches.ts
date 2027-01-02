@@ -8,7 +8,7 @@ import {
   MAX_FILES_PER_BATCH,
 } from '@concord/contracts';
 import { pacificDate } from '@concord/core';
-import { and, count, eq, gte, inArray, lt, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import {
   hasCiToken,
@@ -20,18 +20,9 @@ import {
 } from '../auth';
 import { inChunks, makeDb } from '../db/client';
 import { detId } from '../db/ids';
-import {
-  batches,
-  blobs,
-  decisions,
-  documents,
-  exceptions,
-  fieldExtractions,
-  invoices,
-  vendors,
-} from '../db/schema';
+import { batches, decisions, documents, exceptions, invoices, vendors } from '../db/schema';
 import { sampleIpLimit, takeDailySample } from '../limits';
-import { effectiveFields } from '../pipeline/fields';
+import { effectiveFields, loadFieldRows } from '../pipeline/fields';
 import { sweepHolds } from '../pipeline/steps';
 import { problem } from '../problem';
 import {
@@ -434,22 +425,11 @@ export const batchRoutes = new Hono<UserVars>()
     const supplier = new Map(
       effectiveFields(
         page.map((r) => r.inv),
-        page.length
-          ? await inChunks(
-              page.map((r) => r.inv.id),
-              (slice) =>
-                db
-                  .select()
-                  .from(fieldExtractions)
-                  .where(
-                    and(
-                      inArray(fieldExtractions.invoiceId, slice),
-                      eq(fieldExtractions.field, 'supplierName'),
-                      eq(fieldExtractions.lineNo, 0),
-                    ),
-                  ),
-            )
-          : [],
+        await loadFieldRows(
+          db,
+          page.map((r) => r.inv.id),
+          { field: 'supplierName', lineNo: 0 },
+        ),
       ).map((f) => [f.invoiceId, f.valueRaw] as const),
     );
     const items = page.map((r) => ({

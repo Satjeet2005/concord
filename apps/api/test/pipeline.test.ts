@@ -3,9 +3,11 @@ import { join } from 'node:path';
 import type { ConcordEvent } from '@concord/contracts';
 import { type ParsedDocument, pacificDate, type RoutePolicy } from '@concord/core';
 import { APICallError } from 'ai';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import policy from '../config/policy/ap_policy.json';
 import { makeDb } from '../src/db/client';
+import { invoices } from '../src/db/schema';
 import type { InvoiceLabel } from '../src/extract/accuracy';
 import { oracleModel } from '../src/extract/oracle';
 import { d1Replay, memorySink } from '../src/llm';
@@ -13,6 +15,7 @@ import { d1RequestGate } from '../src/llm/budget';
 import { parseBytes } from '../src/parse/parse-document';
 import { UnpdfExtractor } from '../src/parse/unpdf-extractor';
 import { classifyHeuristic } from '../src/pipeline/classify';
+import { effectiveFields, loadFieldRows } from '../src/pipeline/fields';
 import { BatchOrchestrator, type OrchestratorRecord } from '../src/pipeline/orchestrator';
 import { reconcileBatch } from '../src/pipeline/runner';
 import {
@@ -1022,6 +1025,192 @@ describe('sample batches (decision 0043)', () => {
     const real = await summary('bat_real');
     expect(real).toEqual(s1);
     for (const r of [...s1, ...real]) expect(r.codes ?? '').not.toContain('DUPLICATE_INVOICE');
+  });
+
+  describe('shared extraction rows (decision 0053)', () => {
+    const invoiceIds = async (batchId: string) =>
+      (
+        await t.d1
+          .prepare('SELECT id FROM invoices WHERE batch_id = ?1 ORDER BY doc_id')
+          .bind(batchId)
+          .all<{ id: string }>()
+      ).results.map((r) => r.id);
+    const ownRows = async (ids: string[]) =>
+      (
+        await t.d1
+          .prepare(
+            `SELECT count(*) AS n FROM field_extractions WHERE invoice_id IN (${ids.map(() => '?').join(',')})`,
+          )
+          .bind(...ids)
+          .first<{ n: number }>()
+      )?.n ?? -1;
+    const shared = async () =>
+      (
+        await t.d1
+          .prepare("SELECT count(*) AS n FROM field_extractions WHERE invoice_id LIKE '@doc:%'")
+          .first<{ n: number }>()
+      )?.n ?? -1;
+    /** Every insert or update of a field row, counted by triggers: the rows a run really wrote. */
+    async function watchWrites() {
+      await t.d1.exec('DROP TABLE IF EXISTS fe_writes');
+      await t.d1.exec('CREATE TABLE fe_writes (n INTEGER)');
+      await t.d1.exec(
+        'CREATE TRIGGER fe_ins AFTER INSERT ON field_extractions BEGIN INSERT INTO fe_writes VALUES (1); END',
+      );
+      await t.d1.exec(
+        'CREATE TRIGGER fe_upd AFTER UPDATE ON field_extractions BEGIN INSERT INTO fe_writes VALUES (1); END',
+      );
+    }
+    const writes = async () =>
+      (await t.d1.prepare('SELECT count(*) AS n FROM fe_writes').first<{ n: number }>())?.n ?? -1;
+    afterEach(async () => {
+      await t.d1.exec('DROP TRIGGER IF EXISTS fe_ins');
+      await t.d1.exec('DROP TRIGGER IF EXISTS fe_upd');
+      await t.d1.exec('DROP TABLE IF EXISTS fe_writes');
+    });
+    const fieldsOf = async (ids: string[]) =>
+      (await loadFieldRows(makeDb(t.d1), ids))
+        .map((r) => `${r.invoiceId}|${r.lineNo}|${r.field}|${r.valueRaw}|${r.grounded}`)
+        .sort();
+
+    it('the second sample batch writes no field rows, and reads the same fields as the first', async () => {
+      await seedSample('bat_s1');
+      await seedSample('bat_s2');
+      await watchWrites();
+      const a = await sampleDeps();
+      await reconcileBatch(a.deps, new FakeSteps(), 'bat_s1');
+      const firstWrites = await writes();
+      const stored = await shared();
+      expect(stored).toBeGreaterThan(0);
+      // Every field row of the first batch went to the shared store; the invoices own none.
+      expect(firstWrites).toBe(stored);
+      const s1 = await invoiceIds('bat_s1');
+      expect(await ownRows(s1)).toBe(0);
+
+      const before = await count('field_extractions');
+      await t.d1.exec('DELETE FROM fe_writes');
+      const b = await sampleDeps();
+      await reconcileBatch(b.deps, new FakeSteps(), 'bat_s2');
+      expect(await writes()).toBe(0);
+      expect(await count('field_extractions')).toBe(before);
+      const s2 = await invoiceIds('bat_s2');
+      expect(s2).toHaveLength(s1.length);
+      // Readers see the same rows under each batch's own invoice ids.
+      const strip = (rows: string[], ids: string[]) =>
+        rows.map((r) => r.replace(new RegExp(ids.join('|')), (m) => `#${ids.indexOf(m)}`)).sort();
+      expect(strip(await fieldsOf(s2), s2)).toEqual(strip(await fieldsOf(s1), s1));
+      expect(await summary('bat_s2')).toEqual(await summary('bat_s1'));
+    });
+
+    it('a real batch of the same files keeps its own rows and never reads the shared ones', async () => {
+      await seedSample('bat_s1');
+      await seedSample('bat_real', 'upload');
+      const a = await sampleDeps();
+      await reconcileBatch(a.deps, new FakeSteps(), 'bat_s1');
+      const sharedBefore = await shared();
+      const b = await sampleDeps();
+      await reconcileBatch(b.deps, new FakeSteps(), 'bat_real');
+      const real = await invoiceIds('bat_real');
+      const own = await ownRows(real);
+      expect(own).toBeGreaterThan(0);
+      expect(await shared()).toBe(sharedBefore);
+      // A row only the shared store has, for the same documents: a sample invoice reads it, a real one does not.
+      await t.d1
+        .prepare(
+          "INSERT INTO field_extractions (id, invoice_id, line_no, field, prompt_version) SELECT DISTINCT 'fe_marker' || invoice_id, invoice_id, 99, 'marker', 'extract.invoice@v4' FROM field_extractions WHERE invoice_id LIKE '@doc:%'",
+        )
+        .run();
+      expect(
+        (await fieldsOf(await invoiceIds('bat_s1'))).some((r) => r.includes('|99|marker|')),
+      ).toBe(true);
+      expect(await fieldsOf(real)).toHaveLength(own);
+      expect((await fieldsOf(real)).some((r) => r.includes('|marker|'))).toBe(false);
+    });
+
+    it('a row an invoice owns (from before sharing) wins over the shared one and is not doubled', async () => {
+      await seedSample('bat_s1');
+      const a = await sampleDeps();
+      await reconcileBatch(a.deps, new FakeSteps(), 'bat_s1');
+      const [id] = await invoiceIds('bat_s1');
+      const [row] = (
+        await t.d1
+          .prepare(
+            `SELECT f.line_no, f.field, f.prompt_version FROM field_extractions f
+             WHERE f.invoice_id = (SELECT '@doc:' || d.sha256 FROM invoices i JOIN documents d ON d.id = i.doc_id WHERE i.id = ?1)
+               AND f.value_raw IS NOT NULL LIMIT 1`,
+          )
+          .bind(id)
+          .all<{ line_no: number; field: string; prompt_version: string }>()
+      ).results;
+      await t.d1
+        .prepare(
+          "INSERT INTO field_extractions (id, invoice_id, line_no, field, value_raw, prompt_version) VALUES ('fe_own', ?1, ?2, ?3, 'OWN', ?4)",
+        )
+        .bind(id, row?.line_no, row?.field, row?.prompt_version)
+        .run();
+      const rows = (await loadFieldRows(makeDb(t.d1), [id ?? ''])).filter(
+        (r) => r.lineNo === row?.line_no && r.field === row?.field,
+      );
+      expect(rows.map((r) => r.valueRaw)).toEqual(['OWN']);
+    });
+
+    it("a person's correction on one batch's invoice does not reach another batch's", async () => {
+      await seedSample('bat_s1');
+      await seedSample('bat_s2');
+      const x = await sampleDeps();
+      await reconcileBatch(x.deps, new FakeSteps(), 'bat_s1');
+      await reconcileBatch(x.deps, new FakeSteps(), 'bat_s2');
+      const [one] = await invoiceIds('bat_s1');
+      const [two] = await invoiceIds('bat_s2');
+      await t.d1
+        .prepare(
+          "INSERT INTO field_extractions (id, invoice_id, line_no, field, value_raw, value_norm, prompt_version, grounded) VALUES ('fe_fix', ?1, 0, 'invoiceNumber', 'FIXED-1', 'FIXED1', 'manual', 1)",
+        )
+        .bind(one)
+        .run();
+      const db = makeDb(t.d1);
+      const value = async (id: string) => {
+        const [inv] = await db.select().from(invoices).where(eq(invoices.id, id));
+        return effectiveFields([inv as never], await loadFieldRows(db, [id])).find(
+          (f) => f.lineNo === 0 && f.field === 'invoiceNumber',
+        )?.valueRaw;
+      };
+      expect(await value(one ?? '')).toBe('FIXED-1');
+      expect(await value(two ?? '')).not.toBe('FIXED-1');
+      expect(await value(two ?? '')).toBeTruthy();
+    });
+
+    it('a shared row that no longer matches the extraction is rewritten, so stale evidence heals', async () => {
+      await seedSample('bat_s1');
+      await seedSample('bat_s2');
+      const a = await sampleDeps();
+      await reconcileBatch(a.deps, new FakeSteps(), 'bat_s1');
+      const [row] = (
+        await t.d1
+          .prepare(
+            "SELECT invoice_id, line_no, field, value_raw FROM field_extractions WHERE invoice_id LIKE '@doc:%' AND value_raw IS NOT NULL LIMIT 1",
+          )
+          .all<{ invoice_id: string; line_no: number; field: string; value_raw: string }>()
+      ).results;
+      await t.d1
+        .prepare(
+          'UPDATE field_extractions SET value_raw = ?1 WHERE invoice_id = ?2 AND line_no = ?3 AND field = ?4',
+        )
+        .bind('STALE', row?.invoice_id, row?.line_no, row?.field)
+        .run();
+      await watchWrites();
+      const b = await sampleDeps();
+      await reconcileBatch(b.deps, new FakeSteps(), 'bat_s2');
+      const fixed = await t.d1
+        .prepare(
+          'SELECT value_raw FROM field_extractions WHERE invoice_id = ?1 AND line_no = ?2 AND field = ?3',
+        )
+        .bind(row?.invoice_id, row?.line_no, row?.field)
+        .first<{ value_raw: string }>();
+      expect(fixed?.value_raw).toBe(row?.value_raw);
+      // Only that one row was written.
+      expect(await writes()).toBe(1);
+    });
   });
 
   it('without the scope the same two batches would flag each other (the check is real)', async () => {

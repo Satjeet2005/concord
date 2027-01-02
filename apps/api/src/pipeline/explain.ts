@@ -15,7 +15,6 @@ import { exceptionId } from '../db/ids';
 import {
   documents,
   exceptions,
-  fieldExtractions,
   grnLines,
   grns,
   invoiceLines,
@@ -27,6 +26,7 @@ import {
 import { BatchBudgetError, callLlm, isTransientQuota, QuotaExhaustedError } from '../llm';
 import { PROMPTS } from '../prompts';
 import { searchPolicy } from '../rag';
+import { loadFieldRows } from './fields';
 import { isSampleBatch, sameScope } from './scope';
 import type { PipelineDeps } from './types';
 
@@ -75,10 +75,7 @@ async function load(deps: PipelineDeps, invoiceId: string) {
       ),
     );
   const lines = await db.select().from(invoiceLines).where(eq(invoiceLines.invoiceId, invoiceId));
-  const fields = await db
-    .select()
-    .from(fieldExtractions)
-    .where(eq(fieldExtractions.invoiceId, invoiceId));
+  const fields = await loadFieldRows(db, [invoiceId]);
   const [po] = inv.poId
     ? await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, inv.poId))
     : [];

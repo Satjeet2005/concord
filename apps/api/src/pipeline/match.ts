@@ -21,7 +21,7 @@ import { detId, exceptionId, lineMatchId } from '../db/ids';
 import {
   decisions,
   exceptions,
-  fieldExtractions,
+  type fieldExtractions,
   grnLines,
   grns,
   invoiceLines,
@@ -32,7 +32,7 @@ import {
   vendors,
 } from '../db/schema';
 import { awaitingDocumentGstins, type FailedDocument } from './awaiting';
-import { effectiveFields } from './fields';
+import { effectiveFields, loadFieldRows } from './fields';
 import { evalPolicy } from './policy';
 import { isSampleBatch, parseKey, sameScope, scopedKey } from './scope';
 import type { PipelineDeps } from './types';
@@ -72,19 +72,10 @@ export async function planMatch(
   const byGstin = new Map(vs.map((v) => [v.gstin ?? '', v]));
   const poFields = effectiveFields(
     rows,
-    await inChunks(
+    await loadFieldRows(
+      db,
       rows.map((r) => r.id),
-      (slice) =>
-        db
-          .select()
-          .from(fieldExtractions)
-          .where(
-            and(
-              inArray(fieldExtractions.invoiceId, slice),
-              eq(fieldExtractions.field, 'poNumber'),
-              eq(fieldExtractions.lineNo, 0),
-            ),
-          ),
+      { field: 'poNumber', lineNo: 0 },
     ),
   );
   const poText = new Map(poFields.map((f) => [f.invoiceId ?? '', f.valueRaw ?? f.valueNorm]));
@@ -304,12 +295,7 @@ export async function matchGroup(
   const lineRows = await inChunks(ids, (slice) =>
     db.select().from(invoiceLines).where(inArray(invoiceLines.invoiceId, slice)),
   );
-  const fieldRows = effectiveFields(
-    rows,
-    await inChunks(ids, (slice) =>
-      db.select().from(fieldExtractions).where(inArray(fieldExtractions.invoiceId, slice)),
-    ),
-  );
+  const fieldRows = effectiveFields(rows, await loadFieldRows(db, ids));
   // An invoice a person put on hold stays on hold until a person acts (decision 0037).
   const lastDecision = new Map<string, string>();
   for (const d of (
