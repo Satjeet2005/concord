@@ -31,14 +31,22 @@ function readTiming() {
   if (!per?.[1] || !batch?.[1]) throw new Error(`${note}: timing rows not found`);
   return { source: note, perInvoiceSeconds: Number(per[1]), sampleBatchSeconds: Number(batch[1]) };
 }
-/** The replayed sample batch's median wall clock, from the backend's soak note. Null when the note is not in this checkout. */
+/**
+ * The replayed sample batch's median wall clock, from the backend's soak note: the latest re-measure
+ * when the note has one, else the original soak's p50. Null when the note is not in this checkout.
+ */
 function readSoak() {
   const note = 'docs/evals/soak-2026-12-28.md';
   const file = [join(repo, note), resolve(repo, '../concord', note)].find((f) => existsSync(f));
   if (!file) return null;
-  const p50 = /Wall clock p50\s*\|\s*([\d.]+) s/.exec(readFileSync(file, 'utf8'));
+  const text = readFileSync(file, 'utf8');
+  const again = /Re-measured wall clock p50\s*\|\s*([\d.]+) s/.exec(text);
+  const p50 = again ?? /Wall clock p50\s*\|\s*([\d.]+) s/.exec(text);
   if (!p50?.[1]) throw new Error(`${note}: the p50 row was not found`);
-  return { replayP50Seconds: Number(p50[1]), replaySource: note };
+  return {
+    replayP50Seconds: Number(p50[1]),
+    replaySource: again ? `${note} (re-measured 2027-01-02)` : note,
+  };
 }
 /**
  * The held-out result: the official T-26b run (fresh seed, code frozen before the split was read),
