@@ -74,9 +74,17 @@ async function main() {
   step((await api('/v1/health', null)).status === 200, '/v1/health is 200');
 
   // 2. Sample, as a visitor with nothing stored.
+  const sampleStart = Date.now();
   const sample = await api('/v1/batches/sample', null, { method: 'POST' });
+  const sampleMs = Date.now() - sampleStart;
   step(sample.status === 202, 'POST /v1/batches/sample', `${sample.status}`);
   if (sample.status !== 202) return;
+  // The documents and Workflow launches run after the answer (decision 0050). 1.5 s is generous for CI noise.
+  step(
+    sampleMs < 1500,
+    'POST /v1/batches/sample answers within 1.5 s',
+    `${sampleMs} ms; ${sample.headers.get('server-timing') ?? 'no Server-Timing'}`,
+  );
   const { batchId, visitorToken } = (await sample.json()) as {
     batchId: string;
     visitorToken?: string;
