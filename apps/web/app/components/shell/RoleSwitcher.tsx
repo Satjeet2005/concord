@@ -1,19 +1,11 @@
 import { ROLE_ORDER } from '@concord/contracts';
 import { Check, KeyRound, UserRound } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { dismissRoleHint } from '../../lib/roleHint';
 import { useSession } from '../../lib/session';
 import type { Role } from '../../lib/types';
 import { Button } from '../ui/Button';
 import { Popover } from '../ui/Popover';
-
-const HINT_KEY = 'concord.roleHint.v1';
-function readHintDismissed(): boolean {
-  try {
-    return sessionStorage.getItem(HINT_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
 
 const LABEL: Record<Role, string> = { clerk: 'Clerk', manager: 'Manager', cfo: 'CFO' };
 
@@ -24,17 +16,6 @@ const LABEL: Record<Role, string> = { clerk: 'Clerk', manager: 'Manager', cfo: '
 export function RoleSwitcher() {
   const { role, setRole, tokenFor, setToken, hasToken, visitor, admin } = useSession();
   const [draft, setDraft] = useState('');
-  const [hintGone, setHintGone] = useState(readHintDismissed);
-  const showHint = visitor && !admin && role === 'manager' && !hintGone;
-  function dismissHint() {
-    setHintGone(true);
-    try {
-      sessionStorage.setItem(HINT_KEY, '1');
-    } catch {
-      // Storage blocked: the hint stays gone for this page load.
-    }
-  }
-
   function save(e: FormEvent) {
     e.preventDefault();
     if (draft.trim()) setToken(role, draft);
@@ -68,7 +49,7 @@ export function RoleSwitcher() {
               aria-checked={r === role}
               onClick={() => {
                 setRole(r);
-                dismissHint();
+                dismissRoleHint();
               }}
               className="flex items-center justify-between rounded-[10px] px-3 py-2 text-left text-[13.5px] hover:bg-surface-subtle"
             >
@@ -114,21 +95,6 @@ export function RoleSwitcher() {
           </form>
         )}
       </Popover>
-      {showHint && (
-        <div
-          role="status"
-          className="absolute right-0 top-full z-40 mt-2 w-72 rounded-[14px] border border-card-border bg-surface p-3 text-[12.5px] text-ink-secondary shadow-card"
-        >
-          <p>You're acting as Manager. Switch to Clerk to see what needs a higher approver.</p>
-          <button
-            type="button"
-            onClick={dismissHint}
-            className="mt-2 rounded-[6px] text-[12.5px] font-medium text-action-ink underline"
-          >
-            Got it
-          </button>
-        </div>
-      )}
     </div>
   );
 }

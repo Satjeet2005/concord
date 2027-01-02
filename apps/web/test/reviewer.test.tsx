@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,18 +21,21 @@ function mem(init: Record<string, string> = {}): Storage {
 async function load() {
   vi.resetModules();
   vi.stubEnv('VITE_USE_API', '1');
-  const [session, toast, shell, drop, queue, issues, live, review, batch] = await Promise.all([
-    import('../app/lib/session'),
-    import('../app/components/ui/Toast'),
-    import('../app/components/shell/RoleSwitcher'),
-    import('../app/features/drop/DropPage'),
-    import('../app/features/queue/QueuePage'),
-    import('../app/features/issues/IssuesPage'),
-    import('../app/features/live/LivePage'),
-    import('../app/features/review/ReviewPage'),
-    import('../app/lib/batch'),
-  ]);
-  return { session, toast, shell, drop, queue, issues, live, review, batch };
+  const [session, toast, shell, drop, queue, issues, live, review, batch, hint, appShell] =
+    await Promise.all([
+      import('../app/lib/session'),
+      import('../app/components/ui/Toast'),
+      import('../app/components/shell/RoleSwitcher'),
+      import('../app/features/drop/DropPage'),
+      import('../app/features/queue/QueuePage'),
+      import('../app/features/issues/IssuesPage'),
+      import('../app/features/live/LivePage'),
+      import('../app/features/review/ReviewPage'),
+      import('../app/lib/batch'),
+      import('../app/components/shell/RoleHint'),
+      import('../app/components/shell/AppShell'),
+    ]);
+  return { session, toast, shell, drop, queue, issues, live, review, batch, hint, appShell };
 }
 type Mods = Awaited<ReturnType<typeof load>>;
 
@@ -143,6 +146,16 @@ describe('role switcher: visitor vs admin', () => {
   });
 });
 
+/** The switcher and the hint: separate components (the hint is a row of the header), one shared flag. */
+function Pair({ m }: { m: Mods }) {
+  return (
+    <>
+      <m.shell.RoleSwitcher />
+      <m.hint.RoleHint />
+    </>
+  );
+}
+
 describe('role hint', () => {
   async function withVisitorBatch() {
     const m = await load();
@@ -153,7 +166,7 @@ describe('role hint', () => {
 
   it('shows once for a visitor, can be dismissed, and stays dismissed', async () => {
     const m = await withVisitorBatch();
-    const first = mount(m, <m.shell.RoleSwitcher />, mem());
+    const first = mount(m, <Pair m={m} />, mem());
     const hint = screen.getByText(/You're acting as Manager/).parentElement as HTMLElement;
     expect(hint.textContent).toMatch(
       /You're acting as Manager\. Switch to Clerk to see what needs a higher approver\./,
@@ -162,13 +175,13 @@ describe('role hint', () => {
     expect(screen.queryByText(/You're acting as Manager/)).toBeNull();
     expect(sessionStorage.getItem('concord.roleHint.v1')).toBe('1');
     first.unmount();
-    mount(m, <m.shell.RoleSwitcher />, mem());
+    mount(m, <Pair m={m} />, mem());
     expect(screen.queryByText(/You're acting as Manager/)).toBeNull();
   });
 
   it('picking a role also dismisses it', async () => {
     const m = await withVisitorBatch();
-    mount(m, <m.shell.RoleSwitcher />, mem());
+    mount(m, <Pair m={m} />, mem());
     fireEvent.click(screen.getByRole('button', { name: /Manager/ }));
     fireEvent.click(screen.getByRole('radio', { name: 'Clerk' }));
     expect(screen.queryByText(/You're acting as Manager/)).toBeNull();
@@ -176,8 +189,84 @@ describe('role hint', () => {
 
   it('is not shown in admin mode', async () => {
     const m = await withVisitorBatch();
-    mount(m, <m.shell.RoleSwitcher />, mem({ 'concord.admin': '1' }));
+    mount(m, <Pair m={m} />, mem({ 'concord.admin': '1' }));
     expect(screen.queryByText(/You're acting as Manager/)).toBeNull();
+  });
+});
+
+describe('role hint in the header', () => {
+  /** The real shell around a page, as a visitor with a sample batch of their own. */
+  async function inShell(storage = mem()) {
+    const m = await load();
+    m.batch.setCurrentBatchId('bat_s');
+    m.batch.setVisitorToken('bat_s', 'vis_abc');
+    const router = createMemoryRouter(
+      [{ element: <m.appShell.AppShell />, children: [{ path: '/x', element: <h1>a page</h1> }] }],
+      { initialEntries: ['/x'] },
+    );
+    render(
+      <m.toast.ToastProvider>
+        <m.session.SessionProvider baseUrl="http://api.test" storage={storage}>
+          <RouterProvider router={router} />
+        </m.session.SessionProvider>
+      </m.toast.ToastProvider>,
+    );
+    return m;
+  }
+  const header = () => screen.getByRole('banner');
+  const hintEl = () => screen.getByText(/You're acting as Manager/).parentElement as HTMLElement;
+
+  // jsdom has no layout, so what it can guard is the structure that rules overlap out: the hint is a
+  // row of the header in normal flow, not a layer above the page. The geometry itself (elementFromPoint
+  // on Live, Queue and Review at 1280 to 1440 px) is scripts/role-hint-check.ts, in real Chrome.
+  it('is a row of the header, outside the page body, and in normal flow', async () => {
+    await inShell();
+    const hint = hintEl();
+    expect(within(header()).getByRole('status')).toBe(hint);
+    expect(screen.getByRole('main').contains(hint)).toBe(false);
+    for (let e: HTMLElement | null = hint; e && e !== header(); e = e.parentElement) {
+      expect(e.className).not.toMatch(/\b(absolute|fixed|sticky)\b/);
+    }
+  });
+
+  it('sits after the pills in the header, so it is under the role switcher', async () => {
+    await inShell();
+    const pill = within(header()).getByRole('button', { name: /Manager/ });
+    expect(pill.compareDocumentPosition(hintEl()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The arrow is decoration.
+    expect(hintEl().querySelector('span[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it('takes no room once dismissed, or when there is nothing to say', async () => {
+    const row = () => header().querySelector('.basis-full') as HTMLElement;
+    await inShell();
+    expect(row().childElementCount).toBe(1);
+    fireEvent.click(within(hintEl()).getByRole('button', { name: 'Got it' }));
+    expect(row().childElementCount).toBe(0);
+    expect(sessionStorage.getItem('concord.roleHint.v1')).toBe('1');
+  });
+
+  it('picking a role in the switcher dismisses the hint in the header row', async () => {
+    await inShell();
+    fireEvent.click(within(header()).getByRole('button', { name: /Manager/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Clerk' }));
+    expect(screen.queryByText(/You're acting as Manager/)).toBeNull();
+    expect(sessionStorage.getItem('concord.roleHint.v1')).toBe('1');
+  });
+
+  it('is not drawn in admin mode', async () => {
+    await inShell(mem({ 'concord.admin': '1' }));
+    expect(screen.queryByText(/You're acting as Manager/)).toBeNull();
+  });
+
+  it('with storage blocked, "Got it" still dismisses it for the page load', async () => {
+    await inShell();
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    fireEvent.click(within(hintEl()).getByRole('button', { name: 'Got it' }));
+    expect(screen.queryByText(/You're acting as Manager/)).toBeNull();
+    set.mockRestore();
   });
 });
 
