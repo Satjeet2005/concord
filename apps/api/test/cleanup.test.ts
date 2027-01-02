@@ -131,6 +131,21 @@ describe('cleanupSamples (the daily cron, decision 0043)', () => {
     expect(await n("SELECT COUNT(*) AS n FROM request_counters WHERE scope = 'rpm:m'")).toBe(1);
   });
 
+  it('keeps the shared extraction rows of a document when the batches that used it go (decision 0053)', async () => {
+    await seed('shared_old', 'sample', NOW - SAMPLE_TTL_MS - 1000);
+    await t.d1
+      .prepare(
+        "INSERT INTO field_extractions (id, invoice_id, field, line_no, prompt_version) VALUES ('fe_shared', '@doc:abc123', 'invoiceNumber', 0, 'extract.invoice@v4')",
+      )
+      .run();
+    expect(await cleanupSamples({ DB: t.d1 }, NOW)).toEqual({ batches: 1, invoices: 1 });
+    // The batch's own rows went; the document's shared row is still there for the next batch.
+    expect(await n("SELECT COUNT(*) AS n FROM field_extractions WHERE id = 'fe_shared_old'")).toBe(
+      0,
+    );
+    expect(await n("SELECT COUNT(*) AS n FROM field_extractions WHERE id = 'fe_shared'")).toBe(1);
+  });
+
   it('a second run finds nothing', async () => {
     expect(await cleanupSamples({ DB: t.d1 }, NOW)).toEqual({ batches: 0, invoices: 0 });
   });

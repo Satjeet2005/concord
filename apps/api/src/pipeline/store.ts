@@ -1,9 +1,17 @@
 import type { GroundedField } from '@concord/core';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { fieldExtractionId, invoiceId, invoiceLineId } from '../db/ids';
-import { fieldExtractions, invoiceFailures, invoiceLines, invoices } from '../db/schema';
+import {
+  batches,
+  documents,
+  fieldExtractions,
+  invoiceFailures,
+  invoiceLines,
+  invoices,
+} from '../db/schema';
 import { hashBankAccount, last4 } from '../security';
+import { SHARED_SOURCES, sharedOwner } from './fields';
 
 /** Rows per multi-row INSERT: D1 allows 100 bound parameters per statement. */
 const ROWS = 7;
@@ -67,6 +75,52 @@ const text = (v: string | number | null | undefined): string | null =>
   v === null || v === undefined ? null : String(v);
 const int = (v: string | number | null | undefined): number | null =>
   typeof v === 'number' && Number.isInteger(v) ? v : null;
+
+/** The key rows of a document's shared extraction are stored under, or null for a real upload. */
+async function sharedOwnerOf(db: Db, docId: string): Promise<string | null> {
+  const [d] = await db
+    .select({ sha256: documents.sha256, source: batches.source })
+    .from(documents)
+    .innerJoin(batches, eq(batches.id, documents.batchId))
+    .where(eq(documents.id, docId));
+  const shared = (SHARED_SOURCES as readonly (string | null)[]).includes(d?.source ?? null);
+  return d?.sha256 && shared ? sharedOwner(d.sha256) : null;
+}
+
+type NewFieldRow = typeof fieldExtractions.$inferInsert;
+const COMPARED = [
+  'valueRaw',
+  'valueNorm',
+  'spanIds',
+  'page',
+  'bbox',
+  'confidence',
+  'grounded',
+  'failReason',
+] as const;
+
+/**
+ * The rows that are not already stored, or that differ from what is (a new model or code for the same
+ * prompt version): a batch that finds the document's rows unchanged writes none of them.
+ */
+async function changedRows<T extends NewFieldRow>(
+  db: Db,
+  owner: string,
+  promptVersion: string,
+  rows: T[],
+): Promise<T[]> {
+  const stored = await db
+    .select()
+    .from(fieldExtractions)
+    .where(
+      and(eq(fieldExtractions.invoiceId, owner), eq(fieldExtractions.promptVersion, promptVersion)),
+    );
+  const byKey = new Map(stored.map((r) => [`${r.lineNo}|${r.field}`, r]));
+  return rows.filter((r) => {
+    const old = byKey.get(`${r.lineNo}|${r.field}`);
+    return !old || COMPARED.some((k) => (old[k] ?? null) !== (r[k] ?? null));
+  });
+}
 
 /**
  * Writes one extraction: the header onto `invoices`, each line onto `invoice_lines`, and every
@@ -132,13 +186,22 @@ export async function saveExtraction(
     }),
   );
 
+  // A sample or showcase document's field rows are shared by every batch that has it (decision 0053):
+  // written once under the document's hash, and only the rows that differ from what is stored.
+  const owner = await sharedOwnerOf(db, o.docId);
   const fieldRows = await Promise.all(
     o.fields.map(async (f) => {
       const c = f.citation[0];
       const name = f.scope === 'hsn' ? `hsn.${f.field}` : f.field;
+      const rowOwner = owner ?? id;
       return {
-        id: await fieldExtractionId(id, f.scope === 'header' ? 0 : f.index, name, o.promptVersion),
-        invoiceId: id,
+        id: await fieldExtractionId(
+          rowOwner,
+          f.scope === 'header' ? 0 : f.index,
+          name,
+          o.promptVersion,
+        ),
+        invoiceId: rowOwner,
         lineNo: f.scope === 'header' ? 0 : f.index,
         field: name,
         valueRaw: f.raw,
@@ -154,6 +217,8 @@ export async function saveExtraction(
       };
     }),
   );
+
+  const toWrite = owner ? await changedRows(db, owner, o.promptVersion, fieldRows) : fieldRows;
 
   const stmts = [
     db
@@ -182,7 +247,7 @@ export async function saveExtraction(
           },
         }),
     ),
-    ...chunk(fieldRows, ROWS).map((rows) =>
+    ...chunk(toWrite, ROWS).map((rows) =>
       db
         .insert(fieldExtractions)
         .values(rows)

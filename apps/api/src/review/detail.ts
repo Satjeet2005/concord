@@ -13,7 +13,7 @@ import {
   decisions,
   documents,
   exceptions,
-  fieldExtractions,
+  type fieldExtractions,
   invoiceFailures,
   invoiceLines,
   invoices,
@@ -24,7 +24,7 @@ import {
   vendors,
 } from '../db/schema';
 import { spansKey } from '../parse/parse-document';
-import { effectiveFields, MANUAL } from '../pipeline/fields';
+import { effectiveFields, loadFieldRows, MANUAL } from '../pipeline/fields';
 import { isNumericField } from '../pipeline/rerun';
 import type { BlobStore } from '../storage';
 
@@ -101,10 +101,7 @@ export async function buildDetail(
   const [po] = inv.poId
     ? await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, inv.poId))
     : [];
-  const fields = effectiveFields(
-    [inv],
-    await db.select().from(fieldExtractions).where(eq(fieldExtractions.invoiceId, invoiceId)),
-  );
+  const fields = effectiveFields([inv], await loadFieldRows(db, [invoiceId]));
   const fixes = await db
     .select()
     .from(corrections)
