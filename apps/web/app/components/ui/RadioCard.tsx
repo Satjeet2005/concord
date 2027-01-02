@@ -1,4 +1,3 @@
-import { Sparkles } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { cn } from '../../lib/cn';
 
@@ -46,7 +45,7 @@ export function RadioCard({
       />
       {suggested && (
         <span className="mb-1 inline-flex w-fit items-center gap-1 rounded-full bg-action-wash px-2 py-0.5 text-[11.5px] font-medium text-action-ink">
-          <Sparkles aria-hidden="true" className="size-3" /> Concord suggests
+          Concord suggests
         </span>
       )}
       <span className="text-[14px] font-medium text-ink">{title}</span>

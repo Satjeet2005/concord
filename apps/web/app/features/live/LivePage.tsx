@@ -9,8 +9,10 @@ import { ConnectionBanner, QuotaBanner } from '../../components/shell/Banners';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Eyebrow } from '../../components/ui/Eyebrow';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { StatusPill } from '../../components/ui/StatusPill';
 import { useBatchSource, useCurrentBatchId, useInvoiceList } from '../../data/hooks';
+import { useVisitorToken } from '../../lib/batch';
 import { STATUS_LABEL } from '../../lib/codes';
 import { formatInr } from '../../lib/money';
 import { useSession } from '../../lib/session';
@@ -32,6 +34,8 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
   const { batchId, isFixture } = useCurrentBatchId();
   const list = useInvoiceList(batchId);
   const source = useBatchSource(batchId);
+  // A sample batch this session just started: its visitor token is stored before Live opens.
+  const visitorToken = useVisitorToken(batchId);
   const reload = useRef(list.reload);
   reload.current = list.reload;
   const live = useBatch({
@@ -70,6 +74,7 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
   const c = st?.counts;
   const quota = docs.some(([, d]) => d.error?.includes('QUOTA'));
   const state = st?.status ?? 'idle';
+  const preparing = !st && (source === 'sample' || visitorToken !== null);
   const stateLabel = {
     idle: 'Waiting',
     processing: 'Processing',
@@ -91,7 +96,11 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-3">
               <h2 className="text-hero font-medium tracking-[-0.025em] text-ink">
-                {st ? `${doneDocs} of ${docs.length} documents read` : 'Connecting…'}
+                {st
+                  ? `${doneDocs} of ${docs.length} documents read`
+                  : preparing
+                    ? 'Preparing your sample batch…'
+                    : 'Connecting…'}
               </h2>
               <StatusPill
                 tone={state === 'done' ? 'proven' : state === 'failed' ? 'blocked' : 'action'}
@@ -164,9 +173,22 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
           <GanttHeader stages={STAGES.map((s) => STAGE_LABEL[s])} last="Evidence" />
         )}
         {docs.length === 0 ? (
-          <p className="px-6 py-10 text-center text-[13.5px] text-ink-secondary">
-            {st ? 'No documents in this batch yet.' : 'Waiting for the first update…'}
-          </p>
+          <div aria-busy={!st} className="space-y-3 px-6 py-8">
+            {!st && (
+              <>
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+              </>
+            )}
+            <p className="text-center text-[13.5px] text-ink-secondary">
+              {st
+                ? 'No documents in this batch yet.'
+                : preparing
+                  ? 'Preparing your sample batch…'
+                  : 'Waiting for the first update…'}
+            </p>
+          </div>
         ) : (
           <ul className="list-none divide-y divide-row-border p-0">
             {docs.map(([docId, d]) => {
