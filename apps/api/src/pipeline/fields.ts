@@ -6,19 +6,19 @@ type FieldRow = typeof fieldExtractions.$inferSelect;
 type InvRow = typeof invoices.$inferSelect;
 
 /**
- * Batches whose documents share their extraction rows (decision 0053): the sample batches and the
- * showcase. A document's `field_extractions` are written once, under `@doc:{sha256}`, and every such
+ * Batches whose documents share their extraction rows (decision 0053): the sample batches (the
+ * showcase is one of them). A document's `field_extractions` are written once, under `@doc:{sha256}`, and every such
  * batch reads them from there; invoice-level state (status, lines, exceptions, decisions) stays per
  * batch. Real uploads never share.
  */
-export const SHARED_SOURCES = ['sample', 'showcase'] as const;
+export const SHARED_SOURCES = ['sample'] as const;
 export const SHARED_PREFIX = '@doc:';
 /** The `invoice_id` the shared rows of a document are stored under. */
 export const sharedOwner = (sha256: string): string => `${SHARED_PREFIX}${sha256}`;
 
 /**
  * The field rows of these invoices, as if each invoice owned them: its own rows (a person's
- * corrections, and rows written before sharing) plus, for an invoice of a sample or showcase batch,
+ * corrections, and rows written before sharing) plus, for an invoice of a sample batch,
  * the shared rows of its document stamped with the invoice's id. An own row wins over a shared row with
  * the same line, field and version. `only` narrows by field and line, as the callers' queries did.
  */

@@ -163,9 +163,7 @@ export class BatchAgent extends Agent<Env, BatchState> {
     const row = await this.env.DB.prepare('SELECT source FROM batches WHERE id = ?1')
       .bind(batchId)
       .first<{ source: string }>();
-    return row?.source === 'sample' || row?.source === 'showcase'
-      ? SAMPLE_WATCH_SECONDS
-      : UPLOAD_WATCH_SECONDS;
+    return row?.source === 'sample' ? SAMPLE_WATCH_SECONDS : UPLOAD_WATCH_SECONDS;
   }
 
   /**

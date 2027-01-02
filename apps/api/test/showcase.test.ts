@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { app } from '../src/app';
 import { setEventPublisher } from '../src/routes/invoices';
 import { SHOWCASE_PREFIX, SHOWCASE_READABLE } from '../src/routes/showcase';
+import { registerShowcase, SHOWCASE_READ_ONLY } from '../src/showcase';
 import { openDb } from './helpers/d1';
 import { CI, type Fakes, fakePdf, makeEnv, TOKENS } from './helpers/env';
 
@@ -55,6 +56,7 @@ async function boot(limits?: unknown) {
     'invoice_lines',
     'invoices',
     'documents',
+    'showcase',
     'batches',
     'blobs',
     'request_counters',
@@ -83,13 +85,18 @@ const json = { 'content-type': 'application/json' };
 const approve = { action: 'approve', reviewMs: 1000, expectedStatus: 'ready' };
 
 /** A batch of one ready invoice (₹50,000, needs a manager) with a PDF and an open exception. */
-async function batchWith(id: string, source: 'showcase' | 'sample' | 'upload') {
+async function batchWith(id: string, kind: 'showcase' | 'sample' | 'upload') {
+  // The showcase is an ordinary sample batch; a row in `showcase` is what makes it the showcase.
+  const source = kind === 'upload' ? 'upload' : 'sample';
   await run(
     "INSERT INTO batches (id, name, source, status, doc_count, created_at) VALUES (?1, ?2, ?3, 'done', 1, 1000)",
     id,
-    `${source} batch`,
+    `${kind} batch`,
     source,
   );
+  if (kind === 'showcase') {
+    await run('INSERT INTO showcase (batch_id, created_at) VALUES (?1, 1000)', id);
+  }
   await run(
     "INSERT INTO documents (id, batch_id, filename, kind, blob_key, created_at) VALUES (?1, ?2, 'a.pdf', 'invoice', 'samples/c_0001/invoice_1.pdf', 1)",
     `doc_${id}`,
@@ -249,8 +256,37 @@ describe('the showcase is never writable', () => {
         ...(r.method === 'GET' || r.method === 'HEAD' ? {} : { body: '{}' }),
       });
       expect([403, 404], `${r.method} ${path}`).toContain(res.status);
+      // The guard itself says no, before any handler: a write is 403 "read-only", a GET that is not on
+      // the list is 404 "not part of the showcase" (a handler's own 403/404 would read differently).
+      const body = (await res.json()) as { detail: string };
+      expect(body.detail, `${r.method} ${path}`).toBe(
+        r.method === 'GET' || r.method === 'HEAD'
+          ? 'That route is not part of the showcase.'
+          : SHOWCASE_READ_ONLY,
+      );
     }
     expect(await snapshot()).toEqual(before);
+  });
+
+  it('404s a GET that is not on the list, with the guard’s own answer, whatever the path', async () => {
+    for (const path of [
+      '/v1/showcase/batches',
+      '/v1/showcase/batches/sc/events',
+      '/v1/showcase/batches/sc/invoices/extra',
+      '/v1/showcase/invoices',
+      '/v1/showcase/invoices/sc/decisions',
+      '/v1/showcase/documents/sc',
+      '/v1/showcase/metrics',
+      '/v1/showcase/eval/runs',
+      '/v1/showcase/ask',
+      '/v1/showcase/agents/batch-agent/sc',
+    ]) {
+      const res = await req(path);
+      expect(res.status, path).toBe(404);
+      expect(((await res.json()) as { detail: string }).detail, path).toBe(
+        'That route is not part of the showcase.',
+      );
+    }
   });
 
   it('refuses a decision, a reprocess, a field fix, a file and a start on the showcase through the normal routes, whoever asks', async () => {
@@ -340,9 +376,11 @@ describe('creating the showcase (CI token, internal budget)', () => {
     const res = await create();
     expect(res.status).toBe(202);
     const { batchId } = (await res.json()) as { batchId: string };
+    // An ordinary sample batch, listed in `showcase`.
     expect(
-      await n(`SELECT count(*) AS n FROM batches WHERE source = 'showcase' AND id = '${batchId}'`),
+      await n(`SELECT count(*) AS n FROM batches WHERE source = 'sample' AND id = '${batchId}'`),
     ).toBe(1);
+    expect(await n(`SELECT count(*) AS n FROM showcase WHERE batch_id = '${batchId}'`)).toBe(1);
     const sum = async (scope: string) =>
       await n(`SELECT coalesce(sum(count), 0) AS n FROM request_counters WHERE scope = '${scope}'`);
     expect(await sum('sample:internal:day')).toBe(1);
@@ -366,6 +404,37 @@ describe('creating the showcase (CI token, internal budget)', () => {
     ).toBe(1);
   });
 
+  it('has at most one row in the showcase table, whoever registers and however often', async () => {
+    const first = (await (await create()).json()) as { batchId: string };
+    expect((await create()).status).toBe(409);
+    expect((await create()).status).toBe(409);
+    expect(await n('SELECT count(*) AS n FROM showcase')).toBe(1);
+    // The write itself refuses a second row (a second caller racing past the check).
+    await run(
+      "INSERT INTO batches (id, source, status, created_at) VALUES ('other','sample','done',1)",
+    );
+    expect(await registerShowcase(f.env, 'other')).toBe(false);
+    expect(await registerShowcase(f.env, first.batchId)).toBe(false);
+    expect(await n('SELECT count(*) AS n FROM showcase')).toBe(1);
+    expect(await n(`SELECT count(*) AS n FROM showcase WHERE batch_id = '${first.batchId}'`)).toBe(
+      1,
+    );
+    // And the first one registers when the table is empty.
+    await run('DELETE FROM showcase');
+    expect(await registerShowcase(f.env, 'other')).toBe(true);
+    expect(await (await req('/v1/showcase')).json()).toMatchObject({ batchId: 'other' });
+  });
+
+  it('the table points at a real batch, once', async () => {
+    await expect(
+      run("INSERT INTO showcase (batch_id, created_at) VALUES ('nope', 1)"),
+    ).rejects.toThrow();
+    await batchWith('sc', 'showcase');
+    await expect(
+      run("INSERT INTO showcase (batch_id, created_at) VALUES ('sc', 2)"),
+    ).rejects.toThrow();
+  });
+
   it('is refused when the internal budget is used up, and then leaves no batch', async () => {
     await boot({
       version: 1,
@@ -375,7 +444,8 @@ describe('creating the showcase (CI token, internal budget)', () => {
     const res = await create();
     expect(res.status).toBe(429);
     expect(await res.json()).toMatchObject({ scope: 'internal-daily' });
-    expect(await n("SELECT count(*) AS n FROM batches WHERE source = 'showcase'")).toBe(0);
+    expect(await n('SELECT count(*) AS n FROM showcase')).toBe(0);
+    expect(await n('SELECT count(*) AS n FROM batches')).toBe(1); // only the internal sample batch that used the slot
   });
 });
 

@@ -32,7 +32,7 @@ import {
   samplesLoaded,
 } from '../sample-batch';
 import { sha256HexBytes } from '../security';
-import { nextUtcMidnight, SHOWCASE_READ_ONLY, showcaseBatch } from '../showcase';
+import { isShowcaseBatch, nextUtcMidnight, SHOWCASE_READ_ONLY, showcaseBatch } from '../showcase';
 import { D1BlobStore, readLimited } from '../storage';
 import { timing } from '../timing';
 import { reviewDeps } from './invoices';
@@ -163,7 +163,9 @@ export const batchRoutes = new Hono<UserVars>()
     const batchId = c.req.param('id');
     const [batch] = await db.select().from(batches).where(eq(batches.id, batchId));
     if (!batch) return problem(c, 404, 'NOT_FOUND', 'No such batch.');
-    if (batch.source === 'showcase') return problem(c, 403, 'FORBIDDEN_ROLE', SHOWCASE_READ_ONLY);
+    if (await isShowcaseBatch(c.env, batchId)) {
+      return problem(c, 403, 'FORBIDDEN_ROLE', SHOWCASE_READ_ONLY);
+    }
     if (batch.status !== null) {
       return problem(
         c,
@@ -242,7 +244,9 @@ export const batchRoutes = new Hono<UserVars>()
     const batchId = c.req.param('id');
     const [batch] = await db.select().from(batches).where(eq(batches.id, batchId));
     if (!batch) return problem(c, 404, 'NOT_FOUND', 'No such batch.');
-    if (batch.source === 'showcase') return problem(c, 403, 'FORBIDDEN_ROLE', SHOWCASE_READ_ONLY);
+    if (await isShowcaseBatch(c.env, batchId)) {
+      return problem(c, 403, 'FORBIDDEN_ROLE', SHOWCASE_READ_ONLY);
+    }
     if (batch.status === 'processing') {
       return c.json({ batchId, workflowId: batch.workflowId ?? batchId }, 202);
     }
@@ -345,8 +349,7 @@ export const batchRoutes = new Hono<UserVars>()
     const body: Batch = {
       id: b.id,
       name: b.name,
-      // The showcase is a kept sample batch: it reports `sample`, so a client labels it as one (decision 0054).
-      source: (b.source === 'showcase' ? 'sample' : b.source) as Batch['source'],
+      source: b.source as Batch['source'],
       status: (b.status ?? 'created') as Batch['status'],
       workflowId: b.workflowId,
       createdAt: b.createdAt,

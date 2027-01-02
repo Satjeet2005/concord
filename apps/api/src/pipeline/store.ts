@@ -186,7 +186,7 @@ export async function saveExtraction(
     }),
   );
 
-  // A sample or showcase document's field rows are shared by every batch that has it (decision 0053):
+  // A sample document's field rows are shared by every batch that has it (decision 0053):
   // written once under the document's hash, and only the rows that differ from what is stored.
   const owner = await sharedOwnerOf(db, o.docId);
   const fieldRows = await Promise.all(

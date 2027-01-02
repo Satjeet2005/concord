@@ -6,7 +6,7 @@ import { batches } from '../db/schema';
 import { publicIpLimit, takeDailySample } from '../limits';
 import { problem } from '../problem';
 import { samplesLoaded } from '../sample-batch';
-import { nextUtcMidnight, SHOWCASE_READ_ONLY, showcaseBatch } from '../showcase';
+import { nextUtcMidnight, registerShowcase, SHOWCASE_READ_ONLY, showcaseBatch } from '../showcase';
 import { batchRoutes, startInBackground } from './batches';
 import { documentRoutes } from './documents';
 import { invoiceRoutes } from './invoices';
@@ -82,15 +82,24 @@ export const showcaseRoutes = new Hono<UserVars>()
       );
     }
     const batchId = await detId('bat', crypto.randomUUID());
+    // An ordinary sample batch; the row in `showcase` is what makes it the showcase.
     await makeDb(c.env.DB).insert(batches).values({
       id: batchId,
       name: 'Showcase batch',
-      source: 'showcase',
+      source: 'sample',
       status: 'processing',
       workflowId: batchId,
       docCount: 0,
       createdAt: now,
     });
+    if (!(await registerShowcase(c.env, batchId, now))) {
+      // Another call registered one between the check above and here: this batch is an orphan sample
+      // that the cleanup removes, and the answer is the same 409.
+      const other = await showcaseBatch(c.env);
+      return problem(c, 409, 'INVALID_STATE', 'The showcase batch already exists.', {
+        batchId: other?.id,
+      });
+    }
     await startInBackground(c, batchId);
     return c.json({ batchId }, 202);
   })

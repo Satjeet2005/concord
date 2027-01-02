@@ -38,10 +38,23 @@ export const batches = sqliteTable(
     completedAt: integer('completed_at'),
   },
   (t) => [
-    check('batches_source', sql`${t.source} IN ('upload','sample','showcase')`),
+    check('batches_source', sql`${t.source} IN ('upload','sample')`),
     check('batches_status', sql`${t.status} IN ('processing','done','failed')`),
   ],
 );
+
+/**
+ * The showcase batch (decision 0054): a permanent, pre-reconciled sample batch that anyone can read.
+ * It stays an ordinary `sample` batch in `batches`; being listed here is what makes it the showcase
+ * (read routes, write and Ask refusals, no cleanup, no hold sweep). At most one row, enforced where it
+ * is written (`registerShowcase`).
+ */
+export const showcase = sqliteTable('showcase', {
+  batchId: text('batch_id')
+    .primaryKey()
+    .references(() => batches.id),
+  createdAt: integer('created_at').notNull(),
+});
 
 export const documents = sqliteTable(
   'documents',

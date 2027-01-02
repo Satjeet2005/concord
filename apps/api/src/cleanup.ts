@@ -5,7 +5,9 @@ export const SAMPLE_TTL_MS = 24 * 60 * 60 * 1000;
 /** Per-minute budget rows are read for one minute only; a day is plenty. */
 const RPM_ROW_TTL_MS = 24 * 60 * 60 * 1000;
 
-const IDS = "SELECT id FROM batches WHERE source = 'sample' AND created_at < ?1";
+/** Sample batches past their 24 hours, except the showcase, which is kept for good (decision 0054). */
+const DUE = "source = 'sample' AND created_at < ?1 AND id NOT IN (SELECT batch_id FROM showcase)";
+const IDS = `SELECT id FROM batches WHERE ${DUE}`;
 const INVOICES = `SELECT id FROM invoices WHERE batch_id IN (${IDS})`;
 
 /**
@@ -38,7 +40,7 @@ export async function cleanupSamples(
       `DELETE FROM request_counters WHERE scope = 'batch:gemini' AND bucket IN (${IDS})`,
       `DELETE FROM invoices WHERE batch_id IN (${IDS})`,
       `DELETE FROM documents WHERE batch_id IN (${IDS})`,
-      `DELETE FROM batches WHERE source = 'sample' AND created_at < ?1`,
+      `DELETE FROM batches WHERE ${DUE}`,
     ];
     await db.batch(stmts.map((s) => db.prepare(s).bind(cutoff)));
   }
