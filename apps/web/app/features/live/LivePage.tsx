@@ -1,4 +1,4 @@
-import { Activity, ArrowRight, ArrowUpRight, Inbox } from 'lucide-react';
+import { Activity, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router';
 import { GanttHeader, GanttRow } from '../../components/data/GanttRow';

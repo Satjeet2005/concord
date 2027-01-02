@@ -48,6 +48,7 @@ export function IndexOverlay({ open, onClose }: { open: boolean; onClose: () => 
             ref={closeRef}
             type="button"
             onClick={onClose}
+            data-cursor="Close"
             aria-label="Close the screen index"
             className="inline-flex h-[38px] items-center gap-2 rounded-full border border-border bg-surface px-3.5 text-[12.5px] shadow-pill"
           >

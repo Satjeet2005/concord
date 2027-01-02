@@ -6,11 +6,10 @@ import { Brand } from './Brand';
 import { Cursor } from './Cursor';
 import { Hotspots } from './Hotspots';
 import { IndexOverlay } from './IndexOverlay';
-import { InfoModal } from './InfoModal';
 import { Stage } from './Stage';
 import { stats } from './stats';
 import { Trace } from './Trace';
-import { usePrefersReducedMotion, useScene } from './useScene';
+import { useCoarsePointer, usePrefersReducedMotion, useScene } from './useScene';
 
 const delay = (s: number) => ({ '--reveal-delay': `${s}s` }) as CSSProperties;
 
@@ -43,11 +42,11 @@ export function LandingPage() {
   const reduced = usePrefersReducedMotion();
   // Motion follows prefers-reduced-motion and nothing else.
   const motion = !reduced;
+  const coarse = useCoarsePointer();
   const scene = useScene(motion);
   const magnet = useMagnetic(motion);
   const [mode, setMode] = useState<'overview' | 'trace'>('overview');
   const [indexOpen, setIndexOpen] = useState(false);
-  const [modal, setModal] = useState<'demo' | null>(null);
   const cta = useSampleBatch();
   const hero = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -61,13 +60,13 @@ export function LandingPage() {
     return () => m.removeEventListener('change', on);
   }, []);
 
-  // Esc leaves trace mode (overlay and modal handle their own Esc first).
+  // Esc leaves trace mode (the index overlay handles its own Esc first).
   useEffect(() => {
-    if (mode !== 'trace' || indexOpen || modal) return;
+    if (mode !== 'trace' || indexOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMode('overview');
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [mode, indexOpen, modal]);
+  }, [mode, indexOpen]);
 
   // Headline counter-parallax.
   useEffect(() => {
@@ -85,9 +84,9 @@ export function LandingPage() {
       className={`${motion ? 'motion-on' : ''} relative min-h-dvh text-ink md:h-dvh md:overflow-hidden`}
     >
       <Stage scene={scene} motion={motion} />
-      <Hotspots visible={!trace} onOpen={() => setModal('demo')} />
+      <Hotspots visible={!trace} />
       <Trace scene={scene} motion={motion} active={trace} onBack={() => setMode('overview')} />
-      {motion && <Cursor scene={scene} kind={trace ? 'ring' : 'lens'} />}
+      {motion && !coarse && <Cursor scene={scene} kind={trace ? 'ring' : 'lens'} />}
 
       <div className="pointer-events-none relative z-20 flex min-h-dvh flex-col justify-between px-6 py-6 sm:px-10 sm:py-8 md:fixed md:inset-0">
         <header className="pointer-events-auto flex items-center justify-between">
@@ -95,13 +94,8 @@ export function LandingPage() {
           <nav className="flex items-center gap-5 sm:gap-7" aria-label="Landing">
             <button
               type="button"
-              onClick={() => setModal('demo')}
-              className="hidden cursor-pointer border-0 bg-transparent text-[13.5px] text-ink/80 transition-colors hover:text-ink sm:inline-block"
-            >
-              Live demo
-            </button>
-            <button
-              type="button"
+              data-cursor="3-Way"
+              aria-label="How matching works, 3-way trace"
               onClick={() => setMode('trace')}
               className="hidden cursor-pointer border-0 bg-transparent text-[13.5px] text-ink-body transition-colors hover:text-ink md:inline-block"
             >
@@ -110,6 +104,7 @@ export function LandingPage() {
             <button
               ref={magnet}
               type="button"
+              data-cursor="Index"
               aria-label="Open the screen index"
               onClick={() => setIndexOpen(true)}
               className="flex size-[42px] cursor-pointer items-center justify-center gap-1 rounded-full border-0 bg-surface/95 shadow-pill transition-[transform,box-shadow] hover:bg-surface"
@@ -173,6 +168,7 @@ export function LandingPage() {
             <div className="landing-reveal mt-8 flex justify-center" style={delay(0.32)}>
               <button
                 type="button"
+                data-cursor="Run"
                 disabled={cta.sampling}
                 aria-busy={cta.sampling}
                 onClick={() => void cta.sample()}
@@ -212,7 +208,6 @@ export function LandingPage() {
       </div>
 
       <IndexOverlay open={indexOpen} onClose={() => setIndexOpen(false)} />
-      <InfoModal which={modal} onClose={() => setModal(null)} />
     </div>
   );
 }

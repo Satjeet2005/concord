@@ -7,8 +7,12 @@
   },
   "falseApprovals": 0,
   "gatesPassed": true,
+  "heldOut": {
+    "source": "docs/evals/t26b/20261229T083549Z_7c5eb43.json",
+    "invoices": 109,
+    "falseApprovals": 0
+  },
   "sample": {
-    "cases": 12,
     "files": 40
   },
   "timing": {

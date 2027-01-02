@@ -13,6 +13,8 @@ export function Brand({ onClick }: { onClick?: () => void }) {
   return onClick ? (
     <button
       type="button"
+      data-cursor="Home"
+      aria-label="Concord home"
       onClick={onClick}
       className="inline-flex cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0"
     >

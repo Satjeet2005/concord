@@ -7,7 +7,8 @@
  * The sample batch and the price-variance trace case come from the generator output (dev split,
  * CONCORD_DATAGEN_OUT, default ../concord/datagen/out): the generator output is not committed, so when
  * it is missing the `sample` and `trace` blocks already in the JSON are kept. A test fails if the eval
- * block drifts from the baseline. The test split is never read.
+ * block drifts from the baseline. The `heldOut` block comes from the committed T-26b report (the
+ * official held-out run, not the post-fix re-score). The test split's data is never read here.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -45,6 +46,27 @@ function readSoak() {
   if (!p50?.[1]) throw new Error(`${note}: the p50 row was not found`);
   return { replayP50Seconds: Number(p50[1]), replaySource: note };
 }
+/**
+ * The held-out result: the official T-26b run (fresh seed, code frozen before the split was read),
+ * never the post-fix re-score (`postfix-rescore_*`, not held-out). Read from the committed report.
+ */
+function readHeldOut() {
+  const dir = join(repo, 'docs/evals/t26b');
+  const name = readdirSync(dir)
+    .filter((f) => f.endsWith('.json') && !f.startsWith('postfix-rescore'))
+    .sort()[0];
+  if (!name) throw new Error('docs/evals/t26b: the official T-26b report was not found');
+  const r = JSON.parse(readFileSync(join(dir, name), 'utf8')) as {
+    split: string;
+    metrics: { invoices: number; false_approval_cases: unknown[] };
+  };
+  if (r.split !== 'test') throw new Error(`${name}: expected the test split, got ${r.split}`);
+  return {
+    source: `docs/evals/t26b/${name}`,
+    invoices: r.metrics.invoices,
+    falseApprovals: r.metrics.false_approval_cases.length,
+  };
+}
 const prev = existsSync(outFile) ? JSON.parse(readFileSync(outFile, 'utf8')) : {};
 const out: Record<string, unknown> = {
   split: 'dev',
@@ -55,7 +77,8 @@ const out: Record<string, unknown> = {
   },
   falseApprovals: baseline.counts.false_approvals,
   gatesPassed: Object.values(baseline.gates).every(Boolean),
-  sample: prev.sample ?? null,
+  heldOut: readHeldOut(),
+  sample: prev.sample ? { files: prev.sample.files } : null,
   // The replay figure is the p50 row of the backend's soak note; when the note is not in this checkout the previous JSON's figure is kept.
   timing: (() => {
     const t = readTiming() ?? prev.timing ?? null;
@@ -116,7 +139,7 @@ if (existsSync(join(dataDir, 'labels'))) {
     const dir = join(dataDir, 'docs', l.caseId);
     return n + (existsSync(dir) ? readdirSync(dir).filter((x) => x.endsWith('.pdf')).length : 0);
   }, 0);
-  out.sample = { cases: chosen.length, files };
+  out.sample = { files };
 
   const all = labels.flatMap((l) => l.invoices);
   out.codes = new Set(all.flatMap((i) => i.expectedExceptions.map((e) => e.code))).size;
