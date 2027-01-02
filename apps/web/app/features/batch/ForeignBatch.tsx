@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { useBatchAccess } from '../../data/hooks';
+import { SampleIcon } from '../drop/SampleIcon';
 import { useSampleBatch } from '../drop/useSampleBatch';
 
 /**
@@ -17,7 +18,12 @@ export function ForeignBatch() {
       icon={Lock}
       title="This sample batch belongs to another session"
       action={
-        <Button variant="cta" onClick={sample} disabled={sampling}>
+        <Button
+          variant="cta"
+          onClick={sample}
+          disabled={sampling}
+          icon={<SampleIcon sampling={sampling} />}
+        >
           {sampling ? 'Starting…' : 'Run your own sample batch'}
         </Button>
       }
@@ -45,8 +51,13 @@ export function NoBatch({ title, children }: { title: string; children: ReactNod
       icon={Inbox}
       title={title}
       action={
-        <Button variant="cta" onClick={sample} disabled={sampling}>
-          {sampling ? 'Loading the sample…' : 'Run the sample batch'}
+        <Button
+          variant="cta"
+          onClick={sample}
+          disabled={sampling}
+          icon={<SampleIcon sampling={sampling} />}
+        >
+          {sampling ? 'Starting…' : 'Run the sample batch'}
         </Button>
       }
     >

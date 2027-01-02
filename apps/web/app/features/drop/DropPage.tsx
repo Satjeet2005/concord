@@ -1,5 +1,5 @@
 import { MAX_BLOB_BYTES } from '@concord/contracts';
-import { ArrowUp, FileText, FolderUp, Play, RotateCw, X } from 'lucide-react';
+import { ArrowUp, FileText, FolderUp, RotateCw, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '../../components/ui/Button';
@@ -10,6 +10,7 @@ import { StatusPill } from '../../components/ui/StatusPill';
 import { setCurrentBatchId } from '../../lib/batch';
 import { cn } from '../../lib/cn';
 import { useSession } from '../../lib/session';
+import { SampleIcon } from './SampleIcon';
 import { useSampleBatch } from './useSampleBatch';
 import { type UploadItem, useUploads } from './useUploads';
 
@@ -171,9 +172,9 @@ export function DropPage() {
               onClick={() => void sample()}
               aria-keyshortcuts="Enter"
               keyHint={sampling ? undefined : <Keycap tone="white">↵</Keycap>}
-              icon={<Play aria-hidden="true" className="size-4" />}
+              icon={<SampleIcon sampling={sampling} />}
             >
-              {sampling ? 'Loading the sample…' : 'Load sample batch'}
+              {sampling ? 'Starting…' : 'Load sample batch'}
             </Button>
             {admin && (
               <Button size="lg" onClick={() => input.current?.click()}>
