@@ -8,8 +8,7 @@ export interface Timing {
   header(): string;
 }
 
-export function timing(): Timing {
-  const start = Date.now();
+export function timing(start = Date.now()): Timing {
   const marks: [string, number][] = [];
   return {
     async lap(name, work) {

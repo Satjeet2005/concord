@@ -120,6 +120,9 @@ export async function startBatch(
   return { workflowId: batchId, timings };
 }
 
+/** When each sample request reached the Worker, so `Server-Timing` counts the limit middleware too. */
+const arrived = new WeakMap<Request, number>();
+
 export const batchRoutes = new Hono<UserVars>()
   .post('/', requireUser, async (c) => {
     const parsed = CreateBatchBody.safeParse(await c.req.json().catch(() => ({})));
@@ -240,54 +243,63 @@ export const batchRoutes = new Hono<UserVars>()
   })
 
   // Public: a demo visitor loads the sample batch with one call (US-01). Limited per IP.
-  .post('/sample', sampleIpLimit, async (c) => {
-    const t = timing();
-    if (!(await t.lap('samples', () => samplesLoaded(c.env)))) {
-      return problem(c, 409, 'INVALID_STATE', 'The sample files are not loaded on this server.');
-    }
-    // The daily cap protects the model quota from many visitors; only a batch that will start counts.
-    if (!(await t.lap('cap', () => takeDailySample(c.env)))) {
-      return problem(
-        c,
-        429,
-        'RATE_LIMITED',
-        'The sample batch has reached its daily limit; try again tomorrow.',
-        { scope: 'daily' },
-        { 'retry-after': '3600' },
-      );
-    }
-    const batchId = await detId('bat', crypto.randomUUID());
-    // The batch row and the token are all the answer needs (decision 0050). The row is already
-    // `processing`: its documents and Workflows follow in the background, and Live shows them arrive.
-    const [, visitorToken] = await Promise.all([
-      t.lap('batch_insert', () =>
-        makeDb(c.env.DB).insert(batches).values({
-          id: batchId,
-          name: 'Sample batch',
-          source: 'sample',
-          status: 'processing',
-          workflowId: batchId,
-          docCount: 0,
-          createdAt: Date.now(),
-        }),
-      ),
-      t.lap('token', () => issueVisitorToken(c.env, batchId)),
-    ]);
-    const started = sampleStarter(c.env, batchId).catch(async (e) => {
-      console.log(
-        JSON.stringify({ ev: 'sample_start_failed', batchId, error: String(e).slice(0, 300) }),
-      );
-      await failSampleBatch(c.env, batchId);
-    });
-    try {
-      c.executionCtx.waitUntil(started);
-    } catch {
-      // No execution context (a test calling the app directly): finish before answering.
-      await started;
-    }
-    c.header('Server-Timing', t.header());
-    return c.json({ batchId, visitorToken }, 202);
-  })
+  .post(
+    '/sample',
+    async (c, next) => {
+      arrived.set(c.req.raw, Date.now());
+      await next();
+    },
+    sampleIpLimit,
+    async (c) => {
+      const t = timing(arrived.get(c.req.raw));
+      t.add('limit', Date.now() - (arrived.get(c.req.raw) ?? Date.now()));
+      if (!(await t.lap('samples', () => samplesLoaded(c.env)))) {
+        return problem(c, 409, 'INVALID_STATE', 'The sample files are not loaded on this server.');
+      }
+      // The daily cap protects the model quota from many visitors; only a batch that will start counts.
+      if (!(await t.lap('cap', () => takeDailySample(c.env)))) {
+        return problem(
+          c,
+          429,
+          'RATE_LIMITED',
+          'The sample batch has reached its daily limit; try again tomorrow.',
+          { scope: 'daily' },
+          { 'retry-after': '3600' },
+        );
+      }
+      const batchId = await detId('bat', crypto.randomUUID());
+      // The batch row and the token are all the answer needs (decision 0050). The row is already
+      // `processing`: its documents and Workflows follow in the background, and Live shows them arrive.
+      const [, visitorToken] = await Promise.all([
+        t.lap('batch_insert', () =>
+          makeDb(c.env.DB).insert(batches).values({
+            id: batchId,
+            name: 'Sample batch',
+            source: 'sample',
+            status: 'processing',
+            workflowId: batchId,
+            docCount: 0,
+            createdAt: Date.now(),
+          }),
+        ),
+        t.lap('token', () => issueVisitorToken(c.env, batchId)),
+      ]);
+      const started = sampleStarter(c.env, batchId).catch(async (e) => {
+        console.log(
+          JSON.stringify({ ev: 'sample_start_failed', batchId, error: String(e).slice(0, 300) }),
+        );
+        await failSampleBatch(c.env, batchId);
+      });
+      try {
+        c.executionCtx.waitUntil(started);
+      } catch {
+        // No execution context (a test calling the app directly): finish before answering.
+        await started;
+      }
+      c.header('Server-Timing', t.header());
+      return c.json({ batchId, visitorToken }, 202);
+    },
+  )
 
   .get('/:id', requireUserOrVisitor, async (c) => {
     const db = makeDb(c.env.DB);
