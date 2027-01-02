@@ -154,7 +154,7 @@ export const LimitsConfig = z.object({
      * they never take a public slot. Public and internal together stay within the write budget
      * (decision 0052).
      */
-    internalBatchesPerDay: PosInt.default(10),
+    internalBatchesPerDay: PosInt.default(6),
   }),
   /** A hard cap on provider requests one batch may make across all its Workflow instances (a cache hit is refunded). */
   batch: z.object({ geminiRequests: PosInt }).default({ geminiRequests: 80 }),

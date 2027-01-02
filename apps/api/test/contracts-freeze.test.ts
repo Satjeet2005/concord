@@ -38,6 +38,6 @@ describe('contracts freeze', () => {
   });
   it('pins every exported schema', () => {
     expect(all.length).toBeGreaterThan(60);
-    expect(hash(all)).toBe('322c92d3375746c5d5aef8274be29d5fdb1f5289ab72da07ae0704177491aa9b');
+    expect(hash(all)).toBe('e74f65fcf8b61b41d7b22e7cb8e8af78d73035e9d957f6751c74e686e1422afc');
   });
 });

@@ -61,11 +61,22 @@ async function retryNetwork<T>(what: string, once: () => Promise<T>): Promise<T>
 }
 
 async function api(path: string, token: string | null, init: RequestInit = {}, role?: string) {
+  const method = init.method ?? 'GET';
+  // The CI token is for the sample POST and nothing else: every later step must use the visitor token,
+  // as a visitor's browser would. A slip fails the run here instead of passing on a stronger token.
+  if (
+    token !== null &&
+    token === ciToken &&
+    !(method === 'POST' && path === '/v1/batches/sample')
+  ) {
+    throw new Error(
+      `the CI token may only be sent on POST /v1/batches/sample, not ${method} ${path}`,
+    );
+  }
   const headers = new Headers(init.headers);
   if (token) headers.set('authorization', `Bearer ${token}`);
   if (role) headers.set('x-concord-role', role);
   if (init.body) headers.set('content-type', 'application/json');
-  const method = init.method ?? 'GET';
   const call = () => fetch(`${base}${path}`, { ...init, headers });
   if (method === 'GET') return retryNetwork(`GET ${path}`, call);
   // POST and the rest: one attempt. A network error here is reported, never retried.
@@ -120,6 +131,10 @@ async function main() {
     'response carries visitorToken',
   );
   if (!visitorToken) return;
+  step(
+    visitorToken.startsWith('vis_') && visitorToken !== ciToken,
+    'the token is a visitor token (vis_...), not the CI token; every step below uses it',
+  );
 
   // 3. The token is scoped: no token, another batch, and an unlisted route are refused.
   step((await api(`/v1/batches/${batchId}`, null)).status === 401, 'no token: 401');
@@ -146,12 +161,13 @@ async function main() {
   });
   step(!anonOpened, 'socket without a token is refused');
   const frames: number[] = [];
-  let ws = new WebSocket(wsUrl, ['concord.v1', `bearer.${visitorToken}`]);
+  const wsProtocols = ['concord.v1', `bearer.${visitorToken}`];
+  let ws = new WebSocket(wsUrl, wsProtocols);
   let opened = false;
   for (let attempt = 1; attempt <= ATTEMPTS && !opened; attempt++) {
     if (attempt > 1) {
       await sleep(1000 * 2 ** (attempt - 2));
-      ws = new WebSocket(wsUrl, ['concord.v1', `bearer.${visitorToken}`]);
+      ws = new WebSocket(wsUrl, wsProtocols);
     }
     const sock = ws;
     opened = await new Promise<boolean>((resolve) => {
