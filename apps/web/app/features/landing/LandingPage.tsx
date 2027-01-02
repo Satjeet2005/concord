@@ -96,15 +96,6 @@ export function LandingPage() {
           <nav className="flex items-center gap-5 sm:gap-7" aria-label="Landing">
             <button
               type="button"
-              data-cursor="Preview"
-              aria-label="Live demo preview"
-              onClick={() => setModal('demo')}
-              className="hidden cursor-pointer border-0 bg-transparent text-[13.5px] text-ink/80 transition-colors hover:text-ink sm:inline-block"
-            >
-              Live demo
-            </button>
-            <button
-              type="button"
               data-cursor="3-Way"
               aria-label="How matching works, 3-way trace"
               onClick={() => setMode('trace')}
@@ -179,6 +170,7 @@ export function LandingPage() {
             <div className="landing-reveal mt-8 flex justify-center" style={delay(0.32)}>
               <button
                 type="button"
+                data-cursor="Run"
                 disabled={cta.sampling}
                 aria-busy={cta.sampling}
                 onClick={() => void cta.sample()}

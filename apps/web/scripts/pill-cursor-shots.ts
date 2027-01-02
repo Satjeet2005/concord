@@ -36,7 +36,7 @@ await page.screenshot({ path: join(out, '0-lens.png') });
 
 const targets: [string, string][] = [
   ['Home', 'button[data-cursor="Home"]'],
-  ['Preview', 'button[data-cursor="Preview"]'],
+  ['Run', 'button[data-cursor="Run"]'],
   ['3-Way', 'button[data-cursor="3-Way"]'],
   ['Index', 'button[data-cursor="Index"]'],
 ];

@@ -53,9 +53,9 @@ const label = () => screen.getByTestId('cursor-label').textContent;
 /** Prototype data-cursor label → the element it sits on in the current landing. */
 const MAP: [string, RegExp, string][] = [
   ['Home', /Concord home/, 'brand button'],
-  ['Preview', /Live demo/, 'Live demo (prototype "Live Demo")'],
   ['3-Way', /How matching works/, 'trace button (prototype "Inspect 3-way trace")'],
   ['Index', /Open the screen index/, 'index button'],
+  ['Run', /^Run the sample batch$/, 'hero CTA (prototype "Enter ↵", renamed: no Enter hotkey)'],
 ];
 
 describe('pill cursor', () => {
@@ -71,7 +71,7 @@ describe('pill cursor', () => {
 
   it('morphs back into the lens when the pointer moves off', () => {
     mount();
-    fireEvent.pointerOver(screen.getByRole('button', { name: /Live demo/ }));
+    fireEvent.pointerOver(screen.getByRole('button', { name: /^Run the sample batch$/ }));
     expect(cursor().getAttribute('data-kind')).toBe('pill');
     fireEvent.pointerOver(screen.getByRole('heading', { level: 1 }));
     expect(cursor().getAttribute('data-kind')).toBe('lens');
@@ -120,6 +120,29 @@ describe('pill cursor', () => {
     fireEvent.pointerOver(close);
     expect(label()).toBe('Close');
     expect(cursor().getAttribute('data-kind')).toBe('pill');
+  });
+
+  it('the hero CTA shows "Run", keeps its own name, and has no Enter hotkey', () => {
+    const fetched = vi.fn(async () => new Response('{}'));
+    vi.stubGlobal('fetch', fetched);
+    mount();
+    const cta = screen.getByRole('button', { name: 'Run the sample batch' });
+    expect(cta.getAttribute('data-cursor')).toBe('Run');
+    expect(cta.getAttribute('aria-label')).toBeNull();
+    expect(cta.getAttribute('aria-keyshortcuts')).toBeNull();
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(fetched).not.toHaveBeenCalled();
+  });
+
+  it('has no "Live demo" nav item: the nav is How matching works and the index', () => {
+    mount();
+    expect(screen.queryByRole('button', { name: /Live demo/ })).toBeNull();
+    const nav = screen.getByRole('navigation', { name: 'Landing' });
+    expect(
+      within(nav)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('data-cursor')),
+    ).toEqual(['3-Way', 'Index']);
   });
 
   it('prefers-reduced-motion: no cursor layer at all', () => {
