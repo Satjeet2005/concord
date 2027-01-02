@@ -10,11 +10,12 @@ Date: 2027-01-02 (measured on staging the same day). Status: accepted (the user'
 
 | | Before | After |
 | --- | --- | --- |
-| Server time, `Server-Timing` total | 21.3 to 23.0 s | 0.37 to 0.45 s (the KV token write is 0.35 s of it; it was 0.07 s in two runs) |
-| Client time to the 202 | 22.6 to 24.6 s | 1.5 to 2.6 s |
+| Server time, `Server-Timing` total (handler only) | 21.3 to 23.0 s | 0.37 to 0.45 s |
+| Server time from the request arriving (limit middleware included; second set of 5 runs, median in brackets) | not measured | 0.38 to 0.78 s (0.61 s) |
+| Client time to the 202 | 22.6 to 24.6 s | 1.1 to 2.6 s |
 | Batch wall clock, created to done (p50, min to max) | 39.2 s (37.2 to 41.2) | 40.7 s (36.8 to 43.8) |
 
-The client figure carries a network floor of about 1 s on that machine: `GET /v1/health`, which reads nothing, took 0.6 to 1.4 s (TCP connect 0.2 to 0.6 s). So the server answers inside the 500 ms target and the client's wait is the network plus that. The wall clock did not change: the launches are still one after another, only later.
+The client figure carries a network floor of about 1 s on that machine: `GET /v1/health`, which reads nothing, took 0.6 to 1.4 s (TCP connect 0.2 to 0.6 s). Server time is about 0.4 s when KV and D1 are quick and up to 0.8 s when they are not: the KV token write is 0.35 to 0.42 s in most runs (0.07 to 0.10 s in some), the per-IP limit (a KV read and a D1 write) 15 to 260 ms, and each D1 call 10 to 150 ms. That is near the 500 ms target, not always inside it; the token write is the floor while tokens live in KV (decision 0048). The client's wait is the network plus that. The wall clock did not change: the launches are still one after another, only later.
 
 ## Decision
 
