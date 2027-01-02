@@ -3,6 +3,7 @@ import {
   type EvalMetric,
   type EvalRun,
   EvalRunInput,
+  type EvalRunKind,
   type EvalRunListItem,
   ExceptionCode,
   ModelsConfig,
@@ -10,10 +11,11 @@ import {
 import { desc, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import models from '../../config/models.default.json';
-import { requireCiToken, requireUser, type UserVars } from '../auth';
+import { requireCiToken, type UserVars } from '../auth';
 import { makeDb } from '../db/client';
 import { detId } from '../db/ids';
 import { evalCaseResults, evalRuns } from '../db/schema';
+import { publicIpLimit } from '../limits';
 import { problem } from '../problem';
 
 const passes = (v: number | null, g: { op: '<=' | '>='; bound: number } | null): boolean | null =>
@@ -28,13 +30,60 @@ async function configuredModels(kv: KVNamespace): Promise<string[]> {
   ];
 }
 
-type Stored = {
+/** How a run is shown (decision 0049). Kept in the `metrics` JSON, which has no column to spare. */
+export type RunMeta = { kind: EvalRunKind; heldOut: boolean; label: string; note: string | null };
+
+export type Stored = {
   metrics: Record<string, number | null>;
   recallByCode: Record<string, number>;
   precisionByCode: Record<string, number | null>;
+  meta?: RunMeta;
+  /** Case counts for a run that has no per-case rows (a committed summary, not a runner report). */
+  summary?: { cases: number; passedCases: number };
 };
 
-const item = (r: typeof evalRuns.$inferSelect, cases: number, passed: number): EvalRunListItem => ({
+/** A run posted by CI carries no meta: it is a pull-request run, never a headline result. */
+const metaOf = (r: typeof evalRuns.$inferSelect): RunMeta => {
+  const stored = JSON.parse(r.metrics ?? '{}') as Partial<Stored>;
+  return (
+    stored.meta ?? {
+      kind: 'ci-pr',
+      heldOut: false,
+      label: `CI run ${(r.gitSha ?? '').slice(0, 7)} (${r.split ?? 'dev'} split)`,
+      note: null,
+    }
+  );
+};
+
+/** Headline results first: the held-out run, then what was learned after it, then the rest. */
+const KIND_ORDER: EvalRunKind[] = [
+  'held-out',
+  'post-fix-rescore',
+  'held-out-retired',
+  'dev-baseline',
+  'ci-pr',
+];
+
+const summaryOf = (r: typeof evalRuns.$inferSelect) =>
+  (JSON.parse(r.metrics ?? '{}') as Partial<Stored>).summary;
+
+const item = (
+  r: typeof evalRuns.$inferSelect,
+  rows: number,
+  rowsPassed: number,
+): EvalRunListItem => {
+  const sum = summaryOf(r);
+  const cases = rows > 0 || !sum ? rows : sum.cases;
+  const passed = rows > 0 || !sum ? rowsPassed : sum.passedCases;
+  return itemOf(r, cases, passed);
+};
+
+const itemOf = (
+  r: typeof evalRuns.$inferSelect,
+  cases: number,
+  passed: number,
+): EvalRunListItem => ({
+  ...metaOf(r),
   id: r.id,
   gitSha: r.gitSha ?? '',
   split: (r.split ?? 'dev') as 'dev' | 'test',
@@ -93,15 +142,16 @@ export const evalRunRoutes = new Hono<UserVars>()
     return c.json({ id, gatesPassed }, 201);
   })
 
-  .get('/', requireUser, async (c) => {
+  // The two reads below are public: no token, read-only, a per-IP limit. The list leaves out CI pull-request runs.
+  .get('/', publicIpLimit, async (c) => {
     const db = makeDb(c.env.DB);
     const split = c.req.query('split');
     if (split !== undefined && split !== 'dev' && split !== 'test') {
       return problem(c, 400, 'VALIDATION_FAILED', 'split is dev or test.');
     }
-    const runs = (
-      await db.select().from(evalRuns).orderBy(desc(evalRuns.createdAt)).limit(100)
-    ).filter((r) => !split || r.split === split);
+    const runs = (await db.select().from(evalRuns).orderBy(desc(evalRuns.createdAt)).limit(100))
+      .filter((r) => (!split || r.split === split) && metaOf(r).kind !== 'ci-pr')
+      .sort((a, b) => KIND_ORDER.indexOf(metaOf(a).kind) - KIND_ORDER.indexOf(metaOf(b).kind));
     const cases = await db.select().from(evalCaseResults);
     return c.json({
       items: runs.map((r) => {
@@ -111,7 +161,7 @@ export const evalRunRoutes = new Hono<UserVars>()
     });
   })
 
-  .get('/:id', requireUser, async (c) => {
+  .get('/:id', publicIpLimit, async (c) => {
     const db = makeDb(c.env.DB);
     const [r] = await db
       .select()

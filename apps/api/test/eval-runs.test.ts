@@ -1,5 +1,8 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/app';
+import { backfillSql, buildHeadlineRuns } from '../src/evals/backfill';
 import { openDb } from './helpers/d1';
 import { CI, type Fakes, makeEnv, TOKENS } from './helpers/env';
 
@@ -15,6 +18,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await t.d1.prepare('DELETE FROM eval_case_results').run();
   await t.d1.prepare('DELETE FROM eval_runs').run();
+  await t.d1.prepare('DELETE FROM request_counters').run();
   f = await makeEnv(t.d1);
 });
 
@@ -138,17 +142,124 @@ describe('POST /v1/eval-runs', () => {
   });
 });
 
-describe('GET /v1/eval-runs', () => {
-  it('lists newest first, filters by split, and needs a user token', async () => {
-    await post(body({ gitSha: 'first' }));
-    await new Promise((r) => setTimeout(r, 5));
-    await post(body({ gitSha: 'second', split: 'test' }));
-    expect((await get('', null)).status).toBe(401);
-    const all = await json(await get(''));
-    expect(all.items.map((x: { gitSha: string }) => x.gitSha)).toEqual(['second', 'first']);
-    const dev = await json(await get('?split=dev'));
-    expect(dev.items.map((x: { gitSha: string }) => x.gitSha)).toEqual(['first']);
-    expect((await get('?split=x')).status).toBe(400);
-    expect((await get('/ev_nope')).status).toBe(404);
+const repo = join(import.meta.dirname, '../../..');
+const runs = () => buildHeadlineRuns((p) => readFileSync(join(repo, p), 'utf8'));
+async function backfill() {
+  for (const sql of backfillSql(runs())) await t.d1.prepare(sql).run();
+}
+type Item = { id: string; kind: string; heldOut: boolean; label: string; note: string | null };
+
+describe('GET /v1/eval-runs is public and read-only (decision 0049)', () => {
+  it('needs no token, and lists the four headline runs, held-out first', async () => {
+    await backfill();
+    const r = await get('', null);
+    expect(r.status).toBe(200);
+    const items = (await json(r)).items as Item[];
+    expect(items.map((x) => x.kind)).toEqual([
+      'held-out',
+      'post-fix-rescore',
+      'held-out-retired',
+      'dev-baseline',
+    ]);
+    expect(items.map((x) => x.heldOut)).toEqual([true, false, true, false]);
+    expect(items[0]).toMatchObject({ label: 'Held-out test split (T-26b)' });
+    expect(items[1]?.label).toBe('Post-fix re-score: not held-out');
+    expect(items[1]?.note).toMatch(/not a held-out result/);
+    expect(items[2]?.label).toMatch(/failed; split retired/);
+    expect(items[3]?.label).toBe('Dev split (tuning set)');
+  });
+
+  it('leaves a CI pull-request run out of the list, and marks it ci-pr', async () => {
+    await backfill();
+    const { id } = await json(await post(body({ gitSha: 'pr1fail' })));
+    const items = (await json(await get('', null))).items as Item[];
+    expect(items).toHaveLength(4);
+    expect(items.some((x) => x.id === id)).toBe(false);
+    expect(await json(await get(`/${id}`, null))).toMatchObject({
+      kind: 'ci-pr',
+      heldOut: false,
+      label: 'CI run pr1fail (dev split)',
+      note: null,
+    });
+  });
+
+  it('shows the figures the committed reports state', async () => {
+    await backfill();
+    const metric = (
+      d: { metrics: { name: string; value: number | null; passed: boolean | null }[] },
+      n: string,
+    ) => d.metrics.find((m) => m.name === n);
+    const t26b = await json(await get('/ev_t26b_heldout', null));
+    expect(t26b).toMatchObject({
+      gitSha: '7c5eb43',
+      split: 'test',
+      cases: 109,
+      gatesPassed: false,
+      kind: 'held-out',
+    });
+    expect(metric(t26b, 'false_approval_rate')).toMatchObject({ value: 0, passed: true });
+    expect(metric(t26b, 'min_recall_by_code')).toMatchObject({ passed: false });
+    expect(metric(t26b, 'min_recall_by_code')?.value).toBeCloseTo(0.833, 3);
+    expect(metric(t26b, 'exception_recall')?.value).toBeCloseTo(0.988, 3);
+    expect(
+      t26b.byCode.find((c: { code: string }) => c.code === 'GST_RATE_INVALID').recall,
+    ).toBeCloseTo(5 / 6, 6);
+    expect(t26b.caseResults).toHaveLength(109);
+    const post = await json(await get('/ev_t26b_postfix', null));
+    expect(post).toMatchObject({ gatesPassed: true, heldOut: false, gitSha: '9337b9e' });
+    expect(metric(post, 'min_recall_by_code')?.value).toBe(1);
+    const t26 = await json(await get('/ev_t26_test', null));
+    expect(t26).toMatchObject({ gatesPassed: false, cases: 107, gitSha: '95480a3' });
+    expect(metric(t26, 'false_approval_rate')?.value).toBeCloseTo(1 / 49, 6);
+    expect(metric(t26, 'exception_recall')?.value).toBeCloseTo(0.94, 2);
+    expect(metric(t26, 'field_accuracy')?.value).toBeCloseTo(0.931, 3);
+    const dev = await json(await get('/ev_dev_baseline', null));
+    expect(dev).toMatchObject({ gatesPassed: true, cases: 160, split: 'dev' });
+    expect(metric(dev, 'exception_recall')?.value).toBe(1);
+  });
+
+  it('the backfill can be applied twice without changing anything', async () => {
+    await backfill();
+    await backfill();
+    const n = await t.d1.prepare('SELECT count(*) AS n FROM eval_runs').first<{ n: number }>();
+    const c = await t.d1
+      .prepare('SELECT count(*) AS n FROM eval_case_results')
+      .first<{ n: number }>();
+    expect([n?.n, c?.n]).toEqual([4, 218]);
+  });
+
+  it('is limited per IP', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 11, 29, 12, 0, 30) });
+    try {
+      f = await makeEnv(t.d1, {
+        limits: {
+          version: 1,
+          sample: { perIpPerMinute: 10, batchesPerDay: 40 },
+          visitor: { perTokenPerMinute: 2, askPerDay: 10 },
+        },
+      });
+      expect((await get('', null)).status).toBe(200);
+      expect((await get('', null)).status).toBe(200);
+      const over = await get('', null);
+      expect(over.status).toBe(429);
+      expect((await json(over)).scope).toBe('ip');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('filters by split and answers 404 for an unknown run', async () => {
+    await backfill();
+    const dev = (await json(await get('?split=dev', null))).items as Item[];
+    expect(dev.map((x) => x.kind)).toEqual(['dev-baseline']);
+    expect((await get('?split=x', null)).status).toBe(400);
+    expect((await get('/ev_nope', null)).status).toBe(404);
+  });
+
+  it('cannot be written without the CI token', async () => {
+    expect((await post(body(), null)).status).toBe(401);
+    expect(
+      (await app.request('/v1/eval-runs/ev_x', { method: 'DELETE' }, f.env)).status,
+    ).toBeGreaterThanOrEqual(404);
   });
 });

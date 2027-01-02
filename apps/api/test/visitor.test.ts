@@ -28,6 +28,7 @@ const run = (sql: string, ...args: unknown[]) =>
 
 async function boot(limits?: unknown) {
   for (const tb of [
+    'llm_calls',
     'decisions',
     'field_extractions',
     'exceptions',
@@ -147,8 +148,6 @@ describe('a visitor token reads only its own batch', () => {
     const post = { method: 'POST', headers: json, body: '{}' };
     expect((await req('/v1/batches', v, post)).status).toBe(403);
     expect((await req('/v1/batches/x/start', v, post)).status).toBe(403);
-    expect((await req('/v1/metrics/summary', v)).status).toBe(403);
-    expect((await req('/v1/eval-runs', v)).status).toBe(403);
     expect((await req('/v1/invoices/inv_a/reprocess', v, post)).status).toBe(403);
     expect(
       (await req('/v1/invoices/inv_a/fields/total', v, { ...post, method: 'PATCH' })).status,
@@ -169,6 +168,80 @@ describe('a visitor token reads only its own batch', () => {
     const a = await visit();
     await run("UPDATE batches SET source = 'upload' WHERE id = ?1", a.batchId);
     expect((await req(`/v1/batches/${a.batchId}`, a.visitorToken)).status).toBe(401);
+  });
+});
+
+describe('GET /v1/metrics/summary for a visitor (decision 0049)', () => {
+  const figures = async (token: string, q = '') => {
+    const r = await req(`/v1/metrics/summary${q}`, token);
+    expect(r.status).toBe(200);
+    return (await r.json()) as { window: { batchId: string | null; invoices: number } };
+  };
+
+  it('is forced to its own batch, whether it names no batch, another batch or an upload batch', async () => {
+    const a = await visit();
+    const b = await visit();
+    await invoice('inv_a1', a.batchId);
+    await invoice('inv_b1', b.batchId);
+    await invoice('inv_b2', b.batchId);
+    await run(
+      "INSERT INTO batches (id, source, status, created_at) VALUES ('up1','upload','done',1)",
+    );
+    await invoice('inv_up', 'up1');
+    for (const q of [
+      '',
+      `?batchId=${b.batchId}`,
+      '?batchId=up1',
+      '?from=2020-01-01&to=2030-01-01',
+      `?batchId=${a.batchId}`,
+    ]) {
+      expect(await figures(a.visitorToken, q)).toMatchObject({
+        window: { batchId: a.batchId, invoices: 1 },
+      });
+    }
+    expect(await figures(b.visitorToken, `?batchId=${a.batchId}`)).toMatchObject({
+      window: { batchId: b.batchId, invoices: 2 },
+    });
+  });
+
+  it("counts only its own batch's model calls", async () => {
+    const a = await visit();
+    const b = await visit();
+    await invoice('inv_a1', a.batchId);
+    await run(
+      "INSERT INTO llm_calls (id, batch_id, purpose, model, input_tokens, output_tokens, cost_micro_usd, paid_equiv_micro_usd, created_at) VALUES ('la','" +
+        a.batchId +
+        "','extract','m',100,10,0,400,1), ('lb','" +
+        b.batchId +
+        "','extract','m',100,10,0,900,1)",
+    );
+    const body = (await (await req('/v1/metrics/summary', a.visitorToken)).json()) as {
+      cost: { llmCalls: number; paidEquivMicroUsd: number };
+    };
+    expect(body.cost).toMatchObject({ llmCalls: 1, paidEquivMicroUsd: 400 });
+  });
+
+  it('has no token or an expired token: 401', async () => {
+    const a = await visit();
+    expect((await req('/v1/metrics/summary', null)).status).toBe(401);
+    f.kv.advance(24 * 3600 * 1000 + 1000);
+    expect((await req('/v1/metrics/summary', a.visitorToken)).status).toBe(401);
+  });
+
+  it("keeps a normal token's behaviour: any batch, or all of them", async () => {
+    const a = await visit();
+    const b = await visit();
+    await invoice('inv_a1', a.batchId);
+    await invoice('inv_b1', b.batchId);
+    const asClerk = async (q: string) =>
+      (await (await req(`/v1/metrics/summary${q}`, TOKENS.clerk)).json()) as {
+        window: { batchId: string | null; invoices: number };
+      };
+    expect((await asClerk(`?batchId=${b.batchId}`)).window).toMatchObject({
+      batchId: b.batchId,
+      invoices: 1,
+    });
+    expect((await asClerk('')).window).toMatchObject({ batchId: null, invoices: 2 });
   });
 });
 
