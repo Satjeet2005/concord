@@ -25,7 +25,9 @@ import {
   ReindexResponse,
   ReprocessBody,
   ReprocessResponse,
+  SampleCapProblem,
   SampleResponse,
+  ShowcaseInfo,
   StartResponse,
   UploadResponse,
 } from '@concord/contracts';
@@ -50,6 +52,11 @@ const err = (description: string) => ({
   description,
   content: { 'application/problem+json': { schema: Problem } },
 });
+const capErr = {
+  description:
+    'The day\u2019s sample cap is used up. `resetsAt` is the next 00:00 UTC, `Retry-After` the seconds until then, `showcaseBatchId` the batch to show instead (once the showcase exists)',
+  content: { 'application/problem+json': { schema: SampleCapProblem } },
+};
 const body = <T extends z.ZodType>(schema: T) => ({
   required: true as const,
   content: json(schema),
@@ -129,7 +136,7 @@ const routes: RouteConfig[] = [
     tags: ['Batches'],
     summary:
       'Create and start the sample batch (public, rate limited; the CI token draws on its own daily budget)',
-    responses: { 202: ok('Started', SampleResponse), 429: err('Rate limited') },
+    responses: { 202: ok('Started', SampleResponse), 429: capErr },
   },
   {
     method: 'get',
@@ -153,6 +160,79 @@ const routes: RouteConfig[] = [
       404: err('No such batch'),
       ...common,
     },
+  },
+
+  // Showcase (decision 0054): one permanent, pre-reconciled batch, read with no token (per-IP limit)
+  {
+    method: 'get',
+    path: '/v1/showcase',
+    tags: ['Showcase'],
+    summary: 'The showcase batch: its id and whether it has finished',
+    responses: { 200: ok('The showcase', ShowcaseInfo), 404: err('No showcase batch yet') },
+  },
+  {
+    method: 'post',
+    path: '/v1/showcase',
+    tags: ['Operations'],
+    summary:
+      'Create the showcase batch once, from the internal daily sample budget (CI token); 409 when it exists',
+    security: ci,
+    responses: {
+      202: ok('Started', CreateBatchResponse),
+      409: err('It exists already, or the sample files are not loaded'),
+      429: err('The internal budget is used up today'),
+      401: err('Missing or wrong CI token'),
+    },
+  },
+  {
+    method: 'get',
+    path: '/v1/showcase/batches/{id}',
+    tags: ['Showcase'],
+    summary: 'The showcase batch with counts (any other id is 404)',
+    request: { params: id('Batch') },
+    responses: { 200: ok('The batch', Batch), 404: err('Not the showcase batch') },
+  },
+  {
+    method: 'get',
+    path: '/v1/showcase/batches/{id}/invoices',
+    tags: ['Showcase'],
+    summary: 'The showcase invoices (keyset pagination)',
+    request: { params: id('Batch'), query: InvoiceListQuery },
+    responses: {
+      200: ok('A page', InvoiceListPage),
+      400: err('Bad query'),
+      404: err('Not the showcase batch'),
+    },
+  },
+  {
+    method: 'get',
+    path: '/v1/showcase/invoices/{id}',
+    tags: ['Showcase'],
+    summary: 'One showcase invoice with its fields, lines, exceptions and evidence',
+    request: { params: id('Invoice') },
+    responses: { 200: ok('The invoice', InvoiceDetail), 404: err('Not a showcase invoice') },
+  },
+  {
+    method: 'get',
+    path: '/v1/showcase/documents/{id}/pdf',
+    tags: ['Showcase'],
+    summary: 'The PDF of a showcase document',
+    request: { params: id('Document') },
+    responses: {
+      200: {
+        description: 'The PDF',
+        content: { 'application/pdf': { schema: z.string().meta({ format: 'binary' }) } },
+      },
+      404: err('Not a showcase document'),
+    },
+  },
+  {
+    method: 'get',
+    path: '/v1/showcase/metrics/summary',
+    tags: ['Showcase'],
+    summary: 'Impact figures of the showcase batch (always that batch, whatever batchId is sent)',
+    request: { query: MetricsQuery },
+    responses: { 200: ok('Metrics', MetricsSummary), 400: err('Bad window') },
   },
 
   // Review
@@ -396,7 +476,7 @@ export function buildOpenApi(): object {
       title: 'Concord API',
       version: '1.0.0',
       description:
-        "Three-way match for Indian accounts payable. Money is integer paise, quantities integer milli-units, rates basis points. Errors are application/problem+json with a stable code. WebSocket: /agents/batch-agent/{batchId} (subprotocols concord.v1 and bearer.<token>); its frames are ConcordEvent v1 JSON. POST /v1/batches/sample also returns a visitorToken: a bearer token bound to that sample batch for 24 h. It reads the batch and its invoices, opens that batch's WebSocket, decides on its invoices and asks (under a small daily cap); the X-Concord-Role header (clerk, manager, cfo) picks the role it acts as, and only visitor tokens may send it. GET /v1/metrics/summary also accepts it and always answers for that batch. POST /v1/batches/sample with the CI token as bearer counts against a separate internal daily budget and never takes a public slot. GET /v1/eval-runs and /v1/eval-runs/{id} need no token. Every other route answers 403 and any other batch 404.",
+        "Three-way match for Indian accounts payable. Money is integer paise, quantities integer milli-units, rates basis points. Errors are application/problem+json with a stable code. WebSocket: /agents/batch-agent/{batchId} (subprotocols concord.v1 and bearer.<token>); its frames are ConcordEvent v1 JSON. POST /v1/batches/sample also returns a visitorToken: a bearer token bound to that sample batch for 24 h. It reads the batch and its invoices, opens that batch's WebSocket, decides on its invoices and asks (under a small daily cap); the X-Concord-Role header (clerk, manager, cfo) picks the role it acts as, and only visitor tokens may send it. GET /v1/metrics/summary also accepts it and always answers for that batch. POST /v1/batches/sample with the CI token as bearer counts against a separate internal daily budget and never takes a public slot. GET /v1/eval-runs and /v1/eval-runs/{id} need no token. Every other route answers 403 and any other batch 404. GET /v1/showcase and the GET routes under /v1/showcase (batch, invoices, invoice with its exceptions, PDF, Impact) need no token and are limited per IP; the showcase is read-only, so every write and Ask on it is refused with 403. The 429 of POST /v1/batches/sample carries resetsAt, showcaseBatchId and a real Retry-After.",
     },
     servers: [
       { url: 'https://concord-api-staging.satjeet2005.workers.dev', description: 'Staging' },

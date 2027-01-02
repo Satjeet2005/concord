@@ -8,10 +8,11 @@ const files = import.meta.glob('../../migrations/*.sql', {
   eager: true,
 });
 
-/** SQL statements of every committed migration, in order. drizzle-kit separates them with a marker. */
-export function migrationStatements(): string[] {
+/** SQL statements of the committed migrations (all of them, or those whose file name passes `keep`), in order. drizzle-kit separates them with a marker. */
+export function migrationStatements(keep: (file: string) => boolean = () => true): string[] {
   return Object.keys(files)
     .sort()
+    .filter((f) => keep(f.split('/').pop() ?? f))
     .flatMap((f) => (files[f] ?? '').split('--> statement-breakpoint'))
     .map((s) => s.trim())
     .filter(Boolean);
@@ -21,7 +22,7 @@ export function migrationStatements(): string[] {
  * A fresh local D1 (miniflare, in memory) with every committed migration applied.
  * Takes a few seconds to start, so open one per test file in `beforeAll`.
  */
-export async function openDb() {
+export async function openDb(opts: { migrations?: (file: string) => boolean } = {}) {
   const proxy = await getPlatformProxy<{ DB: D1Database }>({
     configPath: 'apps/api/wrangler.jsonc',
     persist: false,
@@ -30,6 +31,6 @@ export async function openDb() {
     remoteBindings: false,
   });
   const d1 = proxy.env.DB;
-  await d1.batch(migrationStatements().map((s) => d1.prepare(s)));
+  await d1.batch(migrationStatements(opts.migrations).map((s) => d1.prepare(s)));
   return { d1, db: drizzle(d1, { schema }), dispose: () => proxy.dispose() };
 }

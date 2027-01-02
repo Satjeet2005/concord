@@ -277,6 +277,64 @@ async function main() {
     'clerk',
   );
   step(release.status === 200, 'and releases it', `${release.status}`);
+
+  // 7. The showcase (decision 0054): read with no token once it exists, and nothing on it can be written.
+  const showcase = await api('/v1/showcase', null);
+  if (showcase.status === 404) {
+    console.log(
+      'note no showcase batch yet (scripts/create-showcase.ts); the showcase steps are skipped',
+    );
+    return;
+  }
+  const info = (await showcase.json()) as { batchId: string; status: string };
+  step(
+    showcase.status === 200 && info.status === 'done',
+    'showcase is named and done',
+    `${info.status}`,
+  );
+  const scBatch = await api(`/v1/showcase/batches/${info.batchId}`, null);
+  step(scBatch.status === 200, 'showcase batch reads with no token', `${scBatch.status}`);
+  const scList = await api(`/v1/showcase/batches/${info.batchId}/invoices?limit=5`, null);
+  const scItems =
+    scList.status === 200
+      ? ((await scList.json()) as { items: { id: string; docId: string }[] }).items
+      : [];
+  step(
+    scItems.length > 0,
+    'showcase invoices read with no token',
+    `${scItems.length} on the first page`,
+  );
+  const scFirst = scItems[0];
+  if (scFirst) {
+    step(
+      (await api(`/v1/showcase/invoices/${scFirst.id}`, null)).status === 200,
+      'showcase invoice detail reads',
+    );
+    step(
+      (await api(`/v1/showcase/documents/${scFirst.docId}/pdf`, null)).status === 200,
+      'showcase PDF reads',
+    );
+    const refused = await api(
+      `/v1/invoices/${scFirst.id}/decision`,
+      visitorToken,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'hold',
+          reason: 'e2e',
+          reviewMs: 1000,
+          expectedStatus: 'ready',
+        }),
+      },
+      'clerk',
+    );
+    step(refused.status === 403, 'a decision on the showcase is refused', `${refused.status}`);
+  }
+  step((await api('/v1/showcase/metrics/summary', null)).status === 200, 'showcase Impact reads');
+  step(
+    (await api(`/v1/batches/${info.batchId}`, null)).status === 401,
+    'the normal batch route still needs a token',
+  );
 }
 
 main()

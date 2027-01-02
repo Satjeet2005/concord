@@ -32,6 +32,7 @@ import {
   samplesLoaded,
 } from '../sample-batch';
 import { sha256HexBytes } from '../security';
+import { nextUtcMidnight, SHOWCASE_READ_ONLY, showcaseBatch } from '../showcase';
 import { D1BlobStore, readLimited } from '../storage';
 import { timing } from '../timing';
 import { reviewDeps } from './invoices';
@@ -85,6 +86,28 @@ let sampleStarter: SampleStarter = defaultSampleStarter;
 export const setSampleStarter = (fn: SampleStarter): void => {
   sampleStarter = fn;
 };
+
+/**
+ * Gives a sample (or showcase) batch its documents and starts it after the answer has gone out
+ * (decision 0050); a failed start marks the batch `failed`. With no execution context (a test calling
+ * the app directly) it finishes before returning.
+ */
+export async function startInBackground(
+  c: { env: UserVars['Bindings']; executionCtx: { waitUntil(p: Promise<unknown>): void } },
+  batchId: string,
+): Promise<void> {
+  const started = sampleStarter(c.env, batchId).catch(async (e) => {
+    console.log(
+      JSON.stringify({ ev: 'sample_start_failed', batchId, error: String(e).slice(0, 300) }),
+    );
+    await failSampleBatch(c.env, batchId);
+  });
+  try {
+    c.executionCtx.waitUntil(started);
+  } catch {
+    await started;
+  }
+}
 
 /** Moves a batch to `processing` and starts its Workflow. Safe to call twice (decision: idempotent). */
 export async function startBatch(
@@ -140,6 +163,7 @@ export const batchRoutes = new Hono<UserVars>()
     const batchId = c.req.param('id');
     const [batch] = await db.select().from(batches).where(eq(batches.id, batchId));
     if (!batch) return problem(c, 404, 'NOT_FOUND', 'No such batch.');
+    if (batch.source === 'showcase') return problem(c, 403, 'FORBIDDEN_ROLE', SHOWCASE_READ_ONLY);
     if (batch.status !== null) {
       return problem(
         c,
@@ -218,6 +242,7 @@ export const batchRoutes = new Hono<UserVars>()
     const batchId = c.req.param('id');
     const [batch] = await db.select().from(batches).where(eq(batches.id, batchId));
     if (!batch) return problem(c, 404, 'NOT_FOUND', 'No such batch.');
+    if (batch.source === 'showcase') return problem(c, 403, 'FORBIDDEN_ROLE', SHOWCASE_READ_ONLY);
     if (batch.status === 'processing') {
       return c.json({ batchId, workflowId: batch.workflowId ?? batchId }, 202);
     }
@@ -252,7 +277,11 @@ export const batchRoutes = new Hono<UserVars>()
       // start counts. The CI token (the deploy E2E, measurements) draws on its own daily budget and
       // never takes a public slot (decision 0052).
       const internal = await hasCiToken(c);
-      if (!(await t.lap('cap', () => takeDailySample(c.env, { internal })))) {
+      const now = Date.now();
+      if (!(await t.lap('cap', () => takeDailySample(c.env, { internal, now })))) {
+        // The day's cap is used up: say when it resets and where a visitor can look instead.
+        const resetsAt = nextUtcMidnight(now);
+        const showcase = await showcaseBatch(c.env);
         return problem(
           c,
           429,
@@ -260,8 +289,12 @@ export const batchRoutes = new Hono<UserVars>()
           internal
             ? "Today's internal sample budget is used up; try again after 00:00 UTC."
             : 'The sample batch has reached its daily limit; try again tomorrow.',
-          { scope: internal ? 'internal-daily' : 'daily' },
-          { 'retry-after': '3600' },
+          {
+            scope: internal ? 'internal-daily' : 'daily',
+            resetsAt: new Date(resetsAt).toISOString(),
+            ...(showcase ? { showcaseBatchId: showcase.id } : {}),
+          },
+          { 'retry-after': String(Math.max(1, Math.ceil((resetsAt - now) / 1000))) },
         );
       }
       const batchId = await detId('bat', crypto.randomUUID());
@@ -281,18 +314,7 @@ export const batchRoutes = new Hono<UserVars>()
         ),
         t.lap('token', () => issueVisitorToken(c.env, batchId)),
       ]);
-      const started = sampleStarter(c.env, batchId).catch(async (e) => {
-        console.log(
-          JSON.stringify({ ev: 'sample_start_failed', batchId, error: String(e).slice(0, 300) }),
-        );
-        await failSampleBatch(c.env, batchId);
-      });
-      try {
-        c.executionCtx.waitUntil(started);
-      } catch {
-        // No execution context (a test calling the app directly): finish before answering.
-        await started;
-      }
+      await startInBackground(c, batchId);
       c.header('Server-Timing', t.header());
       return c.json({ batchId, visitorToken }, 202);
     },
@@ -323,7 +345,8 @@ export const batchRoutes = new Hono<UserVars>()
     const body: Batch = {
       id: b.id,
       name: b.name,
-      source: b.source as Batch['source'],
+      // The showcase is a kept sample batch: it reports `sample`, so a client labels it as one (decision 0054).
+      source: (b.source === 'showcase' ? 'sample' : b.source) as Batch['source'],
       status: (b.status ?? 'created') as Batch['status'],
       workflowId: b.workflowId,
       createdAt: b.createdAt,

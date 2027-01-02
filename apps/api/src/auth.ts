@@ -31,6 +31,8 @@ export interface AuthUser {
   batchId?: string;
   /** Hash of the token, the key of its per-token request limit. Never the token itself. */
   tokenKey?: string;
+  /** Set by the showcase mount only, never from a request: a tokenless reader of the showcase batch (decision 0054). */
+  showcase?: true;
 }
 export type UserVars = { Bindings: Env; Variables: { user: AuthUser } };
 
@@ -80,6 +82,9 @@ export async function issueVisitorToken(env: Env, batchId: string): Promise<stri
 
 /** Same as `requireUser` but a visitor token is turned away: every route that is not listed for visitors. */
 export const requireUser: MiddlewareHandler<UserVars> = async (c, next) => {
+  if (c.get('user')?.showcase) {
+    return problem(c, 403, 'FORBIDDEN_ROLE', 'The showcase is read-only.');
+  }
   const user = await userForToken(c.env, bearer(c.req.header('authorization') ?? ''));
   if (!user) return problem(c, 401, 'UNAUTHORIZED', 'A valid bearer token is required.');
   if (user.batchId) {
@@ -97,6 +102,8 @@ const ROLES: readonly string[] = ['clerk', 'manager', 'cfo'];
  * in `X-Concord-Role` (default clerk). Core's role rules apply to that role as to anyone.
  */
 export const requireUserOrVisitor: MiddlewareHandler<UserVars> = async (c, next) => {
+  // The showcase mount has already decided who this is (no token, one batch, GET only).
+  if (c.get('user')?.showcase) return next();
   const user = await userForToken(c.env, bearer(c.req.header('authorization') ?? ''));
   if (!user) return problem(c, 401, 'UNAUTHORIZED', 'A valid bearer token is required.');
   if (!user.batchId) {
