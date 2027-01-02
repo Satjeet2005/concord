@@ -15,6 +15,21 @@ import type { PipelineDeps } from './types';
 
 export type Stage = 'ingest' | 'match' | 'explain' | 'done';
 
+/** Workflow instances started at the same time (decision 0051). Workers keep at most 6 connections open. */
+export const LAUNCH_CONCURRENCY = 6;
+
+/** Runs `fn` over `items`, at most `limit` at a time, starting them in order. */
+async function inPool<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const item = items[next++] as T;
+      await fn(item);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+}
+
 /** What the orchestrator persists between events (the BatchAgent keeps it in Durable Object storage). */
 export interface OrchestratorRecord {
   batchId: string;
@@ -165,10 +180,34 @@ export class BatchOrchestrator {
   /** Repeats what a stage change may have left undone: the advance, or the start of pending instances. */
   private async redrive(rec: OrchestratorRecord): Promise<void> {
     if (rec.pending.length === 0) return this.advance(rec);
-    for (const id of rec.pending) {
-      const params = rec.params?.[id];
-      if (params) await this.launcher.launch(id, params);
-    }
+    await this.launchAll(
+      rec.pending.flatMap((id) => (rec.params?.[id] ? [{ id, params: rec.params[id] }] : [])),
+    );
+  }
+
+  /**
+   * Starts instances, at most LAUNCH_CONCURRENCY at a time (order does not matter: the next stage
+   * waits for every instance of this one, and model calls share one limiter). A launch that fails
+   * is tried once more (starting an existing id is harmless); if it fails again only that instance
+   * is failed, as if it had errored, and the others go on.
+   */
+  private async launchAll(items: { id: string; params: StageParams }[]): Promise<void> {
+    const failed: Report[] = [];
+    await inPool(items, LAUNCH_CONCURRENCY, async ({ id, params }) => {
+      try {
+        await this.launcher.launch(id, params);
+      } catch {
+        try {
+          await this.launcher.launch(id, params);
+        } catch (e) {
+          failed.push({
+            id,
+            error: `launch failed: ${e instanceof Error ? e.message : String(e)}`,
+          });
+        }
+      }
+    });
+    if (failed.length > 0) await this.onInstancesDone(failed);
   }
 
   private async recordFailure(rec: OrchestratorRecord, id: string): Promise<void> {
@@ -209,7 +248,7 @@ export class BatchOrchestrator {
     rec.pending = params.map(instanceId);
     rec.params = Object.fromEntries(params.map((p) => [instanceId(p), p]));
     await this.store.save(rec);
-    for (const p of params) await this.launcher.launch(instanceId(p), p);
+    await this.launchAll(params.map((p) => ({ id: instanceId(p), params: p })));
     if (params.length === 0) await this.advance(rec);
   }
 }

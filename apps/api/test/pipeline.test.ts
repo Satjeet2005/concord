@@ -692,22 +692,19 @@ describe('BatchOrchestrator (one Workflow instance per document, group and invoi
     await seedBatch();
     const { deps } = await makeDeps();
     const launched: string[] = [];
-    let failNext = false;
+    let failNextSave = false;
     let rec: OrchestratorRecord | null = null;
     const orch = new BatchOrchestrator(
       deps,
-      {
-        launch: async (id) => {
-          if (failNext && !id.startsWith('ingest-')) {
-            failNext = false;
-            throw new Error('launch failed');
-          }
-          launched.push(id);
-        },
-      },
+      { launch: async (id) => void launched.push(id) },
       {
         load: async () => (rec ? structuredClone(rec) : null),
         save: async (r) => {
+          // The advance writes the record for the next stage first: make that write fail once.
+          if (failNextSave && r.stage !== 'ingest') {
+            failNextSave = false;
+            throw new Error('save failed');
+          }
           rec = structuredClone(r);
         },
       },
@@ -718,15 +715,95 @@ describe('BatchOrchestrator (one Workflow instance per document, group and invoi
       const docId = id.slice('ingest-'.length);
       await ingestDoc(deps, new FakeSteps(), docId);
     }
-    failNext = true;
+    failNextSave = true;
     for (const id of ingest.slice(0, -1)) await orch.onInstanceDone(id, null);
     const last = ingest.at(-1) as string;
     // The advance throws after the last instance is already off the pending list...
-    await expect(orch.onInstanceDone(last, null)).rejects.toThrow('launch failed');
+    await expect(orch.onInstanceDone(last, null)).rejects.toThrow('save failed');
     expect(rec).not.toBeNull();
+    expect(launched.some((id) => id.startsWith('match-'))).toBe(false);
     // ...so the Workflow's retry of the same report must move the batch on, not return early.
     await orch.onInstanceDone(last, null);
     expect(launched.some((id) => id.startsWith('match-'))).toBe(true);
+  });
+
+  describe('launching (decision 0051)', () => {
+    const many = Array.from({ length: 19 }, (_, i) => ({
+      id: `doc_extra_${String(i).padStart(2, '0')}`,
+      bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, i]),
+    }));
+    async function launching(launch: (id: string, params: StageParams) => Promise<void>) {
+      await seedBatch(many);
+      const { deps } = await makeDeps();
+      let rec: OrchestratorRecord | null = null;
+      const orch = new BatchOrchestrator(
+        deps,
+        { launch },
+        {
+          load: async () => (rec ? structuredClone(rec) : null),
+          save: async (r) => {
+            rec = structuredClone(r);
+          },
+        },
+      );
+      return { orch, record: () => rec as OrchestratorRecord | null };
+    }
+
+    it('launches every document, and never more than 6 at a time', async () => {
+      let inFlight = 0;
+      let max = 0;
+      const started: string[] = [];
+      const { orch } = await launching(async (id) => {
+        inFlight++;
+        max = Math.max(max, inFlight);
+        started.push(id);
+        await new Promise((r) => setTimeout(r, 5));
+        inFlight--;
+      });
+      await orch.start('bat_1');
+      expect(started).toHaveLength(LAYOUTS.length + many.length);
+      expect(new Set(started).size).toBe(started.length);
+      expect(max).toBe(6); // it does run six together, and not seven
+    });
+
+    it('one launch that keeps failing fails only that document; the others start and finish', async () => {
+      const bad = `ingest-doc_${LAYOUTS[0]}`;
+      const started: string[] = [];
+      const { orch, record } = await launching(async (id) => {
+        if (id === bad) throw new Error('no capacity');
+        started.push(id);
+      });
+      await orch.start('bat_1');
+      expect(started).toHaveLength(LAYOUTS.length + many.length - 1);
+      expect(record()?.pending).not.toContain(bad);
+      expect(record()?.failed[bad]).toMatch(/launch failed: no capacity/);
+      expect(record()?.stage).toBe('ingest');
+      const reasons = await t.d1
+        .prepare('SELECT reason, step FROM invoice_failures')
+        .all<{ reason: string; step: string }>();
+      expect(reasons.results).toEqual([{ reason: 'STEP_FAILED', step: 'ingest' }]);
+    });
+
+    it('a launch that fails once is tried again and nothing is failed', async () => {
+      const flaky = `ingest-doc_${LAYOUTS[1]}`;
+      let attempts = 0;
+      const { orch, record } = await launching(async (id) => {
+        if (id === flaky && attempts++ === 0) throw new Error('blip');
+      });
+      await orch.start('bat_1');
+      expect(attempts).toBe(2);
+      expect(record()?.failed).toEqual({});
+      expect(record()?.pending).toContain(flaky);
+    });
+
+    it('when every launch fails, the batch still moves on', async () => {
+      const { orch, record } = await launching(async () => {
+        throw new Error('down');
+      });
+      await orch.start('bat_1');
+      expect(Object.keys(record()?.failed ?? {})).toHaveLength(LAYOUTS.length + many.length);
+      expect(record()?.stage).not.toBe('ingest');
+    });
   });
 
   it('onInstancesDone() writes the record once and advances once for any number of reports', async () => {
