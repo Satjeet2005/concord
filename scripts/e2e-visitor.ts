@@ -2,16 +2,33 @@
  * Fresh-visitor smoke test (decision 0048): no stored token, no account. Landing page, then the
  * sample batch, then Live over the WebSocket with the visitor token, then a hold and a release.
  *
- *   pnpm tsx scripts/e2e-visitor.ts [baseUrl]      (default: CONCORD_BASE_URL, else staging)
+ *   node --env-file=.env --import tsx scripts/e2e-visitor.ts [baseUrl]   (default: CONCORD_BASE_URL, else staging)
  *
- * Costs one sample batch from the daily cap and no model request (samples replay recordings).
- * Exit 0 when every step holds, 1 otherwise. It never prints the token.
+ * Needs CONCORD_CI_TOKEN: the sample POST carries it, so the batch is drawn from the internal daily
+ * budget and never takes a public visitor slot (decision 0052). Without it the script refuses to run,
+ * so a test can never spend the public cap by accident. It costs one internal slot and no model
+ * request (samples replay recordings). Everything after the POST uses the visitor token it returns.
+ * The anonymous public path of the sample POST is covered by unit tests only.
+ * `--preflight` checks the environment and exits (deploy:staging runs it before the upload).
+ * Exit 0 when every step holds, 1 otherwise. It never prints a token.
  */
+const args = process.argv.slice(2);
 const base = (
-  process.argv[2] ??
+  args.find((a) => !a.startsWith('--')) ??
   process.env.CONCORD_BASE_URL ??
   'https://concord-api-staging.satjeet2005.workers.dev'
 ).replace(/\/$/, '');
+
+const ciToken = process.env.CONCORD_CI_TOKEN ?? '';
+if (!ciToken) {
+  console.error(
+    'FAIL CONCORD_CI_TOKEN is not set. The E2E draws its sample batch from the internal budget and will not use a public slot. Run it with: node --env-file=.env --import tsx scripts/e2e-visitor.ts',
+  );
+  process.exit(1);
+}
+
+// `--preflight`: only check the environment (deploy:staging runs this before the upload).
+if (args.includes('--preflight')) process.exit(0);
 
 let failed = 0;
 const step = (ok: boolean, what: string, extra = '') => {
@@ -76,11 +93,12 @@ async function main() {
   // A bare round trip from wherever this runs: the network floor the sample POST is measured against.
   const healthMs = Date.now() - healthStart;
 
-  // 2. Sample, as a visitor with nothing stored.
+  // 2. Sample. The CI token on this one call picks the internal budget; the visitor token it returns
+  // is what every later step uses, exactly as a visitor's browser would.
   const sampleStart = Date.now();
-  const sample = await api('/v1/batches/sample', null, { method: 'POST' });
+  const sample = await api('/v1/batches/sample', ciToken, { method: 'POST' });
   const sampleMs = Date.now() - sampleStart;
-  step(sample.status === 202, 'POST /v1/batches/sample', `${sample.status}`);
+  step(sample.status === 202, 'POST /v1/batches/sample (internal budget)', `${sample.status}`);
   if (sample.status !== 202) return;
   // The documents and Workflow launches run after the answer (decision 0050). Two bounds: the server's
   // own time (Server-Timing, no network in it) under 1 s, and the client's wait under 1.5 s once the

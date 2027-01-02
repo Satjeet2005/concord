@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { z } from 'zod';
+import { overBudget } from '../apps/api/src/sample-budget.ts';
 import {
   LimitsConfig,
   ModelsConfig,
@@ -56,7 +57,16 @@ for (const name of only) {
       `${name}: invalid\n${parsed.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n')}`,
     );
   } else {
-    plan.push({ key: e.key, value: JSON.stringify(parsed.data) });
+    // The public and internal sample caps share one write budget (decision 0052).
+    const limits = name === 'limits' ? (parsed.data as LimitsConfig) : null;
+    const over =
+      limits && overBudget(limits.sample.batchesPerDay, limits.sample.internalBatchesPerDay);
+    if (over) {
+      bad++;
+      console.error(`limits: ${over}`);
+    } else {
+      plan.push({ key: e.key, value: JSON.stringify(parsed.data) });
+    }
   }
 }
 if (bad) process.exit(1);

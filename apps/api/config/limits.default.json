@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "sample": { "perIpPerMinute": 10, "batchesPerDay": 40 },
+  "sample": { "perIpPerMinute": 10, "batchesPerDay": 32, "internalBatchesPerDay": 10 },
   "batch": { "geminiRequests": 80 },
   "ask": { "perIpPerMinute": 6 },
   "visitor": { "perTokenPerMinute": 120, "askPerDay": 10 }

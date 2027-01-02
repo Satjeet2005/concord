@@ -11,6 +11,7 @@ import { pacificDate } from '@concord/core';
 import { and, count, eq, gte, inArray, lt, type SQL, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import {
+  hasCiToken,
   inScope,
   issueVisitorToken,
   requireUser,
@@ -256,14 +257,19 @@ export const batchRoutes = new Hono<UserVars>()
       if (!(await t.lap('samples', () => samplesLoaded(c.env)))) {
         return problem(c, 409, 'INVALID_STATE', 'The sample files are not loaded on this server.');
       }
-      // The daily cap protects the model quota from many visitors; only a batch that will start counts.
-      if (!(await t.lap('cap', () => takeDailySample(c.env)))) {
+      // The daily cap protects the free-plan write budget from many visitors; only a batch that will
+      // start counts. The CI token (the deploy E2E, measurements) draws on its own daily budget and
+      // never takes a public slot (decision 0052).
+      const internal = await hasCiToken(c);
+      if (!(await t.lap('cap', () => takeDailySample(c.env, { internal })))) {
         return problem(
           c,
           429,
           'RATE_LIMITED',
-          'The sample batch has reached its daily limit; try again tomorrow.',
-          { scope: 'daily' },
+          internal
+            ? "Today's internal sample budget is used up; try again after 00:00 UTC."
+            : 'The sample batch has reached its daily limit; try again tomorrow.',
+          { scope: internal ? 'internal-daily' : 'daily' },
           { 'retry-after': '3600' },
         );
       }

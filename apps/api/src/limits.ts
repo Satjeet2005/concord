@@ -117,15 +117,22 @@ export const publicIpLimit: MiddlewareHandler<{ Bindings: Env }> = async (c, nex
   await next();
 };
 
-/** Takes one of today's sample batches (Pacific day, the Gemini quota's day). False when none left. */
-export async function takeDailySample(env: Env, now = Date.now()): Promise<boolean> {
+/**
+ * Takes one of today's sample batches (UTC day, when Cloudflare's free-plan D1 and Durable Object
+ * limits reset). The public and the internal caller (the CI token) have separate counters and caps.
+ * False when none is left.
+ */
+export async function takeDailySample(
+  env: Env,
+  opts: { internal?: boolean; now?: number } = {},
+): Promise<boolean> {
   const limits = await loadLimits(env.CONFIG);
-  // The UTC day: Cloudflare's free-plan daily limits (D1 and Durable Object rows) reset at 00:00 UTC.
+  const now = opts.now ?? Date.now();
   return consume(
     env.DB,
-    'sample:day',
+    opts.internal ? 'sample:internal:day' : 'sample:day',
     new Date(now).toISOString().slice(0, 10),
-    limits.sample.batchesPerDay,
+    opts.internal ? limits.sample.internalBatchesPerDay : limits.sample.batchesPerDay,
     now,
   );
 }

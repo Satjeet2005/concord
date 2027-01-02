@@ -15,6 +15,15 @@ export const requireCiToken: MiddlewareHandler<{ Bindings: Env }> = async (c, ne
   await next();
 };
 
+/** Whether the request carries the CI token. Unlike `requireCiToken` it never refuses: any other bearer is just not CI. */
+export async function hasCiToken(c: {
+  req: { header(name: string): string | undefined };
+  env: Env;
+}): Promise<boolean> {
+  const header = c.req.header('authorization') ?? '';
+  return header.startsWith('Bearer ') && (await secretsEqual(header.slice(7), c.env.CI_TOKEN));
+}
+
 export interface AuthUser {
   userId: string;
   role: Role;

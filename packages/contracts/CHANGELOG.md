@@ -2,6 +2,10 @@
 
 Zod schemas shared by the API and the UI. Frozen at 1.0.0 by T-24: a shape change needs a version bump here, a line below, and new pins in `apps/api/test/contracts-freeze.test.ts`. `apps/api/openapi.json` is generated from these schemas (`pnpm openapi`); CI fails if it drifts.
 
+## 1.5.0 (2027-01-02)
+
+Additive. `LimitsConfig.sample.internalBatchesPerDay` (default 10): sample batches per UTC day for a caller that sends the CI token on `POST /v1/batches/sample`, counted apart from the public `batchesPerDay` so the deploy E2E and measurements never use a public slot (decision 0052). Public and internal together may not exceed the 60% write budget (42 a day); `scripts/push-config.ts` refuses a pair over it. No route's request or response shape changed.
+
 ## 1.4.0 (2026-12-30)
 
 Additive. `EvalRunListItem` (and so `EvalRun`) gains `kind` (`dev-baseline`, `held-out`, `held-out-retired`, `post-fix-rescore`, `ci-pr`), `heldOut`, `label` and `note` (string or null), so a page can say how far to trust a run (decision 0049). `GET /v1/eval-runs` and `GET /v1/eval-runs/{id}` need no token (per-IP limit); the list leaves out `ci-pr` runs and puts the held-out run first. `GET /v1/metrics/summary` accepts a visitor token and answers for that token's own batch only. Nothing was removed or renamed; a client that builds an `EvalRunListItem` itself needs the four new fields.
