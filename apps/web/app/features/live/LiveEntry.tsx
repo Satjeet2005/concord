@@ -18,7 +18,7 @@ export function LiveEntry({ children }: { children: ReactNode }) {
   const [params] = useSearchParams();
   const urlBatch = params.get('batch');
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only a change of the URL's batch matters; the stored id is read at that moment
+  // Only a change of the URL's batch matters; the stored id is read at that moment.
   useEffect(() => {
     if (urlBatch && urlBatch !== getCurrentBatchId()) setCurrentBatchId(urlBatch);
   }, [urlBatch]);
