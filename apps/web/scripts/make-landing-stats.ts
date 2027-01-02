@@ -3,12 +3,12 @@
  *
  *   node --import tsx scripts/make-landing-stats.ts          (pnpm landing:stats; runs before the build)
  *
- * Eval numbers come from the committed evals/baseline/dev.json, so they are always regenerated.
- * The sample batch and the price-variance trace case come from the generator output (dev split,
+ * The eval figure is the held-out result, read from the committed T-26b report (the dev baseline is
+ * the tuning set and is not shown). The sample batch and the price-variance trace case come from the generator output (dev split,
  * CONCORD_DATAGEN_OUT, default ../concord/datagen/out): the generator output is not committed, so when
- * it is missing the `sample` and `trace` blocks already in the JSON are kept. A test fails if the eval
- * block drifts from the baseline. The `heldOut` block comes from the committed T-26b report (the
- * official held-out run, not the post-fix re-score). The test split's data is never read here.
+ * it is missing the `sample` and `trace` blocks already in the JSON are kept. A test fails if the
+ * `heldOut` block drifts from the report. It is the official held-out run, not the post-fix re-score.
+ * The test split's data is never read here.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -18,12 +18,6 @@ const here = import.meta.dirname;
 const repo = resolve(here, '../../..');
 const outFile = join(here, '../app/features/landing/landing-stats.json');
 const traceFile = join(here, '../app/features/landing/landing-trace.json');
-const baseline = JSON.parse(readFileSync(join(repo, 'evals/baseline/dev.json'), 'utf8')) as {
-  invoices: number;
-  metrics: Record<string, number>;
-  counts: Record<string, number>;
-  gates: Record<string, boolean>;
-};
 
 let trace: unknown = existsSync(traceFile) ? JSON.parse(readFileSync(traceFile, 'utf8')) : null;
 /** Measured times from the backend's timing note (run 1, fresh batch on the free tier). Kept from the previous JSON when the note is not in this checkout. */
@@ -69,14 +63,6 @@ function readHeldOut() {
 }
 const prev = existsSync(outFile) ? JSON.parse(readFileSync(outFile, 'utf8')) : {};
 const out: Record<string, unknown> = {
-  split: 'dev',
-  source: 'evals/baseline/dev.json',
-  invoices: baseline.invoices,
-  metrics: {
-    exceptionRecall: baseline.metrics.exception_recall,
-  },
-  falseApprovals: baseline.counts.false_approvals,
-  gatesPassed: Object.values(baseline.gates).every(Boolean),
   heldOut: readHeldOut(),
   sample: prev.sample ? { files: prev.sample.files } : null,
   // The replay figure is the p50 row of the backend's soak note; when the note is not in this checkout the previous JSON's figure is kept.

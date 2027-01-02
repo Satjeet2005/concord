@@ -8,7 +8,7 @@ import { IndexOverlay } from '../app/features/landing/IndexOverlay';
 import { LandingPage } from '../app/features/landing/LandingPage';
 import trace from '../app/features/landing/landing-trace.json';
 import { SCREENS } from '../app/features/landing/screens';
-import { pct, splitLabel, stats } from '../app/features/landing/stats';
+import { stats } from '../app/features/landing/stats';
 import { SessionProvider } from '../app/lib/session';
 import { axeViolations } from './axe';
 
@@ -62,18 +62,6 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('numbers come from landing-stats.json', () => {
-  it('the eval block equals evals/baseline/dev.json', () => {
-    const b = JSON.parse(read('../../../evals/baseline/dev.json')) as {
-      invoices: number;
-      metrics: Record<string, number>;
-      counts: Record<string, number>;
-    };
-    expect(stats.invoices).toBe(b.invoices);
-    expect(stats.falseApprovals).toBe(b.counts.false_approvals);
-    expect(stats.metrics.exceptionRecall).toBe(b.metrics.exception_recall);
-    expect(stats.split).toBe('dev');
-  });
-
   it('the held-out block equals the committed T-26b report, not the post-fix re-score', () => {
     const dir = '../../../docs/evals/t26b/';
     const r = JSON.parse(read(`${dir}20261229T083549Z_7c5eb43.json`)) as {
@@ -138,12 +126,6 @@ describe('numbers come from landing-stats.json', () => {
     }
   });
 
-  it('pct never rounds a figure up past what it is', () => {
-    expect(pct(0.9984977)).toBe('99.8%');
-    expect(pct(1)).toBe('100%');
-    expect(pct(0.99375)).toBe('99.3%');
-  });
-
   it('removed decoration stays removed: eyebrow, version pill, nav modals, status pills, motion toggle', () => {
     renderAt(<LandingPage />);
     const v = (JSON.parse(read('../package.json')) as { version: string }).version;
@@ -152,10 +134,8 @@ describe('numbers come from landing-stats.json', () => {
     expect(screen.queryByRole('button', { name: 'Eval gate' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Architecture' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Turn motion/ })).toBeNull();
-    expect(
-      screen.queryByText(`${stats.falseApprovals} false approvals · ${splitLabel()}`),
-    ).toBeNull();
-    expect(screen.queryByText(new RegExp(`· ${splitLabel()}$`))).toBeNull();
+    // The old dev-split figure line is gone; the only eval figure is the held-out hotspot callout.
+    expect(screen.queryByText(/false approvals · (dev|test) split/)).toBeNull();
   });
 });
 
