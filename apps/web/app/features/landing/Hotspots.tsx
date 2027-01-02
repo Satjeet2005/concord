@@ -1,4 +1,4 @@
-import { pct, splitLabel, stats } from './stats';
+import { stats } from './stats';
 
 type Spot = {
   key: 'demo' | 'arch' | 'evals';
@@ -55,9 +55,9 @@ export function Hotspots({ visible }: { visible: boolean }) {
       callout: 'bottom-12 right-0',
       strip: 'bg-hatch-emerald',
       pillCls: 'bg-action-wash text-action-ink',
-      pill: stats.gatesPassed ? 'Gates pass' : 'Gate failing',
+      pill: 'Held-out',
       eyebrow: stats.codes ? `${stats.codes} CODES` : 'EVAL',
-      headline: `${stats.falseApprovals} false approvals · ${pct(stats.metrics.exceptionRecall)} recall (${splitLabel()})`,
+      headline: `${stats.heldOut.falseApprovals} false approvals · ${stats.heldOut.invoices} held-out invoices`,
       right: true,
     },
   ];
