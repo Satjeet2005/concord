@@ -16,6 +16,7 @@ import { CommandPalette, type PaletteInvoice } from './CommandPalette';
 import { IconRail } from './IconRail';
 import { PageHeader } from './PageHeader';
 import { PreloadLive } from './PreloadLive';
+import { RoleHint } from './RoleHint';
 import { RoleSwitcher } from './RoleSwitcher';
 import { ShortcutsSheet } from './ShortcutsSheet';
 
@@ -96,6 +97,7 @@ export function AppShell({
               <PageHeader
                 title={handle?.title ?? ''}
                 onSlot={ownHeader ? setSlot : undefined}
+                below={<RoleHint />}
                 subtitle={
                   pathname === '/issues' && issuesSubtitle ? issuesSubtitle : handle?.subtitle
                 }
