@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { setVisitorToken, useStoredBatchId } from '../lib/batch';
 import { ApiError } from '../lib/http';
 import { useSession } from '../lib/session';
-import type { DecisionBody, InvoiceDetail, InvoiceListItem } from '../lib/types';
+import type { Batch, DecisionBody, InvoiceDetail, InvoiceListItem } from '../lib/types';
 import { type Loadable, USE_FIXTURES } from './source';
 
 // The fixture module is only reachable through these branches. In a production build USE_FIXTURES is
@@ -51,27 +51,37 @@ function useFixtureStore(): FixtureMod | null {
   return mod;
 }
 
+/** What `GET /v1/batches/:id` says about a batch: where it came from and how far REST thinks it is. */
+export type BatchMeta = { source: Batch['source']; status: Batch['status'] };
+
 /**
- * `GET /v1/batches/:id` → `source` ('upload' | 'sample'), or null until known. The fixture batch is a sample.
- * A failed read leaves it null: the label is then simply not shown.
+ * `GET /v1/batches/:id` → `{ source, status }`, or null until known. Read once per batch id: `status`
+ * is what REST said then, good for "had it started" and not for "is it finished now" (the Agent's
+ * synced state and events are live). The fixture batch is a finished sample. A failed read leaves it
+ * null: the source label is then simply not shown.
  */
-export function useBatchSource(batchId: string | null): 'upload' | 'sample' | null {
+export function useBatchMeta(batchId: string | null): BatchMeta | null {
   const { endpoints } = useSession();
   // The answer is keyed by batch id, so a late or stale answer is never shown for another batch.
-  const [got, setGot] = useState<{ id: string; source: 'upload' | 'sample' } | null>(null);
+  const [got, setGot] = useState<{ id: string; meta: BatchMeta } | null>(null);
   useEffect(() => {
     if (USE_FIXTURES || !batchId) return;
     let live = true;
     endpoints
       .getBatch(batchId)
-      .then((b) => live && setGot({ id: batchId, source: b.source }))
+      .then((b) => live && setGot({ id: batchId, meta: { source: b.source, status: b.status } }))
       .catch(() => {});
     return () => {
       live = false;
     };
   }, [batchId, endpoints]);
-  if (USE_FIXTURES) return 'sample';
-  return got && got.id === batchId ? got.source : null;
+  if (USE_FIXTURES) return { source: 'sample', status: 'done' };
+  return got && got.id === batchId ? got.meta : null;
+}
+
+/** `source` of `useBatchMeta` ('upload' | 'sample'), or null until known. */
+export function useBatchSource(batchId: string | null): 'upload' | 'sample' | null {
+  return useBatchMeta(batchId)?.source ?? null;
 }
 
 export type InvoiceListResult = Loadable<{

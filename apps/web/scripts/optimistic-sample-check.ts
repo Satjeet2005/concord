@@ -38,7 +38,7 @@ const batch = {
   },
 };
 
-async function setup(mode: 'ok' | '429', delayMs: number) {
+async function setup(mode: 'ok' | '429', delayMs: number, frames = false) {
   const browser = await chromium.launch({ channel: 'chrome' });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const posts: number[] = [];
@@ -69,6 +69,39 @@ async function setup(mode: 'ok' | '429', delayMs: number) {
   const sockets: string[] = [];
   const events: string[] = [];
   await page.routeWebSocket(/agents\/batch-agent/, (ws) => {
+    if (frames) {
+      // The Agent starts about a second after the 202: first "idle, nothing in it", documents later.
+      const counts = {
+        docs: 0,
+        invoices: 0,
+        ready: 0,
+        exception: 0,
+        on_hold: 0,
+        approved: 0,
+        failed: 0,
+      };
+      const frame = (status: string, docs: Record<string, unknown>) =>
+        JSON.stringify({
+          type: 'cf_agent_state',
+          state: {
+            batchId: 'bat_s',
+            status,
+            docs,
+            counts: { ...counts, docs: Object.keys(docs).length },
+          },
+        });
+      ws.send(frame('idle', {}));
+      setTimeout(
+        () =>
+          ws.send(
+            frame('processing', {
+              doc_po1: { kind: 'po', step: 'parse', status: 'done' },
+              doc_inv1: { kind: 'invoice', step: 'extract', status: 'running' },
+            }),
+          ),
+        2500,
+      );
+    }
     const n = sockets.push(ws.url());
     // Log closes too: a dev-only StrictMode remount opens a socket, closes it, and opens a second one.
     ws.onClose(() => events.push(`socket ${n} closed`));
@@ -171,5 +204,27 @@ const cta = (p: Page) => p.getByRole('button', { name: 'Run the sample batch' })
   );
   console.log(`no-batch state: sample buttons: ${await sampleButtons(page)}`);
   await page.screenshot({ path: join(out, '4-reload.png') });
+  await browser.close();
+}
+// 4. the first frame after the 202 is idle with no documents: that is "Preparing", not empty
+{
+  const { browser, page } = await setup('ok', 200, true);
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await cta(page).first().click();
+  await page.waitForURL('**/live?batch=bat_s');
+  await page.waitForTimeout(1200);
+  const n = (t: string | RegExp) => page.getByText(t).count();
+  console.log(
+    `idle frame: heading "${await page
+      .getByRole('heading', { name: /Preparing|documents read|Connecting/ })
+      .first()
+      .textContent()}"; "0 of 0 documents read": ${await n(/0 of 0 documents read/)}, "No documents in this batch yet.": ${await n('No documents in this batch yet.')}, "No batch is running": ${await n('No batch is running')}, "Batch complete": ${await n('Batch complete')}, KPI "Exceptions": ${await n('Exceptions')}`,
+  );
+  await page.screenshot({ path: join(out, '5-idle-frame.png') });
+  await page.getByRole('heading', { name: '1 of 2 documents read' }).waitFor({ timeout: 5000 });
+  console.log(
+    `first documents: heading "1 of 2 documents read", KPI "Exceptions": ${await n('Exceptions')}, "Preparing…": ${await n(/Preparing/)}`,
+  );
+  await page.screenshot({ path: join(out, '6-first-documents.png') });
   await browser.close();
 }

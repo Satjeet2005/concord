@@ -425,3 +425,21 @@ Copy this block to the top of the list below.
 - how it was caught: `pnpm --filter @concord/web check` (landing tests), before the commit.
 - fix: `components/shell/PreloadLive.tsx` renders the prefetch only when `UNSAFE_FrameworkContext` exists. The landing and shell tests now pass through that guard; I added no separate test for it.
 - also: my first "the store dedupes" test awaited the held promise (it would hang) and then asserted something the dedupe guard did not control, so it passed with the guard removed. A mutation check (guard deleted) showed it; the test was rewritten with a counter and a non-awaited start, and it now fails without the guard.
+
+### 2027-01-02 · U-21 · Live read an idle, empty agent state as an empty batch
+
+- status: draft
+- ticket: U-21 (Live before the first document)
+- what the code did: Live treated the first synced state as the truth. `preparing` was only `!st && (sample or visitor token)`, so the moment the socket synced `{status: 'idle', docs: {}}` the headline became "0 of 0 documents read", the pill "Waiting", the trace "No documents in this batch yet." and the KPI strip showed six zeros. The BatchAgent starts about a second after the 202, so a socket opened at once sees exactly that state while REST already says processing. It looked like an empty batch (and, with the zero counters, like a finished one).
+- how it was caught: a backend note from the owner; no test sent an idle frame, because my Live tests only sent frames that already carried documents.
+- fix: Live keeps "Preparing your sample batch…" (skeleton, no counters, no "0 documents") until the first document is in, unless the agent says done or failed, or REST does. REST's `status` now comes from the same `GET /v1/batches/:id` read (`useBatchMeta`; `useBatchSource` wraps it). `test/live-first-frame.test.tsx` sends mocked `cf_agent_state` frames (idle, processing with no documents, a reconnect that syncs idle again, then documents) and goes from the click to the frames; with the old Live, 7 of its 9 tests fail.
+- rule for next time: a state machine fed by a socket needs a test for the state the server sends before it has anything, not only for the states that carry data.
+
+### 2027-01-02 · U-22 · the role hint floated over the page and over the role menu
+
+- status: draft
+- ticket: U-22 (role hint never covers page content)
+- what the code did: the one-time hint was an absolutely positioned card (`top-full`, `z-40`, 288 px wide) hung from the role switcher. The header row is only about 52 px tall, so the card landed on the page's top-right, on Live's "Open invoice queue" at 1280, 1366 and 1440 px. It also sat over the role menu, so with the hint open, a real click on "Clerk" was intercepted by the hint (Playwright: "subtree intercepts pointer events").
+- how it was caught: a report from the owner about the covered buttons; the Clerk case by my own `elementFromPoint` run while measuring it. No test could see it: the jsdom tests for the hint (shows, dismisses, picking a role dismisses) all passed, because jsdom has no layout and "covering" is geometry.
+- fix: the hint is a row of the header under the pills (`PageHeader` `below`), in normal flow, so it pushes the page down and cannot sit over anything; it is hidden, keeping its space, while a pill's menu is open. The flag moved to `lib/roleHint.ts` so the switcher dismisses and the header draws. `scripts/role-hint-check.ts` (real Chrome, 1280/1366/1440, Live/Queue/Review) hit-tests the named primary actions and every control in the page body; with the old hint it fails, and `test/reviewer.test.tsx` guards the structure (header row, not positioned out of flow) in jsdom.
+- rule for next time: a floating element needs a geometry check in a real browser at the widths the page is used at, not only a test that it appears and can be dismissed. Also: my first sweep sampled box corners, which a fully rounded pill does not paint; it reported every pill as covered until I sampled inside the shape.

@@ -42,7 +42,7 @@ function renderAt(el: React.ReactElement) {
 afterEach(() => vi.unstubAllGlobals());
 
 const sse = (...parts: unknown[]) =>
-  new Response(parts.map((p) => `data: ${JSON.stringify(p)}\n\n`).join('') + 'data: [DONE]\n\n', {
+  new Response(`${parts.map((p) => `data: ${JSON.stringify(p)}\n\n`).join('')}data: [DONE]\n\n`, {
     headers: { 'content-type': 'text/event-stream' },
   });
 
