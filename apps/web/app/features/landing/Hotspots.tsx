@@ -12,17 +12,18 @@ type Spot = {
   eyebrow: string;
   headline: string;
   right: boolean;
-  /** Only the demo dot does anything on click; the others are hover callouts. */
-  opens?: boolean;
 };
 
-/** Three dots over the outer objects of the backdrop. Callouts open vertically, away from the headline. */
-export function Hotspots({ visible, onOpen }: { visible: boolean; onOpen: () => void }) {
+/**
+ * Three dots over the outer objects of the backdrop. Each is a hover and focus callout and nothing
+ * more: clicking does nothing (no dialog, no navigation, no request). Callouts open vertically, away
+ * from the headline.
+ */
+export function Hotspots({ visible }: { visible: boolean }) {
   const spots: Spot[] = [
     {
       key: 'demo',
-      opens: true,
-      label: 'Inspect the 3-way match',
+      label: '3-way match',
       pos: 'left-[16%] top-[54%]',
       dot: 'bg-proven',
       callout: 'bottom-12 left-0',
@@ -35,7 +36,7 @@ export function Hotspots({ visible, onOpen }: { visible: boolean; onOpen: () => 
     },
     {
       key: 'arch',
-      label: 'Inspect how a rupee is checked',
+      label: 'How a rupee is checked',
       pos: 'left-[84%] top-[36%]',
       dot: 'bg-variance',
       callout: 'top-12 right-0',
@@ -48,7 +49,7 @@ export function Hotspots({ visible, onOpen }: { visible: boolean; onOpen: () => 
     },
     {
       key: 'evals',
-      label: 'Inspect the eval gate',
+      label: 'Eval gate',
       pos: 'left-[82%] top-[72%]',
       dot: 'bg-action',
       callout: 'bottom-12 right-0',
@@ -70,27 +71,21 @@ export function Hotspots({ visible, onOpen }: { visible: boolean; onOpen: () => 
           key={s.key}
           className={`group pointer-events-auto absolute hidden -translate-x-1/2 -translate-y-1/2 md:block ${s.pos} ${visible ? '' : 'pointer-events-none'}`}
         >
-          {s.opens ? (
-            <button
-              type="button"
-              tabIndex={visible ? 0 : -1}
-              aria-label={s.label}
-              onClick={onOpen}
-              className="flex size-9 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent"
-            >
-              <span
-                className={`size-2.5 rounded-full ring-4 ring-white/90 transition-transform group-hover:scale-125 group-focus-within:scale-125 ${s.dot}`}
-              />
-            </button>
-          ) : (
-            // Hover callout only: the same facts are on the Evals screen, so it is hidden from the tab order.
-            <div aria-hidden="true" className="flex size-9 items-center justify-center">
-              <span
-                className={`size-2.5 rounded-full ring-4 ring-white/90 transition-transform group-hover:scale-125 ${s.dot}`}
-              />
-            </div>
-          )}
+          {/* A focus stop so the callout opens from the keyboard too; it has no action. */}
+          {/* biome-ignore lint/a11y/useSemanticElements: a labelled focus stop that describes itself by its callout; a fieldset would announce a form group */}
           <div
+            role="group"
+            tabIndex={visible ? 0 : -1}
+            aria-label={s.label}
+            aria-describedby={`hotspot-${s.key}`}
+            className="flex size-9 items-center justify-center rounded-full"
+          >
+            <span
+              className={`size-2.5 rounded-full ring-4 ring-white/90 transition-transform group-hover:scale-125 group-focus-within:scale-125 ${s.dot}`}
+            />
+          </div>
+          <div
+            id={`hotspot-${s.key}`}
             className={`pointer-events-none absolute whitespace-nowrap rounded-[16px] bg-surface opacity-0 shadow-popover transition-all duration-200 group-focus-within:opacity-100 group-hover:opacity-100 ${s.callout}`}
           >
             <div className={`h-1.5 rounded-t-[16px] border-b border-card-border ${s.strip}`} />

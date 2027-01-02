@@ -87,7 +87,7 @@ describe('pill cursor', () => {
   it('leaves the hotspots unmarked: they never turn the lens into a pill', () => {
     mount();
     const hotspots = screen.getByLabelText('Highlights');
-    for (const b of within(hotspots).getAllByRole('button')) {
+    for (const b of within(hotspots).getAllByRole('group')) {
       expect(b.closest('[data-cursor]')).toBeNull();
       fireEvent.pointerOver(b);
       expect(cursor().getAttribute('data-kind')).toBe('lens');
