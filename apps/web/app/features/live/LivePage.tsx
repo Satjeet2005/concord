@@ -7,11 +7,10 @@ import { SegmentedProgress } from '../../components/data/SegmentedProgress';
 import { WaffleBar, WaffleLegend, waffleKindOf } from '../../components/data/WaffleBar';
 import { ConnectionBanner, QuotaBanner } from '../../components/shell/Banners';
 import { Card } from '../../components/ui/Card';
-import { EmptyState } from '../../components/ui/EmptyState';
 import { Eyebrow } from '../../components/ui/Eyebrow';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { StatusPill } from '../../components/ui/StatusPill';
-import { useBatchSource, useCurrentBatchId, useInvoiceList } from '../../data/hooks';
+import { useBatchMeta, useCurrentBatchId, useInvoiceList } from '../../data/hooks';
 import { useVisitorToken } from '../../lib/batch';
 import { STATUS_LABEL } from '../../lib/codes';
 import { formatInr } from '../../lib/money';
@@ -33,7 +32,8 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
   const { wsBaseUrl, authToken } = useSession();
   const { batchId, isFixture } = useCurrentBatchId();
   const list = useInvoiceList(batchId);
-  const source = useBatchSource(batchId);
+  const meta = useBatchMeta(batchId);
+  const source = meta?.source ?? null;
   // A sample batch this session just started: its visitor token is stored before Live opens.
   const visitorToken = useVisitorToken(batchId);
   const reload = useRef(list.reload);
@@ -74,7 +74,20 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
   const c = st?.counts;
   const quota = docs.some(([, d]) => d.error?.includes('QUOTA'));
   const state = st?.status ?? 'idle';
-  const preparing = !st && (source === 'sample' || visitorToken !== null);
+  const isSample = source === 'sample' || visitorToken !== null;
+  // The Agent starts about a second after the 202, so a socket opened at once can sync "idle, no
+  // documents" while REST already says processing. Until the first document is in, that is
+  // "preparing": never an empty batch, a finished one, or no batch. Only a word from the Agent
+  // (done or failed) or from REST (done or failed) ends the wait without a document.
+  const finished =
+    st?.status === 'done' ||
+    st?.status === 'failed' ||
+    meta?.status === 'done' ||
+    meta?.status === 'failed';
+  const awaitingFirstDoc = st !== null && docs.length === 0 && !finished;
+  const waiting = st === null || awaitingFirstDoc;
+  const preparing = awaitingFirstDoc || (st === null && isSample);
+  const preparingText = isSample ? 'Preparing your sample batch…' : 'Preparing your batch…';
   const stateLabel = {
     idle: 'Waiting',
     processing: 'Processing',
@@ -96,10 +109,10 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-3">
               <h2 className="text-hero font-medium tracking-[-0.025em] text-ink">
-                {st
+                {!waiting
                   ? `${doneDocs} of ${docs.length} documents read`
                   : preparing
-                    ? 'Preparing your sample batch…'
+                    ? preparingText
                     : 'Connecting…'}
               </h2>
               <StatusPill
@@ -134,7 +147,7 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
             />
           </div>
         )}
-        {st && items.length === 0 && (
+        {!waiting && items.length === 0 && (
           <SegmentedProgress
             label="Documents"
             segments={[
@@ -148,7 +161,7 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
             ]}
           />
         )}
-        {c && (
+        {c && !awaitingFirstDoc && (
           <KpiStrip
             items={[
               { label: 'Documents', value: c.docs },
@@ -167,14 +180,14 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
           <h3 className="font-mono text-[10.5px] font-medium uppercase tracking-[0.065em] text-ink-muted">
             Pipeline trace · parse, extract, ground, validate, match, explain
           </h3>
-          <span className="text-[12px] text-ink-muted">{docs.length} documents</span>
+          {!waiting && <span className="text-[12px] text-ink-muted">{docs.length} documents</span>}
         </div>
         {docs.length > 0 && (
           <GanttHeader stages={STAGES.map((s) => STAGE_LABEL[s])} last="Evidence" />
         )}
         {docs.length === 0 ? (
-          <div aria-busy={!st} className="space-y-3 px-6 py-8">
-            {!st && (
+          <div aria-busy={waiting} className="space-y-3 px-6 py-8">
+            {waiting && (
               <>
                 <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-10 w-full" />
@@ -182,10 +195,10 @@ export function LivePage({ WebSocketImpl }: { WebSocketImpl?: typeof WebSocket }
               </>
             )}
             <p className="text-center text-[13.5px] text-ink-secondary">
-              {st
+              {!waiting
                 ? 'No documents in this batch yet.'
                 : preparing
-                  ? 'Preparing your sample batch…'
+                  ? preparingText
                   : 'Waiting for the first update…'}
             </p>
           </div>

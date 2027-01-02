@@ -425,3 +425,12 @@ Copy this block to the top of the list below.
 - how it was caught: `pnpm --filter @concord/web check` (landing tests), before the commit.
 - fix: `components/shell/PreloadLive.tsx` renders the prefetch only when `UNSAFE_FrameworkContext` exists. The landing and shell tests now pass through that guard; I added no separate test for it.
 - also: my first "the store dedupes" test awaited the held promise (it would hang) and then asserted something the dedupe guard did not control, so it passed with the guard removed. A mutation check (guard deleted) showed it; the test was rewritten with a counter and a non-awaited start, and it now fails without the guard.
+
+### 2027-01-02 · U-21 · Live read an idle, empty agent state as an empty batch
+
+- status: draft
+- ticket: U-21 (Live before the first document)
+- what the code did: Live treated the first synced state as the truth. `preparing` was only `!st && (sample or visitor token)`, so the moment the socket synced `{status: 'idle', docs: {}}` the headline became "0 of 0 documents read", the pill "Waiting", the trace "No documents in this batch yet." and the KPI strip showed six zeros. The BatchAgent starts about a second after the 202, so a socket opened at once sees exactly that state while REST already says processing. It looked like an empty batch (and, with the zero counters, like a finished one).
+- how it was caught: a backend note from the owner; no test sent an idle frame, because my Live tests only sent frames that already carried documents.
+- fix: Live keeps "Preparing your sample batch…" (skeleton, no counters, no "0 documents") until the first document is in, unless the agent says done or failed, or REST does. REST's `status` now comes from the same `GET /v1/batches/:id` read (`useBatchMeta`; `useBatchSource` wraps it). `test/live-first-frame.test.tsx` sends mocked `cf_agent_state` frames (idle, processing with no documents, a reconnect that syncs idle again, then documents) and goes from the click to the frames; with the old Live, 7 of its 9 tests fail.
+- rule for next time: a state machine fed by a socket needs a test for the state the server sends before it has anything, not only for the states that carry data.
