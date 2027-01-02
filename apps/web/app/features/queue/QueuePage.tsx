@@ -3,7 +3,6 @@ import {
   ChevronDown,
   ChevronRight,
   Download,
-  Inbox,
   Layers,
   Pause,
   SlidersHorizontal,
