@@ -76,9 +76,10 @@ describe('numbers come from landing-stats.json', () => {
 
   it('the line under the CTA is formatted from landing-stats.json; the old card is gone', () => {
     renderAt(<LandingPage />);
-    const secs = Math.round((stats.timing?.sampleBatchSeconds ?? 0) / 10) * 10;
+    // "Under a minute" is printed only while the replay median in the JSON supports it.
+    expect(stats.timing?.replayP50Seconds).toBeLessThan(60);
     const line = screen.getByText(
-      `No sign-up · ${stats.sample?.files} sample PDFs · runs in about ${secs} s`,
+      `No sign-up · ${stats.sample?.files} sample PDFs · runs in under a minute`,
     );
     expect(line.className).toMatch(/font-mono/);
     expect(line.className).toMatch(/text-ink-muted/);
@@ -341,7 +342,7 @@ describe('modals and accessibility', () => {
     renderAt(<LandingPage />);
     const b = screen.getByRole('button', { name: /Run the sample batch/ });
     expect(b.className).toMatch(/\bbg-ink\b/);
-    expect(b.className).toMatch(/\bh-11\b/);
+    expect(b.className).toMatch(/\bh-12\b/);
     expect(b.className).not.toMatch(/shadow-cta|bg-action-cta/);
     expect(b.textContent).not.toMatch(/↵/);
   });

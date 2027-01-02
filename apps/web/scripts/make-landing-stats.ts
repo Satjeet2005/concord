@@ -47,7 +47,17 @@ const out: Record<string, unknown> = {
   falseApprovals: baseline.counts.false_approvals,
   gatesPassed: Object.values(baseline.gates).every(Boolean),
   sample: prev.sample ?? null,
-  timing: readTiming() ?? prev.timing ?? null,
+  // The replay figure comes from the backend's soak note, which is not parsed here: it is kept from the previous JSON.
+  timing: (() => {
+    const t = readTiming() ?? prev.timing ?? null;
+    return t && prev.timing
+      ? {
+          ...t,
+          replayP50Seconds: prev.timing.replayP50Seconds,
+          replaySource: prev.timing.replaySource,
+        }
+      : t;
+  })(),
   codes: prev.codes ?? null,
 };
 

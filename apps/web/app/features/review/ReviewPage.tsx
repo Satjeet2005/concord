@@ -500,7 +500,7 @@ export function ReviewPage() {
                 {d.decisions.map((x) => (
                   <li key={`${x.createdAt}-${x.actorName}`} className="text-[13px] text-ink">
                     <span className="font-medium">{x.actorName}</span> {DECISION_LABEL[x.action]}
-                    {x.reason && <span className="text-ink-secondary"> — {x.reason}</span>}
+                    {x.reason && <span className="text-ink-secondary"> · {x.reason}</span>}
                     <span className="ml-2 text-[12px] text-ink-muted">
                       {new Date(x.createdAt).toLocaleString('en-IN')}
                     </span>

@@ -16,7 +16,14 @@ export type LandingStats = {
   sample: { cases: number; files: number } | null;
   codes: number | null;
   /** Measured on staging, free tier; see `source`. */
-  timing: { source: string; perInvoiceSeconds: number; sampleBatchSeconds: number } | null;
+  timing: {
+    source: string;
+    perInvoiceSeconds: number;
+    sampleBatchSeconds: number;
+    /** Wall clock of a sample batch that replays recorded responses, median of the soak runs. */
+    replayP50Seconds: number;
+    replaySource: string;
+  } | null;
 };
 
 export type LandingTrace = NonNullable<
