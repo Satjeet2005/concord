@@ -38,7 +38,7 @@ export const batches = sqliteTable(
     completedAt: integer('completed_at'),
   },
   (t) => [
-    check('batches_source', sql`${t.source} IN ('upload','sample')`),
+    check('batches_source', sql`${t.source} IN ('upload','sample','showcase')`),
     check('batches_status', sql`${t.status} IN ('processing','done','failed')`),
   ],
 );

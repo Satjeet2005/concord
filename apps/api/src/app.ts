@@ -13,6 +13,7 @@ import { masters } from './routes/masters';
 import { metricsRoutes } from './routes/metrics';
 import { policy } from './routes/policy';
 import { samples } from './routes/samples';
+import { showcaseRoutes } from './routes/showcase';
 import { BlobTooLargeError } from './storage';
 
 const base = new Hono<{ Bindings: Env }>();
@@ -31,7 +32,8 @@ export const app = base
   .route('/v1/eval-runs', evalRunRoutes)
   .route('/v1/ask', askRoutes)
   .route('/v1/samples', samples)
-  .route('/v1/policy', policy);
+  .route('/v1/policy', policy)
+  .route('/v1/showcase', showcaseRoutes);
 export type AppType = typeof app;
 
 // One error shape for the whole API: RFC 9457 problem+json with a stable `code`.

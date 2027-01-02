@@ -1,10 +1,11 @@
 import { DocKind } from '@concord/contracts';
 import type { ParsedDocument } from '@concord/core';
 import { addDays, type ExceptionView, pacificDate, route, unverifiedFields } from '@concord/core';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull, notInArray, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { inChunks } from '../db/client';
 import {
+  batches,
   decisions,
   documents,
   exceptions,
@@ -265,12 +266,18 @@ export async function sweepHolds(
   asOf: string,
   scope?: { batchId?: string; invoiceId?: string },
 ): Promise<{ rerouted: string[] }> {
+  // The showcase is never routed again, whatever the clock says (decision 0054).
+  const showcases = deps.db
+    .select({ id: batches.id })
+    .from(batches)
+    .where(eq(batches.source, 'showcase'));
   const rows = await deps.db
     .select()
     .from(invoices)
     .where(
       and(
         eq(invoices.status, 'on_hold'),
+        or(isNull(invoices.batchId), notInArray(invoices.batchId, showcases)),
         ...(scope?.batchId ? [eq(invoices.batchId, scope.batchId)] : []),
         ...(scope?.invoiceId ? [eq(invoices.id, scope.invoiceId)] : []),
       ),

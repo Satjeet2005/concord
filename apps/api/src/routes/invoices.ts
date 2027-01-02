@@ -37,6 +37,7 @@ import { instanceId, type StageParams } from '../pipeline/stages';
 import { sweepHolds } from '../pipeline/steps';
 import { problem } from '../problem';
 import { buildDetail, holdReasonOf } from '../review/detail';
+import { isShowcaseBatch, SHOWCASE_READ_ONLY } from '../showcase';
 import { D1BlobStore } from '../storage';
 
 /** How an event reaches the batch's open screens. Tests record it; the Worker entry swaps in the BatchAgent. */
@@ -118,7 +119,10 @@ export const invoiceRoutes = new Hono<UserVars>()
       }
     }
     // An invoice whose receipt hold has run out is routed again on read (decision 0021). No model call.
-    await sweepHolds(deps, pacificDate(deps.now()), { invoiceId: c.req.param('id') });
+    // The showcase is never written, not even by a read: it shows the state it was finished in.
+    if (!c.get('user').showcase) {
+      await sweepHolds(deps, pacificDate(deps.now()), { invoiceId: c.req.param('id') });
+    }
     const detail = await buildDetail(
       deps.db,
       new D1BlobStore(c.env.DB),
@@ -137,6 +141,14 @@ export const invoiceRoutes = new Hono<UserVars>()
     const deps = reviewDeps(c.env);
     const { db } = deps;
     const id = c.req.param('id');
+    const [target] = await db
+      .select({ batchId: invoices.batchId })
+      .from(invoices)
+      .where(eq(invoices.id, id));
+    // Whoever asks, a decision on the showcase is refused before anything else is looked at.
+    if (await isShowcaseBatch(c.env, target?.batchId)) {
+      return problem(c, 403, 'FORBIDDEN_ROLE', SHOWCASE_READ_ONLY);
+    }
     await sweepHolds(deps, pacificDate(deps.now()), { invoiceId: id });
     const [inv] = await db.select().from(invoices).where(eq(invoices.id, id));
     if (!inv || !inScope(c.get('user'), inv.batchId)) {
@@ -261,6 +273,9 @@ export const invoiceRoutes = new Hono<UserVars>()
     const id = c.req.param('id');
     const [inv] = await db.select().from(invoices).where(eq(invoices.id, id));
     if (!inv?.batchId || !inv.docId) return problem(c, 404, 'NOT_FOUND', 'No such invoice.');
+    if (await isShowcaseBatch(c.env, inv.batchId)) {
+      return problem(c, 403, 'FORBIDDEN_ROLE', SHOWCASE_READ_ONLY);
+    }
     if (inv.status === 'approved' || inv.status === 'rejected') {
       return problem(c, 409, 'INVALID_STATE', `A ${inv.status} invoice cannot be reprocessed.`);
     }
@@ -327,6 +342,9 @@ export const invoiceRoutes = new Hono<UserVars>()
     const id = c.req.param('id');
     const [inv] = await db.select().from(invoices).where(eq(invoices.id, id));
     if (!inv) return problem(c, 404, 'NOT_FOUND', 'No such invoice.');
+    if (await isShowcaseBatch(c.env, inv.batchId)) {
+      return problem(c, 403, 'FORBIDDEN_ROLE', SHOWCASE_READ_ONLY);
+    }
     if (!OPEN_STATUSES.includes(inv.status)) {
       return problem(c, 409, 'INVALID_STATE', `A ${inv.status} invoice cannot be corrected.`);
     }

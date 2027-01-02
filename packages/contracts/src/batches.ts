@@ -21,9 +21,37 @@ export const SampleResponse = z.object({
   visitorToken: z.string().min(1),
 });
 
+/**
+ * The showcase (decision 0054): one permanent, pre-reconciled sample batch anyone can read with no
+ * token, so the demo never dead-ends when the day's sample cap is used up. `GET /v1/showcase` names it;
+ * `GET /v1/showcase/batches/{id}`, `/batches/{id}/invoices`, `/invoices/{id}` (with its exceptions),
+ * `/documents/{id}/file` and `/metrics/summary` answer for it like the routes without `/showcase`, and
+ * nothing else does: every write, and Ask, is refused.
+ */
+export const ShowcaseInfo = z.object({ batchId: z.string(), status: BatchStatus });
+export type ShowcaseInfo = z.infer<typeof ShowcaseInfo>;
+
+/**
+ * The 429 body of `POST /v1/batches/sample` when the day's cap is used up. `resetsAt` is the next
+ * 00:00 UTC, when the caps reset (`Retry-After` is the seconds until then); `showcaseBatchId` is the
+ * batch to show instead, present once the showcase exists.
+ */
+export const SampleCapProblem = z.object({
+  type: z.string(),
+  title: z.string(),
+  status: z.literal(429),
+  code: z.literal('RATE_LIMITED'),
+  detail: z.string().optional(),
+  scope: z.enum(['daily', 'internal-daily']),
+  resetsAt: z.string().datetime(),
+  showcaseBatchId: z.string().optional(),
+});
+export type SampleCapProblem = z.infer<typeof SampleCapProblem>;
+
 export const Batch = z.object({
   id: z.string(),
   name: z.string().nullable(),
+  /** The showcase batch (decision 0054) is a kept sample batch and reports `sample`; `GET /v1/showcase` says which batch it is. */
   source: z.enum(['upload', 'sample']),
   status: BatchStatus,
   workflowId: z.string().nullable(),

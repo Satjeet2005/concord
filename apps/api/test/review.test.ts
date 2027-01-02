@@ -386,6 +386,30 @@ describe('POST /v1/invoices/:id/decision', () => {
   });
 });
 
+describe('the showcase is never routed again (decision 0054)', () => {
+  it('an expired receipt hold stays put on a showcase read, a list read and a global sweep', async () => {
+    await world({ received: null });
+    await seed({ id: 'inv_h', number: 'INV-1', date: '2026-12-01' });
+    await settle('inv_h');
+    expect(await status('inv_h')).toBe('on_hold');
+    await run('UPDATE invoices SET created_at = ?1 WHERE id = ?2', NOW - 40 * DAY, 'inv_h');
+    await run("UPDATE batches SET source = 'showcase' WHERE id = 'b1'");
+    const { sweepHolds } = await import('../src/pipeline/steps');
+
+    const read = await call('GET', '/v1/showcase/invoices/inv_h', null);
+    expect(read.status).toBe(200);
+    expect((await json(read)).status).toBe('on_hold');
+    const list = await call('GET', '/v1/showcase/batches/b1/invoices?status=on_hold', null);
+    expect((await json(list)).items.map((i: { id: string }) => i.id)).toEqual(['inv_h']);
+    expect((await sweepHolds(reviewDeps(f.env), asOf())).rerouted).toEqual([]);
+    expect(await status('inv_h')).toBe('on_hold');
+
+    // The same invoice in a sample batch is routed again by that sweep: the exclusion is what held it.
+    await run("UPDATE batches SET source = 'sample' WHERE id = 'b1'");
+    expect((await sweepHolds(reviewDeps(f.env), asOf())).rerouted).toEqual(['inv_h']);
+  });
+});
+
 describe('hold expiry on read', () => {
   it('routes an expired receipt hold when the invoice is read, with the NO_RECEIPT template and no model call', async () => {
     await world({ received: null });
