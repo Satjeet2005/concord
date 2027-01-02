@@ -72,8 +72,8 @@ describe('config:limits', () => {
   it('the committed default matches the schema', () => {
     expect(LimitsConfig.parse(limitsDefault).sample).toEqual({
       perIpPerMinute: 10,
-      batchesPerDay: 32,
-      internalBatchesPerDay: 10,
+      batchesPerDay: 36,
+      internalBatchesPerDay: 6,
     });
   });
 
@@ -87,7 +87,7 @@ describe('config:limits', () => {
       '{}',
       JSON.stringify({ ...good, sample: { perIpPerMinute: 0, batchesPerDay: 1 } }),
     ]) {
-      expect((await loadLimits(kv(bad))).sample.batchesPerDay).toBe(32);
+      expect((await loadLimits(kv(bad))).sample.batchesPerDay).toBe(36);
     }
   });
 });

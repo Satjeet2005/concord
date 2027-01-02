@@ -4,7 +4,7 @@ Zod schemas shared by the API and the UI. Frozen at 1.0.0 by T-24: a shape chang
 
 ## 1.5.0 (2027-01-02)
 
-Additive. `LimitsConfig.sample.internalBatchesPerDay` (default 10): sample batches per UTC day for a caller that sends the CI token on `POST /v1/batches/sample`, counted apart from the public `batchesPerDay` so the deploy E2E and measurements never use a public slot (decision 0052). Public and internal together may not exceed the 60% write budget (42 a day); `scripts/push-config.ts` refuses a pair over it. No route's request or response shape changed.
+Additive. `LimitsConfig.sample.internalBatchesPerDay` (default 6): sample batches per UTC day for a caller that sends the CI token on `POST /v1/batches/sample`, counted apart from the public `batchesPerDay` so the deploy E2E and measurements never use a public slot (decision 0052). Public and internal together may not exceed the 60% write budget (42 a day); `scripts/push-config.ts` refuses a pair over it. No route's request or response shape changed.
 
 ## 1.4.0 (2026-12-30)
 

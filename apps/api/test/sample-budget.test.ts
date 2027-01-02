@@ -64,6 +64,26 @@ describe('the sample POST with the CI token', () => {
     expect((await post()).status).toBe(429);
   });
 
+  it('answers with a visitor token for the new batch, never the CI token', async () => {
+    const res = await post(CI);
+    expect(res.status).toBe(202);
+    const body = (await res.json()) as { batchId: string; visitorToken: string };
+    expect(body.visitorToken).toMatch(/^vis_/);
+    expect(body.visitorToken).not.toBe(CI);
+    const as = (path: string, token: string, init: RequestInit = {}) =>
+      app.request(
+        path,
+        { ...init, headers: { ...init.headers, authorization: `Bearer ${token}` } },
+        f.env,
+      );
+    // The visitor token reads its own batch only, and cannot create one: it is not the CI token.
+    expect((await as(`/v1/batches/${body.batchId}`, body.visitorToken)).status).toBe(200);
+    expect((await as('/v1/batches/bat_other', body.visitorToken)).status).toBe(404);
+    expect(
+      (await as('/v1/batches', body.visitorToken, { method: 'POST', body: '{}' })).status,
+    ).toBe(403);
+  });
+
   it('is refused once its own budget is used, with its own scope, and the public is unaffected', async () => {
     for (let i = 0; i < 3; i++) expect((await post(CI)).status).toBe(202);
     const over = await post(CI);
@@ -101,20 +121,22 @@ describe('the sample POST with the CI token', () => {
 describe('the shared write budget (the 60% rule, decision 0052)', () => {
   it('allows 42 batches a day for public and internal together', () => {
     expect(MAX_SAMPLE_BATCHES_PER_DAY).toBe(42);
-    expect(overBudget(32, 10)).toBeNull();
-    expect(overBudget(33, 10)).toMatch(/over the 42 a day/);
-    expect(overBudget(40, 10)).toMatch(/= 50/);
+    expect(overBudget(36, 6)).toBeNull();
+    expect(overBudget(37, 6)).toMatch(/over the 42 a day/);
+    expect(overBudget(36, 7)).toMatch(/over the 42 a day/);
+    expect(overBudget(40, 6)).toMatch(/= 46/);
   });
 
   it('holds for the committed limits', () => {
     const l = LimitsConfig.parse(limitsDefault);
-    expect(l.sample.batchesPerDay).toBe(32);
-    expect(l.sample.internalBatchesPerDay).toBe(10);
+    expect(l.sample.batchesPerDay).toBe(36);
+    expect(l.sample.internalBatchesPerDay).toBe(6);
     expect(overBudget(l.sample.batchesPerDay, l.sample.internalBatchesPerDay)).toBeNull();
   });
 
-  it('an older KV value without the internal field gets the default of 10', () => {
-    const l = LimitsConfig.parse({ version: 1, sample: { perIpPerMinute: 10, batchesPerDay: 32 } });
-    expect(l.sample.internalBatchesPerDay).toBe(10);
+  it('an older KV value without the internal field gets the default of 6, which still fits the budget', () => {
+    const l = LimitsConfig.parse({ version: 1, sample: { perIpPerMinute: 10, batchesPerDay: 36 } });
+    expect(l.sample.internalBatchesPerDay).toBe(6);
+    expect(overBudget(l.sample.batchesPerDay, l.sample.internalBatchesPerDay)).toBeNull();
   });
 });
