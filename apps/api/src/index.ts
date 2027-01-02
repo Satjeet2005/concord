@@ -13,8 +13,11 @@ export { BatchAgent, ReconcileWorkflow };
 
 // A batch is started through its BatchAgent, which owns the Workflow and the live state.
 setBatchStarter(async (env, batchId) => {
+  const at = Date.now();
   const agent = await getAgentByName<typeof env, BatchAgent>(env.BATCH_AGENT, batchId);
-  await agent.start(batchId);
+  const stub = Date.now() - at;
+  const { timings } = await agent.start(batchId);
+  return { stub, ...timings, rpc_total: Date.now() - at - stub };
 });
 
 // A reprocess runs as an instance of its batch's BatchAgent, so progress reaches that batch's clients.
