@@ -160,6 +160,37 @@ async function main() {
     list.items.some((i) => i.supplierName),
     'supplierName present on the list',
   );
+
+  // 6b. Impact: the visitor's own batch only, whatever batchId it sends. No decision has been made yet.
+  type Metrics = { window: { batchId: string | null; invoices: number } };
+  const impact = await api('/v1/metrics/summary', visitorToken);
+  const own = impact.status === 200 ? ((await impact.json()) as Metrics) : null;
+  step(
+    own?.window.batchId === batchId && own.window.invoices === list.items.length,
+    "Impact returns the visitor's own batch",
+    `${impact.status} ${own?.window.invoices ?? '-'} invoices`,
+  );
+  const other = await api('/v1/metrics/summary?batchId=bat_other', visitorToken);
+  const forced = other.status === 200 ? ((await other.json()) as Metrics) : null;
+  step(forced?.window.batchId === batchId, 'Impact ignores another batchId', `${other.status}`);
+  step((await api('/v1/metrics/summary', null)).status === 401, 'Impact with no token: 401');
+
+  // 6c. Evals: public, no token, the four headline kinds, held-out first.
+  const evals = await api('/v1/eval-runs', null);
+  const runs =
+    evals.status === 200 ? ((await evals.json()) as { items: { kind: string }[] }) : null;
+  step(
+    JSON.stringify(runs?.items.map((r) => r.kind)) ===
+      JSON.stringify(['held-out', 'post-fix-rescore', 'held-out-retired', 'dev-baseline']),
+    'Evals with no token lists the four kinds',
+    `${evals.status} ${runs?.items.map((r) => r.kind).join(',') ?? ''}`,
+  );
+  const first = (runs?.items[0] as { id?: string } | undefined)?.id;
+  step(
+    first !== undefined && (await api(`/v1/eval-runs/${first}`, null)).status === 200,
+    'one Evals run loads with no token',
+  );
+
   const target = list.items.find((i) => i.status === 'ready' || i.status === 'exception');
   if (!target) return step(false, 'an invoice to hold');
   step(

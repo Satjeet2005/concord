@@ -247,7 +247,8 @@ const routes: RouteConfig[] = [
     method: 'get',
     path: '/v1/metrics/summary',
     tags: ['Insight'],
-    summary: 'Impact metrics for a batch or date range',
+    summary:
+      'Impact metrics for a batch or date range; a visitor token always gets its own batch, whatever batchId it sends',
     security: user,
     request: { query: MetricsQuery },
     responses: { 200: ok('Metrics', MetricsSummary), 400: err('Bad window'), ...common },
@@ -290,19 +291,26 @@ const routes: RouteConfig[] = [
     method: 'get',
     path: '/v1/eval-runs',
     tags: ['Evals'],
-    summary: 'Eval runs, newest first',
-    security: user,
+    summary:
+      'The headline eval runs (held-out first); public, no token, per-IP limit. CI pull-request runs are left out',
     request: { query: z.object({ split: z.enum(['dev', 'test']).optional() }) },
-    responses: { 200: ok('Runs', EvalRunsPage), 400: err('Bad split'), ...common },
+    responses: {
+      200: ok('Runs', EvalRunsPage),
+      400: err('Bad split'),
+      429: err('Rate limited'),
+    },
   },
   {
     method: 'get',
     path: '/v1/eval-runs/{id}',
     tags: ['Evals'],
-    summary: 'One eval run with metrics and case results',
-    security: user,
+    summary: 'One eval run with metrics and case results; public, no token, per-IP limit',
     request: { params: id('Eval run') },
-    responses: { 200: ok('The run', EvalRun), 404: err('No such run'), ...common },
+    responses: {
+      200: ok('The run', EvalRun),
+      404: err('No such run'),
+      429: err('Rate limited'),
+    },
   },
 
   // Operations (CI token)
@@ -387,7 +395,7 @@ export function buildOpenApi(): object {
       title: 'Concord API',
       version: '1.0.0',
       description:
-        "Three-way match for Indian accounts payable. Money is integer paise, quantities integer milli-units, rates basis points. Errors are application/problem+json with a stable code. WebSocket: /agents/batch-agent/{batchId} (subprotocols concord.v1 and bearer.<token>); its frames are ConcordEvent v1 JSON. POST /v1/batches/sample also returns a visitorToken: a bearer token bound to that sample batch for 24 h. It reads the batch and its invoices, opens that batch's WebSocket, decides on its invoices and asks (under a small daily cap); the X-Concord-Role header (clerk, manager, cfo) picks the role it acts as, and only visitor tokens may send it. Every other route answers 403 and any other batch 404.",
+        "Three-way match for Indian accounts payable. Money is integer paise, quantities integer milli-units, rates basis points. Errors are application/problem+json with a stable code. WebSocket: /agents/batch-agent/{batchId} (subprotocols concord.v1 and bearer.<token>); its frames are ConcordEvent v1 JSON. POST /v1/batches/sample also returns a visitorToken: a bearer token bound to that sample batch for 24 h. It reads the batch and its invoices, opens that batch's WebSocket, decides on its invoices and asks (under a small daily cap); the X-Concord-Role header (clerk, manager, cfo) picks the role it acts as, and only visitor tokens may send it. GET /v1/metrics/summary also accepts it and always answers for that batch. GET /v1/eval-runs and /v1/eval-runs/{id} need no token. Every other route answers 403 and any other batch 404.",
     },
     servers: [
       { url: 'https://concord-api-staging.satjeet2005.workers.dev', description: 'Staging' },

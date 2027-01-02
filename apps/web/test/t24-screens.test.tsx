@@ -219,6 +219,10 @@ const run = {
   gatesPassed: false,
   cases: 10,
   passedCases: 9,
+  kind: 'held-out',
+  heldOut: true,
+  label: 'Held-out test split (T-26b)',
+  note: null,
   metrics: [
     {
       name: 'exception_recall',
