@@ -15,6 +15,15 @@ export function setCurrentBatchId(id: string | null) {
   for (const l of listeners) l();
 }
 
+/** The stored batch id now, for code that must not re-render on change. */
+export function getCurrentBatchId(): string | null {
+  try {
+    return store()?.getItem(KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function useStoredBatchId(): string | null {
   return useSyncExternalStore(
     (fn) => {

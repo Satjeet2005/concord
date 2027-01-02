@@ -1,6 +1,7 @@
 import { Search, Upload } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useMatches } from 'react-router';
+import { useCurrentBatchId } from '../../data/hooks';
 import { AskPanel } from '../../features/ask/AskPanel';
 import { SampleIcon } from '../../features/drop/SampleIcon';
 import { useSampleBatch } from '../../features/drop/useSampleBatch';
@@ -14,6 +15,7 @@ import { BrandOrb } from './BrandOrb';
 import { CommandPalette, type PaletteInvoice } from './CommandPalette';
 import { IconRail } from './IconRail';
 import { PageHeader } from './PageHeader';
+import { PreloadLive } from './PreloadLive';
 import { RoleSwitcher } from './RoleSwitcher';
 import { ShortcutsSheet } from './ShortcutsSheet';
 
@@ -45,10 +47,14 @@ export function AppShell({
     .find((m) => (m.handle as PageHandle | undefined)?.title)?.handle as PageHandle | undefined;
   const { pathname } = useLocation();
   const { admin } = useSession();
-  const { sample, sampling, limit } = useSampleBatch();
+  const { sample, sampling } = useSampleBatch();
+  const { batchId } = useCurrentBatchId();
   // Upload lives on Drop; the prototype hides the pill on Issues and it would be redundant on Drop.
   const ownHeader = handle?.slot === true;
   const showUpload = pathname !== '/issues' && pathname !== '/drop' && !ownHeader;
+  // Live with no batch draws its own "Run the sample batch" (and its starting and failure views), so
+  // the visitor's header pill would be a second one, and would pop in while the request is pending.
+  const liveWithoutBatch = pathname === '/live' && !batchId;
 
   const keys = useMemo(
     () => [
@@ -81,6 +87,7 @@ export function AppShell({
 
   return (
     <HeaderSlot.Provider value={slot}>
+      <PreloadLive />
       <div className="flex min-h-dvh bg-canvas">
         <IconRail issueCount={issueCount} onHelp={() => setHelp(true)} />
         <div className="flex min-w-0 flex-1 flex-col">
@@ -105,15 +112,17 @@ export function AppShell({
                         </Link>
                       ) : (
                         // Visitors cannot upload (public demo): the pill starts the sample batch.
-                        <button
-                          type="button"
-                          onClick={() => void sample()}
-                          disabled={sampling}
-                          className="inline-flex h-11 items-center gap-2 rounded-full bg-surface px-5 text-[13.5px] font-medium text-ink shadow-pill transition-colors duration-[120ms] hover:bg-surface-subtle disabled:opacity-60"
-                        >
-                          <SampleIcon sampling={sampling} />
-                          {sampling ? 'Starting…' : 'Run the sample batch'}
-                        </button>
+                        !liveWithoutBatch && (
+                          <button
+                            type="button"
+                            onClick={() => void sample()}
+                            disabled={sampling}
+                            className="inline-flex h-11 items-center gap-2 rounded-full bg-surface px-5 text-[13.5px] font-medium text-ink shadow-pill transition-colors duration-[120ms] hover:bg-surface-subtle disabled:opacity-60"
+                          >
+                            <SampleIcon sampling={sampling} />
+                            {sampling ? 'Starting…' : 'Run the sample batch'}
+                          </button>
+                        )
                       ))}
                     {ownHeader ? (
                       <button
@@ -158,11 +167,6 @@ export function AppShell({
             </div>
           </div>
           <div className="mx-auto flex w-full max-w-[1440px] min-w-0 flex-1 flex-col gap-4 px-7 pb-8">
-            {limit && (
-              <p role="alert" className="text-[13px] text-variance-ink">
-                {limit}
-              </p>
-            )}
             {banners && <div className="flex flex-col gap-2">{banners}</div>}
             <main id="main" className="flex min-w-0 flex-1 flex-col gap-4">
               <Outlet />

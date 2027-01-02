@@ -83,7 +83,7 @@ export function DropPage() {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [starting, setStarting] = useState(false);
-  const { sample, sampling, limit } = useSampleBatch();
+  const { sample, sampling } = useSampleBatch();
 
   // Enter loads the sample batch, as in the prototype; only on a bare page, so a focused button keeps its own Enter.
   const sampleRef = useRef(sample);
@@ -196,11 +196,6 @@ export function DropPage() {
               />
             )}
           </div>
-          {limit && (
-            <p role="alert" className="mt-4 text-[13px] text-variance-ink">
-              {limit}
-            </p>
-          )}
         </div>
       </Card>
 

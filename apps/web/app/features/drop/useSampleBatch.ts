@@ -1,34 +1,25 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router';
-import { setCurrentBatchId, setVisitorToken } from '../../lib/batch';
-import { ApiError } from '../../lib/http';
+import { useSyncExternalStore } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import { getSampleState, startSample, subscribeSample } from '../../lib/sampleStore';
 import { useSession } from '../../lib/session';
 
 /**
- * The sample-batch action, shared by Drop and the landing page: `POST /v1/sample` (public, limited per
- * IP and by a daily cap), remember the batch, go to Live. A 429 is not an error to toast: `limit` holds
- * the server's sentence, which says whether it was the per-IP limit or the daily cap.
+ * The sample-batch action shared by the landing page, the header pill, Drop and the empty states.
+ * A click goes to /live in the same tick and starts the request in the shared store
+ * (`lib/sampleStore.ts`), which outlives this component. Live shows it pending, failed or done. A
+ * click while a request is pending does nothing: no second request, no second history entry.
  */
 export function useSampleBatch() {
-  const { endpoints, reportError } = useSession();
+  const { endpoints } = useSession();
   const navigate = useNavigate();
-  const [sampling, setSampling] = useState(false);
-  const [limit, setLimit] = useState<string | null>(null);
+  const { pathname } = useLocation();
+  const state = useSyncExternalStore(subscribeSample, getSampleState, getSampleState);
 
-  async function sample() {
-    setSampling(true);
-    setLimit(null);
-    try {
-      const r = await endpoints.sampleBatch();
-      setVisitorToken(r.batchId, r.visitorToken);
-      setCurrentBatchId(r.batchId);
-      navigate('/live');
-    } catch (e) {
-      if (e instanceof ApiError && e.code === 'RATE_LIMITED') setLimit(e.message);
-      else reportError(e);
-    } finally {
-      setSampling(false);
-    }
+  function sample() {
+    if (getSampleState().status === 'pending') return;
+    void startSample(() => endpoints.sampleBatch());
+    // Already on Live (an empty state or a failure): replace, so Back is not a stack of /live.
+    navigate('/live', { replace: pathname === '/live' });
   }
-  return { sample, sampling, limit };
+  return { sample, sampling: state.status === 'pending' };
 }

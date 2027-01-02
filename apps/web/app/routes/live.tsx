@@ -1,5 +1,6 @@
 import { RouteError } from '../components/shell/RouteError';
 import { BatchGate } from '../features/batch/ForeignBatch';
+import { LiveEntry } from '../features/live/LiveEntry';
 import { LivePage } from '../features/live/LivePage';
 
 /** The shell reads this to draw the page header (title and subtitle) next to the utility pills. */
@@ -7,9 +8,11 @@ export const handle = { title: 'Live reconciliation', subtitle: 'Step-by-step tr
 
 export default function Live() {
   return (
-    <BatchGate>
-      <LivePage />
-    </BatchGate>
+    <LiveEntry>
+      <BatchGate>
+        <LivePage />
+      </BatchGate>
+    </LiveEntry>
   );
 }
 

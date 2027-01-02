@@ -206,28 +206,6 @@ describe('Drop', () => {
     expect(FakeXhr.all).toHaveLength(0);
   });
 
-  it("shows the server's sentence when the sample batch is rate limited", async () => {
-    stubFetch({
-      '/v1/batches/sample': () =>
-        Response.json(
-          {
-            type: 'x',
-            title: 'Rate limited',
-            status: 429,
-            code: 'RATE_LIMITED',
-            detail: 'The sample batch has reached its daily limit; try again tomorrow.',
-          },
-          { status: 429 },
-        ),
-    });
-    renderDrop();
-    fireEvent.click(screen.getByRole('button', { name: 'Load sample batch' }));
-    expect((await screen.findByRole('alert')).textContent).toMatch(
-      /daily limit; try again tomorrow/,
-    );
-    expect(screen.queryByRole('heading', { name: 'live page' })).toBeNull();
-  });
-
   it('the sample batch goes straight to Live and remembers the batch', async () => {
     stubFetch({
       '/v1/batches/sample': () =>

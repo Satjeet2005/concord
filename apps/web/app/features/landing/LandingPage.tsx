@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { PreloadLive } from '../../components/shell/PreloadLive';
 import { SampleIcon } from '../drop/SampleIcon';
 import { useSampleBatch } from '../drop/useSampleBatch';
 import { Brand } from './Brand';
@@ -83,6 +84,7 @@ export function LandingPage() {
     <div
       className={`${motion ? 'motion-on' : ''} relative min-h-dvh text-ink md:h-dvh md:overflow-hidden`}
     >
+      <PreloadLive />
       <Stage scene={scene} motion={motion} />
       <Hotspots visible={!trace} />
       <Trace scene={scene} motion={motion} active={trace} onBack={() => setMode('overview')} />
@@ -178,11 +180,6 @@ export function LandingPage() {
                 <span>{cta.sampling ? 'Starting…' : 'Run the sample batch'}</span>
               </button>
             </div>
-            {cta.limit && (
-              <p role="alert" className="mx-auto mt-3 max-w-[412px] text-[13.5px] text-ink-body">
-                {cta.limit}
-              </p>
-            )}
 
             {stats.sample && stats.timing && stats.timing.replayP50Seconds < 60 && (
               <p

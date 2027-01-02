@@ -12,7 +12,7 @@ import { useSampleBatch } from '../drop/useSampleBatch';
  * started them (decision 0048), so the way forward is a batch of one's own.
  */
 export function ForeignBatch() {
-  const { sample, sampling, limit } = useSampleBatch();
+  const { sample, sampling } = useSampleBatch();
   return (
     <EmptyState
       icon={Lock}
@@ -30,7 +30,6 @@ export function ForeignBatch() {
     >
       Sample batches are private to the browser session that started them. Run your own, or paste a
       demo token for a role from the role switcher.
-      {limit && <span className="mt-2 block text-variance-ink">{limit}</span>}
     </EmptyState>
   );
 }
@@ -45,7 +44,7 @@ export function BatchGate({ children }: { children: ReactNode }) {
  * Drop and the landing page use.
  */
 export function NoBatch({ title, children }: { title: string; children: ReactNode }) {
-  const { sample, sampling, limit } = useSampleBatch();
+  const { sample, sampling } = useSampleBatch();
   return (
     <EmptyState
       icon={Inbox}
@@ -62,11 +61,6 @@ export function NoBatch({ title, children }: { title: string; children: ReactNod
       }
     >
       {children}
-      {limit && (
-        <span role="alert" className="mt-2 block text-variance-ink">
-          {limit}
-        </span>
-      )}
     </EmptyState>
   );
 }

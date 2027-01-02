@@ -111,18 +111,10 @@ export function IndexOverlay({ open, onClose }: { open: boolean; onClose: () => 
               disabled={cta.sampling}
               className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-action-cta px-4 text-[13px] font-medium text-ink-inverse hover:bg-action-cta-hover disabled:opacity-60"
             >
-              {cta.sampling ? 'Loading the sample…' : 'Load sample batch'}
+              {cta.sampling ? 'Starting…' : 'Load sample batch'}
             </button>
           </div>
         </div>
-        {cta.limit && (
-          <p
-            role="alert"
-            className="mt-3 rounded-[14px] bg-variance-wash px-4 py-2.5 text-[13px] text-variance-ink"
-          >
-            {cta.limit}
-          </p>
-        )}
       </div>
 
       <div className="mx-auto flex w-full max-w-[920px] shrink-0 items-center justify-between font-mono text-[11px] tracking-[0.06em] text-ink-secondary">

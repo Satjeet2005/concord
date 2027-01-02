@@ -225,24 +225,6 @@ describe('no current batch: one way forward', () => {
       expect(m.batch.getVisitorToken('bat_s')).toBe('vis_abc');
     },
   );
-
-  it('shows the limit message when the sample is refused', async () => {
-    const m = await load();
-    vi.stubGlobal('fetch', async () =>
-      Response.json(
-        {
-          code: 'RATE_LIMITED',
-          detail: 'Daily limit; try again tomorrow.',
-          title: 'x',
-          status: 429,
-        },
-        { status: 429, headers: { 'content-type': 'application/problem+json' } },
-      ),
-    );
-    mount(m, <m.queue.QueuePage />, mem());
-    fireEvent.click(await screen.findByRole('button', { name: 'Run the sample batch' }));
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/Daily limit/));
-  });
 });
 
 describe('header pill', () => {
@@ -274,23 +256,6 @@ describe('header pill', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Run the sample batch' }));
     await screen.findByRole('heading', { name: 'live page' });
     expect(calls[0]).toBe('/v1/batches/sample');
-  });
-
-  it('visitor: a 429 shows the limit message', async () => {
-    vi.stubGlobal('fetch', async () =>
-      Response.json(
-        {
-          code: 'RATE_LIMITED',
-          detail: 'Daily limit; try again tomorrow.',
-          title: 'x',
-          status: 429,
-        },
-        { status: 429, headers: { 'content-type': 'application/problem+json' } },
-      ),
-    );
-    await shell(mem());
-    fireEvent.click(screen.getByRole('button', { name: 'Run the sample batch' }));
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/Daily limit/));
   });
 
   it('admin: keeps "Upload invoices" linking to Drop', async () => {
