@@ -71,7 +71,10 @@ async function main() {
   // 1. Landing.
   const landing = await retryNetwork('GET /', () => fetch(`${base}/`));
   step(landing.status === 200, 'landing page loads', `${landing.status}`);
+  const healthStart = Date.now();
   step((await api('/v1/health', null)).status === 200, '/v1/health is 200');
+  // A bare round trip from wherever this runs: the network floor the sample POST is measured against.
+  const healthMs = Date.now() - healthStart;
 
   // 2. Sample, as a visitor with nothing stored.
   const sampleStart = Date.now();
@@ -79,11 +82,16 @@ async function main() {
   const sampleMs = Date.now() - sampleStart;
   step(sample.status === 202, 'POST /v1/batches/sample', `${sample.status}`);
   if (sample.status !== 202) return;
-  // The documents and Workflow launches run after the answer (decision 0050). 1.5 s is generous for CI noise.
+  // The documents and Workflow launches run after the answer (decision 0050). Two bounds: the server's
+  // own time (Server-Timing, no network in it) under 1 s, and the client's wait under 1.5 s once the
+  // network floor (a /v1/health round trip, measured above) is taken off: from a slow link a bare
+  // health call alone takes a second.
+  const timingHeader = sample.headers.get('server-timing') ?? '';
+  const serverMs = Number(/total;dur=(\d+)/.exec(timingHeader)?.[1] ?? Number.NaN);
   step(
-    sampleMs < 1500,
-    'POST /v1/batches/sample answers within 1.5 s',
-    `${sampleMs} ms; ${sample.headers.get('server-timing') ?? 'no Server-Timing'}`,
+    serverMs < 1000 && sampleMs - healthMs < 1500,
+    'POST /v1/batches/sample answers fast (server < 1 s; client < 1.5 s net of the network floor)',
+    `server ${serverMs} ms, client ${sampleMs} ms, health round trip ${healthMs} ms; ${timingHeader}`,
   );
   const { batchId, visitorToken } = (await sample.json()) as {
     batchId: string;
