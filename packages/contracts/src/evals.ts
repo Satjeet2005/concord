@@ -73,6 +73,20 @@ export const EvalCaseResult = z.object({
   failureStage: z.string().nullable(),
 });
 
+/**
+ * What a run is, so a page can say how far to trust it (decision 0049). `ci-pr` is a run CI posted for a
+ * pull request: it is never a headline result and the public routes do not return it.
+ */
+export const EVAL_RUN_KINDS = [
+  'dev-baseline',
+  'held-out',
+  'held-out-retired',
+  'post-fix-rescore',
+  'ci-pr',
+] as const;
+export const EvalRunKind = z.enum(EVAL_RUN_KINDS);
+export type EvalRunKind = z.infer<typeof EvalRunKind>;
+
 /** One row of `GET /v1/eval-runs`. */
 export const EvalRunListItem = z.object({
   id: z.string(),
@@ -84,6 +98,13 @@ export const EvalRunListItem = z.object({
   gatesPassed: z.boolean(),
   cases: z.number().int(),
   passedCases: z.number().int(),
+  kind: EvalRunKind,
+  /** True only for a run on a split whose code was frozen before the split was read. */
+  heldOut: z.boolean(),
+  /** Short display text, for example "Held-out test split (T-26b)". */
+  label: z.string(),
+  /** One line on the result, for example the gate that failed. */
+  note: z.string().nullable(),
 });
 export type EvalRunListItem = z.infer<typeof EvalRunListItem>;
 

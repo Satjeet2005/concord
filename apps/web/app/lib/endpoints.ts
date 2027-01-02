@@ -175,9 +175,9 @@ export function createEndpoints(opts: {
         MetricsSummary,
       );
     },
-    evalRuns: () => json(f(url('/v1/eval-runs'), { headers: headers() }), EvalRunsPage),
-    evalRun: (id: string) =>
-      json(f(url(`/v1/eval-runs/${encodeURIComponent(id)}`), { headers: headers() }), EvalRun),
+    /** The eval scoreboard is public (decision 0049): no bearer token, so a stale visitor token cannot turn it into a 401. */
+    evalRuns: () => json(f(url('/v1/eval-runs')), EvalRunsPage),
+    evalRun: (id: string) => json(f(url(`/v1/eval-runs/${encodeURIComponent(id)}`)), EvalRun),
     /** `POST /v1/ask`: the raw streaming response; `readAskStream` parses it. */
     ask: async (body: AskBody, signal?: AbortSignal) =>
       ok(
