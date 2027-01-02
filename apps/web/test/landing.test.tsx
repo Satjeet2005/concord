@@ -181,7 +181,7 @@ describe('the trace case is real and valid', () => {
   });
   it('trace mode shows that case, not the prototype one', async () => {
     renderAt(<LandingPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'How matching works' }));
+    fireEvent.click(screen.getByRole('button', { name: /How matching works/ }));
     expect(await screen.findByText(trace.po.number)).toBeTruthy();
     expect(screen.getByText(trace.grn.number)).toBeTruthy();
     expect(screen.getByText(trace.invoice.number)).toBeTruthy();
@@ -189,7 +189,7 @@ describe('the trace case is real and valid', () => {
   });
   const open = async () => {
     renderAt(<LandingPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'How matching works' }));
+    fireEvent.click(screen.getByRole('button', { name: /How matching works/ }));
     await screen.findByRole('button', { name: '← Back' });
   };
   const inTrace = () => screen.queryByRole('button', { name: '← Back' }) !== null;
@@ -302,7 +302,7 @@ describe('motion', () => {
   it('trace mode locks the match without a pointer when motion is off', async () => {
     reduceMotion(true);
     renderAt(<LandingPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'How matching works' }));
+    fireEvent.click(screen.getByRole('button', { name: /How matching works/ }));
     expect(await screen.findByText(/3-way match locked/)).toBeTruthy();
   });
   it('the animation loop stops while the tab is hidden', async () => {
@@ -334,7 +334,7 @@ describe('modals and accessibility', () => {
   });
   it('below md the nav link is hidden (trace mode is desktop only)', () => {
     renderAt(<LandingPage />);
-    expect(screen.getByRole('button', { name: 'How matching works' }).className).toMatch(
+    expect(screen.getByRole('button', { name: /How matching works/ }).className).toMatch(
       /hidden[^"]*md:inline-block/,
     );
   });

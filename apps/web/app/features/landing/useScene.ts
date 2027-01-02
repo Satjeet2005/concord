@@ -20,6 +20,22 @@ export function usePrefersReducedMotion(): boolean {
   return r;
 }
 
+/** True on touch and other coarse or hover-less pointers, where the custom cursor is not drawn at all. */
+export function useCoarsePointer(): boolean {
+  const q = '(hover: none), (pointer: coarse)';
+  const [c, setC] = useState(
+    () => typeof window !== 'undefined' && !!window.matchMedia?.(q).matches,
+  );
+  useEffect(() => {
+    const m = window.matchMedia?.(q);
+    if (!m) return;
+    const on = () => setC(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return c;
+}
+
 /**
  * One animation loop for the whole landing page: the pointer, smoothed (lerp 0.055), handed to every
  * subscriber each frame. It runs only while `enabled` (motion allowed) and the tab is visible, so a

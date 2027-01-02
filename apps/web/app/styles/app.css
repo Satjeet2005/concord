@@ -331,10 +331,15 @@
     0 0 0 1px rgba(33, 142, 98, 0.25);
 }
 .landing-cursor {
+  /* Size and radius animate together, so the lens (a 74px circle) folds into the 92x32 pill. */
+  border-radius: 37px;
   transition:
     width 260ms var(--ease-assay),
     height 260ms var(--ease-assay),
-    background 240ms var(--ease-assay);
+    border-radius 260ms var(--ease-assay),
+    background 240ms var(--ease-assay),
+    border-color 240ms var(--ease-assay),
+    box-shadow 240ms var(--ease-assay);
 }
 .landing-cursor[data-kind="lens"] {
   width: 74px;
@@ -350,7 +355,32 @@
 .landing-cursor[data-kind="ring"] {
   width: 28px;
   height: 28px;
+  border-radius: 14px;
   border: 1px solid rgba(23, 25, 30, 0.55);
+}
+.landing-cursor[data-kind="pill"] {
+  width: 92px;
+  height: 32px;
+  border-radius: 16px;
+  border: 1px solid rgba(23, 25, 30, 0.12);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 8px 24px rgba(14, 17, 22, 0.12);
+}
+.landing-cursor-label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--color-ink);
+  white-space: nowrap;
+  opacity: 0;
+  transform: scale(0.88);
+  transition:
+    opacity 180ms ease,
+    transform 220ms var(--ease-assay);
+}
+.landing-cursor[data-kind="pill"] .landing-cursor-label {
+  opacity: 1;
+  transform: scale(1);
 }
 @media (hover: none), (pointer: coarse) {
   .landing-cursor {
